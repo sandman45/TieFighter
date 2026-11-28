@@ -117,6 +117,23 @@ server block and HTTP→HTTPS redirect. Renewal is handled by the
 - `bootstrap/` should rarely change; if it does, apply it by hand the
   same way as step 1.
 
+## Rebuilding the instance
+
+A replacement isn't routine (no TLS cert, new instance ID), so `aws_instance.tiefighter` is
+guarded:
+
+- `ignore_changes = [ami, user_data]`: newer AL2023 images and edits to `user_data.sh.tpl`
+  don't show up in the plan. The instance keeps the image it was built from and updates its
+  packages with `dnf`. Both still apply in full whenever the instance is created from scratch.
+- `prevent_destroy = true`: any other plan that would destroy or replace it (a subnet change,
+  `terraform destroy`) fails with an error instead.
+
+- When you edit `user_data.sh.tpl`, make the same change on the live instance over SSM too
+  (as was done for the certbot renewal timer); Terraform won't push it.
+- To rebuild on purpose: remove `prevent_destroy` (and add `-replace=aws_instance.tiefighter`
+  to pick up the newest AMI), apply, then redo step 4 (TLS) and update the `EC2_INSTANCE_ID`
+  repo variable to the new `instance_id` output. Put the line back afterwards.
+
 ## Troubleshooting
 
 - Shell into the instance without SSH: `aws ssm start-session
