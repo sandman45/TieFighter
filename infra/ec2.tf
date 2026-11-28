@@ -34,6 +34,24 @@ resource "aws_instance" "tiefighter" {
   # bump this if you need a fresh boot after editing the script.
   user_data_replace_on_change = true
 
+  # A replacement isn't routine: the new instance boots without the TLS cert (issued by hand, see
+  # README step 4) and with a new instance ID (the EC2_INSTANCE_ID repo variable the workflows use).
+  # - ignore_changes, ami: the AMI lookup above picks the newest AL2023 image, and AWS publishes one
+  #   every few weeks; each would show up in the plan as a replacement. Packages are updated on the
+  #   box with dnf.
+  # - ignore_changes, user_data: an edit to user_data.sh.tpl would replace the instance (see
+  #   user_data_replace_on_change). Apply the same change to the live instance over SSM instead, as
+  #   was done for the certbot renewal timer. This also keeps CI's plan (LF checkout) and a local
+  #   Windows plan (CRLF) from disagreeing about the script's hash.
+  #   Both still apply in full whenever the instance is created from scratch.
+  # - prevent_destroy: any other plan that would destroy or replace the instance (a subnet change,
+  #   terraform destroy) fails instead. To rebuild on purpose, remove this line first; see
+  #   "Rebuilding the instance" in infra/README.md.
+  lifecycle {
+    ignore_changes  = [ami, user_data]
+    prevent_destroy = true
+  }
+
   tags = {
     Name = var.instance_name_tag
   }
