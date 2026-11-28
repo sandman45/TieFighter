@@ -10,3 +10,12 @@ output "public_ip" {
 output "domain_name" {
   value = local.domain_name
 }
+
+# For the RUM snippet in webGL/index.html. Neither is a secret: every visitor's browser sees them.
+output "rum_app_monitor_id" {
+  value = aws_rum_app_monitor.site.app_monitor_id
+}
+
+output "rum_identity_pool_id" {
+  value = aws_cognito_identity_pool.rum.id
+}
