@@ -14,6 +14,21 @@ No SSH keypair anywhere: shell access is via SSM Session Manager, and
 deploys are triggered by GitHub Actions via `aws ssm send-command`
 (see `.github/workflows/deploy.yml`).
 
+## Visitor analytics
+
+CloudWatch RUM counts visits (`analytics.tf`): **CloudWatch console → Application Signals → RUM →
+tiefighter** shows visits and page views over time, countries, browsers, devices and JavaScript
+errors. The script in `webGL/index.html` loads only on tie-fighter.mattsanders.org, so local testing
+and e2e runs aren't counted.
+
+- No cookies, so no consent banner, but each visit counts as a new visitor.
+- Only page views and errors are sent (no performance telemetry, no X-Ray, no CloudWatch Logs copy),
+  so a visit is a few events. RUM costs $1 per 100,000 events: cents a month at this traffic.
+- A visitor's browser gets anonymous, short-lived credentials from the Cognito identity pool, for a
+  role that can only send events to this app monitor. The app monitor and identity pool IDs in
+  `index.html` are public by design. If the app monitor is ever recreated, copy the new IDs from
+  `terraform output`.
+
 ## First-time setup
 
 Requires the AWS CLI configured locally with credentials that can create

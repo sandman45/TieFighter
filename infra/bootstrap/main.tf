@@ -81,8 +81,9 @@ resource "aws_iam_openid_connect_provider" "github" {
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
 }
 
-# Role assumed by deploy.yml (push to master only): just enough SSM
-# access to run the deploy script on the one tagged instance.
+# Role assumed by deploy.yml and visits-badge.yml (master only): just
+# enough SSM access to run commands on the one tagged instance, plus
+# reading the visit count from CloudWatch.
 resource "aws_iam_role" "gh_actions_deploy" {
   name = "gh-actions-tiefighter-deploy"
 
@@ -134,6 +135,15 @@ resource "aws_iam_role_policy" "gh_actions_deploy_ssm" {
         Sid      = "ReadCommandResults"
         Effect   = "Allow"
         Action   = ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]
+        Resource = "*"
+      },
+      {
+        # For the README visits badge (.github/workflows/visits-badge.yml). CloudWatch can't
+        # limit metric reads to one namespace, so this covers the account's metrics; it can
+        # only read them.
+        Sid      = "ReadVisitCount"
+        Effect   = "Allow"
+        Action   = "cloudwatch:GetMetricStatistics"
         Resource = "*"
       }
     ]

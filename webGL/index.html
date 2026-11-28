@@ -12,6 +12,26 @@
 		<link rel="stylesheet" href="./css/pilot.css">
 		<link rel="stylesheet" href="./css/settings.css">
 		<script src="/socket.io/socket.io.js"></script>
+		<!-- Visitor analytics: CloudWatch RUM (infra/analytics.tf). No cookies; page views and JavaScript
+		     errors only. Loads on the live site alone, so local testing and e2e runs aren't counted. -->
+		<script>
+			if (location.hostname === 'tie-fighter.mattsanders.org') {
+				(function (n, i, v, r, s, c, x, z) {
+					x = window.AwsRumClient = { q: [], n: n, i: i, v: v, r: r, c: c };
+					window[n] = function (c, p) { x.q.push({ c: c, p: p }); };
+					z = document.createElement('script'); z.async = true; z.src = s;
+					document.head.appendChild(z);
+				})('cwr', '72b8c249-add1-45ab-a257-1aaf2a6d10d3', '1.0.0', 'us-east-1',
+					'https://client.rum.us-east-1.amazonaws.com/1.x/cwr.js', {
+						sessionSampleRate: 1,
+						identityPoolId: 'us-east-1:6b274885-c610-47b5-aa4c-7e454e66c959',
+						endpoint: 'https://dataplane.rum.us-east-1.amazonaws.com',
+						telemetries: ['errors'],
+						allowCookies: false,
+						enableXRay: false,
+					});
+			}
+		</script>
 	</head>
 
 	<body>

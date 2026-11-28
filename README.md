@@ -1,6 +1,7 @@
 # Tie Fighter
 
 [![Game Status](https://img.shields.io/website?url=https%3A%2F%2Ftie-fighter.mattsanders.org&up_message=online&down_message=offline&label=game%20status)](https://tie-fighter.mattsanders.org)
+[![Visits](https://img.shields.io/endpoint?url=https%3A%2F%2Ftie-fighter.mattsanders.org%2Fbadges%2Fvisits.json)](.github/workflows/visits-badge.yml)
 [![CI](https://github.com/sandman45/TieFighter/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sandman45/TieFighter/actions/workflows/ci.yml)
 [![Deploy](https://github.com/sandman45/TieFighter/actions/workflows/deploy.yml/badge.svg?branch=master)](https://github.com/sandman45/TieFighter/actions/workflows/deploy.yml)
 
