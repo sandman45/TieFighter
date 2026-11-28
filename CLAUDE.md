@@ -56,7 +56,17 @@ No bundler or build step: the browser loads plain ES modules directly (`<script 
 - Collision handling is split in two: `controls/CollisionManager.js` for ship-vs-static-geometry (e.g. the floor), and `controls/WeaponsCollisionManager.js` for laser hit detection — both post to `EventBus` for HUD/explosion code to react to.
 - `js/HUD/hud.js` + `js/HUD/targetingReticle.js` (in-flight shields/hull/target overlay) and `js/missionBriefing/missionBriefing.js` (pre-mission briefing screen) are DOM overlays driven by campaign config and `EventBus` events — they are not part of the THREE.js scene graph.
 
+### Infrastructure (`infra/`, `.github/workflows/`)
+
+Production is one EC2 instance (tie-fighter.mattsanders.org) managed by Terraform; `infra/README.md` has the details.
+
+- `infra/bootstrap/` is a separate Terraform root with **local** state (state backend + the GitHub OIDC roles); `infra/` is the main root (S3 backend): instance, EIP, Route53, and CloudWatch RUM analytics (`analytics.tf`). All applies are run by hand; CI (`terraform.yml`) only plans.
+- `deploy.yml` deploys every push to `master` over SSM (`git reset --hard`, `npm run build`, `pm2 reload`); `visits-badge.yml` writes the README visits count to `webGL/badges/visits.json` (git-ignored) on the instance daily. There's no SSH.
+- `webGL/index.html` carries the RUM snippet, gated to the live hostname so local runs and Playwright aren't counted.
+
 ## Gotchas
+
+- `aws_instance.tiefighter` has `lifecycle { ignore_changes = [ami, user_data], prevent_destroy = true }`: a replacement would lose the hand-issued TLS cert and change the instance ID. Edits to `infra/user_data.sh.tpl` don't reach the running box; apply them over SSM as well. Making rebuilds safe is issue #78.
 
 - `WebpageServer.js` resolves its static-file path relative to `__dirname` (`../../../webGL`), so the server must be started from inside `server/src` (`node main`) — running it from another working directory breaks static asset serving.
 - Multiplayer game state is entirely in-memory on the server; restarting the server drops all active rooms/players.

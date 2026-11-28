@@ -1,9 +1,12 @@
 #!/bin/bash
 # Bootstraps the instance on first boot: installs the runtime, clones the
 # app, starts it under pm2, and puts nginx in front as a WebSocket-aware
-# reverse proxy. Idempotent-ish (safe to re-run via `terraform apply`
-# replacing user_data), but day-to-day deploys go through deploy.yml
-# instead of re-running this.
+# reverse proxy. It runs once, when an instance is first created; day-to-day
+# deploys go through deploy.yml instead.
+#
+# Terraform ignores edits to this file (lifecycle in ec2.tf), so a change
+# here does nothing to the running instance: make the same change on the
+# live box over SSM too, so it and the next fresh instance match.
 set -euxo pipefail
 
 dnf update -y
