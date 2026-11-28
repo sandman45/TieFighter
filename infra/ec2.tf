@@ -30,8 +30,9 @@ resource "aws_instance" "tiefighter" {
     domain_name = local.domain_name
   })
 
-  # Changing user_data alone doesn't restart the instance to re-run it;
-  # bump this if you need a fresh boot after editing the script.
+  # user_data only runs on a fresh instance, so a changed script would mean a replacement.
+  # The lifecycle block below ignores user_data changes, so this only matters on a deliberate
+  # rebuild (see "Rebuilding the instance" in infra/README.md).
   user_data_replace_on_change = true
 
   # A replacement isn't routine: the new instance boots without the TLS cert (issued by hand, see

@@ -7,7 +7,8 @@ Actions workflows that deploy on every push to `master`.
   DynamoDB) and the IAM roles GitHub Actions assumes via OIDC. Its own
   Terraform root, its own (local) state. You run this once, by hand.
 - everything else in `infra/` — the actual game server: EC2 instance,
-  Elastic IP, security group, instance IAM role, Route53 record. Uses
+  Elastic IP, security group, instance IAM role, Route53 record, plus
+  CloudWatch RUM visitor analytics (`analytics.tf`, see below). Uses
   the S3 backend `bootstrap/` created.
 
 No SSH keypair anywhere: shell access is via SSM Session Manager, and
@@ -109,6 +110,11 @@ server block and HTTP→HTTPS redirect. Renewal is handled by the
   `.github/workflows/deploy.yml`: it runs `git reset --hard
   origin/master && npm run build && pm2 reload tiefighter` on the
   instance over SSM.
+- `.github/workflows/visits-badge.yml` runs daily (06:23 UTC, or by hand
+  from the Actions tab): it adds up the last 30 days of RUM sessions and
+  writes `webGL/badges/visits.json` on the instance over SSM, which the
+  README's visits badge reads. `webGL/badges/` is git-ignored, so deploys
+  leave it alone; a fresh instance has no badge until the next run.
 - Opening a PR that touches `infra/**` triggers
   `.github/workflows/terraform.yml`, which runs `plan` only (read-only
   AWS role) so you can review the diff before applying by hand.
