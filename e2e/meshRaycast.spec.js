@@ -1,8 +1,8 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // The fast ray test behind the aim crosshair and laser hits must agree with
 // three.js's own raycaster, on the real ship models.
-test('fast ray tests agree with the three.js raycaster', async ({ page }) => {
+test('fast ray tests agree with the three.js raycaster', { tag: '@graphics' }, async ({ page }) => {
     await page.goto('/');
     const results = await page.evaluate(async () => {
         const base = 'https://threejsfundamentals.org/threejs/resources/threejs/r119/';

@@ -1,7 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { skipDrawing } = require('./skipDrawing');
-
-test.beforeEach(({ page }) => page.addInitScript(skipDrawing));
+const { test, expect } = require('./game');
 
 // .nav-btn.launch buttons (CONTINUE/JOIN BATTLE/LAUNCH/etc.) have a pulsing
 // CSS transform animation that makes Playwright's coordinate-based clicks

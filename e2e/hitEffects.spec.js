@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // Real hits through WeaponsCollisionManager: the damage, and the flash shown.
 test('hits flash and throw sparks: lasers small, warheads big, shields their own colour', async ({ page }) => {

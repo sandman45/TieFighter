@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { skipDrawing, takePicture } = require('./skipDrawing');
+const { test, expect, takePicture } = require('./game');
 
 // native DOM click: the pulsing .nav-btn buttons defeat coordinate clicks (see pauseMenu.spec.js)
 function clickById(page, id) {
@@ -8,7 +7,6 @@ function clickById(page, id) {
 
 test('completing the objectives shows a return-and-dock banner until the player docks', async ({ page }, testInfo) => {
     test.setTimeout(60000);
-    await page.addInitScript(skipDrawing);
     await page.goto('/');
     await expect(page.locator('#pilot-screen')).toBeVisible();
     await page.evaluate(async () => {

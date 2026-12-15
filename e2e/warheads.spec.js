@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // Runs the real warhead modules in the browser against small hand-built
 // scenes: box "ships" with the fields the game gives every craft.

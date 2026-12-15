@@ -102,7 +102,19 @@ npm run test:e2e
 ```
 
 It boots its own server instance on a scratch port, so you don't need the
-dev server running first.
+dev server running first. These are the checks GitHub runs: they cover the
+rules of the game, so nothing is drawn and plain boxes stand in for the ships.
+
+To run everything with the real ship models, drawn on your graphics card
+(needs Chrome installed):
+
+```
+npm run test:e2e:full
+```
+
+This adds the tests that need real models, and saves pictures to look at in
+`test-results/`. GitHub doesn't run it, so use it after changing how something
+looks, a model, or how models are loaded.
 
 ## More docs
 

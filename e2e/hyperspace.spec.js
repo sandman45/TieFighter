@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // The real AI and convoy code, in small hand-built scenes: ships streak in from
 // far off, end at their place in the mission, and streak away when they leave.

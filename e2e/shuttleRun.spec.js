@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // Flies the real ShuttleFSM through its boarding run, losing the transport at
 // each stage: the shuttle must always get back to dock at the Star Destroyer.
