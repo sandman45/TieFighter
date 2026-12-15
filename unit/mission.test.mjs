@@ -1,0 +1,198 @@
+// Winning and losing a mission, what the HUD and debrief show, and ships breaking up.
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bar, element, litSegments, logLines, newElement } from './support/page.mjs';
+import { THREE, bus, controlClock, makeShip, record } from './support/world.mjs';
+import campaign from '../webGL/js/campaignMenu/campaign.js';
+import pilots from '../webGL/js/pilot/PilotStore.js';
+import MissionObjectives, { getMissionScore } from '../webGL/js/scenes/campaign/MissionObjectives.js';
+import MissionFailureManager from '../webGL/js/controls/MissionFailureManager.js';
+import ShipBreakup from '../webGL/js/sceneSubjects/ShipBreakup.js';
+import { buildChunks } from '../webGL/js/utils/shatterModel.js';
+import { initHUD, showToast } from '../webGL/js/HUD/hud.js';
+import { initDebrief } from '../webGL/js/missionBriefing/missionDebrief.js';
+
+const mission = campaign.missionOne;
+const { objectives } = mission;
+const met = record('MISSION_OBJECTIVES_MET'), failed = record('MISSION_FAILED');
+beforeEach(() => { localStorage.clear(); met.length = failed.length = 0; });
+
+const start = () => MissionObjectives({ config: objectives, playerDesignation: mission.player.designation });
+const lose = designation => bus.post('SHIP_DESTROYED', { designation });
+
+test('Mission One is won once the bombers are gone, the transport identified and the shuttle home', () => {
+    start();
+    lose('GOLD_LEADER');
+    bus.post('SHIP_DEPARTED', { designation: 'GOLD_TWO' });
+    bus.post('SHIP_DEPARTED', { designation: 'GOLD_THREE' });
+    bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_B' });
+    bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_A' });
+    assert.equal(met.length, 0);
+    bus.post('SHUTTLE_DOCKED', { designation: 'TYDERIAN' });
+    assert.equal(met.length, 1);
+    assert.match(element('mission-toast').textContent, /TYDERIAN|Tyderian/);
+    assert.match(element('mission-toast').textContent, /RETURNED WITH THE PRISONERS/);
+});
+
+test('kills score, retreats do not, and a replay starts again from nothing', () => {
+    start();
+    lose('GOLD_LEADER');
+    lose('GOLD_LEADER');
+    lose('RED_LEADER');   // not one of the objectives
+    bus.post('SHIP_DEPARTED', { designation: 'GOLD_TWO' });
+    assert.equal(getMissionScore(), 100);
+    assert.equal(pilots.getActivePilot().score, 100);
+    start();
+    assert.equal(getMissionScore(), 0);
+    lose('GOLD_LEADER');
+    assert.equal(getMissionScore(), 100);   // counted once, not once per play
+});
+
+for (const [designation, reason] of [['ALPHA_ONE', 'Your TIE Fighter was destroyed.'], ['VICTORIOUS', 'Victorious was destroyed.'],
+    ['TYDERIAN', 'Tyderian was destroyed.'], ['TRANSPORT_A', 'Transport A was destroyed.']]) {
+    test(`losing ${designation} fails the mission, once`, () => {
+        start();
+        lose('TRANSPORT_B');
+        assert.equal(failed.length, 0);
+        lose(designation);
+        lose('VICTORIOUS');
+        assert.deepEqual(failed, [{ reason, designation }]);
+    });
+}
+
+test('losing the Star Destroyer drains the player\'s hull until their ship is destroyed', t => {
+    const clock = controlClock(t);
+    const scene = new THREE.Scene();
+    const player = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_ONE', faction: 'IMPERIAL' });
+    const destroyed = record('SHIP_DESTROYED');
+    const { update } = MissionFailureManager({ scene, playerMesh: player, isdDesignation: 'VICTORIOUS' });
+    const wait = seconds => { for (let s = 0; s < seconds; s += 0.1) { clock.advance(0.1); update(); } };
+    bus.post('MISSION_FAILED', { designation: 'TYDERIAN' });
+    wait(5);
+    assert.equal(player.hull, 100);
+    bus.post('MISSION_FAILED', { designation: 'VICTORIOUS' });
+    wait(2);
+    assert.ok(player.hull > 0 && player.hull < 100);
+    wait(10);
+    assert.equal(player.hull, 0);
+    assert.deepEqual(destroyed.map(ship => ship.designation), ['ALPHA_ONE']);
+    assert.equal(scene.children.includes(player), false);
+});
+
+test('HUD bars light one segment per tenth and warn as the hull goes', () => {
+    ['shield-bar', 'hull-bar', 'laser-bar', 'target-shield-bar', 'target-hull-bar'].forEach(bar);
+    initHUD({ shields: 0, hull: 100 });
+    assert.deepEqual([litSegments('shield-bar'), litSegments('hull-bar'), litSegments('laser-bar')], [0, 10, 10]);
+    const damage = hull => {
+        bus.post('PLAYER_DAMAGED', { shields: 0, maxShields: 0, hull, maxHull: 100 });
+        const { classList } = element('hull-bar').children[0];
+        return [litSegments('hull-bar'), classList.contains('warning'), classList.contains('critical')];
+    };
+    assert.deepEqual(damage(71), [8, false, false]);
+    assert.deepEqual(damage(50), [5, true, false]);
+    assert.deepEqual(damage(1), [1, false, true]);
+    assert.deepEqual(damage(0)[0], 0);
+    bus.post('WEAPON_ENERGY_CHANGED', { energy: 30, maxEnergy: 100 });
+    assert.equal(litSegments('laser-bar'), 3);
+
+    // the target's panel
+    const target = { userId: 'R1', designation: 'RED_ONE', faction: 'REBELLION', shields: 50, maxShields: 100, hull: 100, maxHull: 100, speed: 0.25 };
+    bus.post('TARGET_CHANGED', target);
+    assert.equal(element('target-name').textContent, 'RED_ONE');
+    assert.equal(element('target-cargo-readout').textContent, 'UNKNOWN');
+    assert.equal(litSegments('target-shield-bar'), 5);
+    bus.post('TARGET_DAMAGED', { ...target, userId: 'R2', designation: 'RED_TWO', hull: 10 });
+    assert.equal(litSegments('target-hull-bar'), 10);   // some other ship
+    bus.post('TARGET_DAMAGED', { ...target, hull: 40 });
+    assert.equal(litSegments('target-hull-bar'), 4);
+    bus.post('TARGET_IDENTIFIED', { ...target, cargo: 'Spice' });
+    assert.equal(element('target-cargo-readout').textContent, 'SPICE');
+    assert.equal(element('target-name').classList.contains('hostile'), true);
+    bus.post('TARGET_CHANGED', { mesh: null });
+    assert.equal(element('target-name').textContent, 'NO TARGET');
+
+    bus.post('WARHEADS_CHANGED', { type: 'TORPEDO', count: 4 });
+    assert.equal(element('warhead-readout').textContent, 'TORP 4');
+    bus.post('WARHEADS_CHANGED', { type: null, count: 0 });
+    assert.equal(element('warhead-readout').textContent, 'NONE');
+    bus.post('MISSION_OBJECTIVES_MET');
+    assert.match(logLines().at(-1), /RETURN TO ISD VICTORIOUS AND DOCK/);
+});
+
+test('notices show for a while and stay in the log, which keeps the last 20', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    for (let i = 1; i <= 25; i++) showToast(`MESSAGE ${i}`, 1000);
+    const toast = element('mission-toast');
+    assert.equal(toast.textContent, 'MESSAGE 25');
+    assert.equal(toast.classList.contains('visible'), true);
+    t.mock.timers.tick(1001);
+    assert.equal(toast.classList.contains('visible'), false);
+    assert.deepEqual([logLines().length, logLines()[0], logLines().at(-1)], [20, 'MESSAGE 6', 'MESSAGE 25']);
+});
+
+test('the debrief tells how it ended', () => {
+    const button = element('debriefReturnBtn');
+    button.cloneNode = () => newElement();
+    button.replaceWith = fresh => { button.shown = fresh; };
+    let returned = 0;
+    initDebrief(mission, 'failure', 'Victorious was destroyed.', { pilotName: 'ALPHA ONE', scoreEarned: 200, totalScore: 900, rank: 'ENSIGN', missionsFlown: 3 }, () => returned++);
+    assert.equal(element('debrief-result-header').textContent, 'MISSION FAILED');
+    assert.match(element('debrief-text').innerHTML, /Victorious was destroyed\./);
+    assert.deepEqual(['score-earned', 'total-score', 'rank', 'missions-flown'].map(id => element(`debrief-${id}`).textContent), ['+200', 900, 'ENSIGN', 3]);
+    button.shown.listeners.click[0]();
+    assert.equal(returned, 1);
+    initDebrief(mission, 'success');
+    assert.equal(element('debrief-result-header').textContent, 'MISSION SUCCESSFUL');
+    assert.match(element('debrief-text').innerHTML, /interrogated the prisoners/);
+});
+
+test('a model is cut into chunks that together have every one of its triangles', () => {
+    const ship = new THREE.Group();
+    ship.name = 'KNOT';
+    ship.add(new THREE.Mesh(new THREE.TorusKnotBufferGeometry(10, 3, 100, 8), new THREE.MeshBasicMaterial()));
+    ship.position.set(5, 6, 7);
+    const chunks = buildChunks(ship, 8, material => material);
+    assert.ok(chunks.length > 1 && chunks.length <= 8);
+    const corners = chunks.flatMap(({ group }) => group.children.map(part => part.geometry.index.count)).reduce((a, b) => a + b);
+    assert.equal(corners, ship.children[0].geometry.index.count);
+    // and they start out where the ship was
+    const all = new THREE.Box3();
+    chunks.forEach(({ group }) => { group.updateMatrixWorld(true); all.expandByObject(group); });
+    assert.ok(all.getCenter(new THREE.Vector3()).distanceTo(new THREE.Box3().setFromObject(ship).getCenter(new THREE.Vector3())) < 0.5);
+});
+
+// the destroyed player ship either explodes at once or spins out of control first, at random
+function playerDies(t, roll) {
+    const scene = new THREE.Scene();
+    const player = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_ONE', powerManaged: true });
+    const sounds = [];
+    const breakup = ShipBreakup(scene, { playSound: name => sounds.push(name) }, new THREE.PerspectiveCamera(), { playerSpins: true });
+    const spins = record('SHIP_SPINNING');
+    let time = 0;
+    const run = seconds => { for (const end = time + seconds; time < end; time += 1 / 30) breakup.update(time); };
+    run(0.5);
+    const next = [roll, 0], random = Math.random;   // the choice, then the shortest spin
+    t.mock.method(Math, 'random', () => (next.length ? next.shift() : random()));
+    t.mock.method(console, 'error', message => assert.fail(message));
+    lose('ALPHA_ONE');
+    scene.remove(player);
+    return { scene, sounds, spins, run };
+}
+
+test('the destroyed player ship can explode at once', t => {
+    const { scene, sounds, spins, run } = playerDies(t, 0.99);
+    assert.equal(spins.length, 0);
+    assert.equal(sounds.length, 1);
+    assert.ok(scene.children.filter(child => child.isGroup).length > 1);   // its pieces
+    run(12);
+    assert.equal(scene.children.length, 0);   // all burnt out and cleared away
+});
+
+test('or spin out of control first, for the time it announces', t => {
+    const { sounds, spins, run } = playerDies(t, 0);
+    assert.deepEqual(spins, [{ designation: 'ALPHA_ONE', seconds: 4 }]);
+    run(3.8);
+    assert.equal(sounds.length, 0);
+    run(0.4);
+    assert.equal(sounds.length, 1);
+});
