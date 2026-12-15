@@ -6,6 +6,7 @@ import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack from "./warheadAttack.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
+import { firstHit } from '../utils/meshRaycast.js';
 
 // EventBus has no unsubscribe and this factory runs again on every mission
 // replay, so each subscription checks it belongs to the latest run for its
@@ -98,12 +99,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         const fireDir = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
 
         const raycaster = new THREE.Raycaster(mesh.position.clone(), fireDir, 0, maxRange);
-        const meshesToCheck = [];
-        isd.traverse(child => {
-            if(child.isMesh) meshesToCheck.push(child);
-        });
-
-        return raycaster.intersectObjects(meshesToCheck, false).length > 0;
+        return !!firstHit(isd, raycaster);
     }
 
     // how far a fighter is allowed to sit inside the ISD's hull box before

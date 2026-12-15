@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { sizeClassDivisor } from '../../data/shipStats.js';
+import { firstHit } from '../../utils/meshRaycast.js';
 
 // The one test for "does a laser bolt strike this ship", used both to score
 // bolts (LaserCannons) and to light the aim crosshair (AimReticle), so the
@@ -17,11 +18,11 @@ export const BOLT_RADIUS = 0.4;
 const RING = 8;   // rays around the bolt's edge, besides the one down its middle
 
 // First strike of a bolt travelling from origin along direction (unit length)
-// within far units, or null: the raycaster's intersection, on the ship's mesh.
+// within far units, or null: { distance, point, object }, on the ship's mesh.
 export function boltStrike(origin, direction, ship, far) {
     const raycaster = new THREE.Raycaster(origin.clone(), direction.clone(), 0, far);
-    const middle = raycaster.intersectObject(ship, true);
-    if (middle.length > 0) return middle[0];
+    const middle = firstHit(ship, raycaster);
+    if (middle) return middle;
     // thickness makes no difference on a capital ship, and its mesh is costly to test
     if (sizeClassDivisor(ship.name) > 1) return null;
 
@@ -33,8 +34,8 @@ export function boltStrike(origin, direction, ship, far) {
         raycaster.ray.origin.copy(origin)
             .addScaledVector(across, Math.cos(angle) * BOLT_RADIUS)
             .addScaledVector(up, Math.sin(angle) * BOLT_RADIUS);
-        const edge = raycaster.intersectObject(ship, true);
-        if (edge.length > 0) return edge[0];
+        const edge = firstHit(ship, raycaster);
+        if (edge) return edge;
     }
     return null;
 }

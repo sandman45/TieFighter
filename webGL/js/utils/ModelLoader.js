@@ -8,6 +8,7 @@ import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
 import { SHIELD_CAP_MULTIPLIER } from "../data/shipStats.js";
 import { warheadLoadout } from "../data/warheadStats.js";
+import { prepareForRays } from "./meshRaycast.js";
 
 export const Model = {
     TIE_FIGHTER: "models/tie-fighter/tie.glb",
@@ -105,6 +106,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
             }
             modelReady = true;
             group.add(root);
+            prepareForRays(root);
         });
     }
 
@@ -121,6 +123,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         }
         modelReady = true;
         group.add(root);
+        // ships that can be shot at; the menu has no collisions
+        if(collisionManager) prepareForRays(root);
     }
 
     function animations(gltf) {
