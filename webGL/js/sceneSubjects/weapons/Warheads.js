@@ -6,6 +6,7 @@ import {
     warheadLifetime, warheadDamage,
 } from '../../data/warheadStats.js';
 import { sizeClassDivisor } from '../../data/shipStats.js';
+import { firstHit } from '../../utils/meshRaycast.js';
 
 // Concussion missiles and proton torpedoes in flight, for every ship in the
 // scene. Like LaserCannons it is a scene subject (update(elapsedTime)) and a
@@ -85,8 +86,8 @@ function surfacePoints(target) {
 
 function aimPointFor(shooter, target, direction) {
     target.updateMatrixWorld(true);
-    const hits = new THREE.Raycaster(shooter.position, direction).intersectObject(target, true);
-    if (hits.length > 0) return target.worldToLocal(hits[0].point.clone());
+    const hit = firstHit(target, new THREE.Raycaster(shooter.position, direction));
+    if (hit) return target.worldToLocal(hit.point);
 
     // the vertex nearest the line of fire, measured in the target's space
     // (its scale is uniform, so "nearest" is the same there)
@@ -110,7 +111,7 @@ function aimPointFor(shooter, target, direction) {
 }
 
 function aimPointWorld(warhead) {
-    warhead.target.updateMatrixWorld(true);
+    warhead.target.updateWorldMatrix(true, false);
     return warhead.target.localToWorld(warhead.aimPoint.clone());
 }
 
@@ -228,6 +229,7 @@ export default (scene, audio) => {
     function checkCollision(mesh) {
         if (!mesh || !mesh.userId || !(mesh.hull > 0)) return { collision: false };
 
+        let box = null;   // the ship's bounds, worked out once for all the warheads
         for (let i = 0; i < active.length; i++) {
             const warhead = active[i];
             if (warhead.shooterId === mesh.userId) continue;
@@ -250,7 +252,7 @@ export default (scene, audio) => {
             if (fused) {
                 hitPoint = aim;
             } else {
-                const box = new THREE.Box3().setFromObject(mesh);
+                if (!box) box = new THREE.Box3().setFromObject(mesh);
                 const entry = box.containsPoint(start)
                     ? start.clone()
                     : new THREE.Ray(start, direction).intersectBox(box, new THREE.Vector3());
@@ -259,9 +261,9 @@ export default (scene, audio) => {
                 hitPoint = entry;
                 if (sizeClassDivisor(mesh.name) > 1) {
                     const raycaster = new THREE.Raycaster(start, direction, 0, length + 0.5);
-                    const hits = raycaster.intersectObject(mesh, true);
-                    if (hits.length === 0) continue;
-                    hitPoint = hits[0].point.clone();
+                    const hit = firstHit(mesh, raycaster);
+                    if (!hit) continue;
+                    hitPoint = hit.point;
                 }
             }
 
