@@ -7,6 +7,8 @@ module.exports = defineConfig({
     testDir: './e2e',
     timeout: 30000,
     fullyParallel: false,
+    // each worker renders WebGL in software; more than this starve each other
+    workers: 3,
     reporter: 'list',
     webServer: {
         command: 'node main.js',

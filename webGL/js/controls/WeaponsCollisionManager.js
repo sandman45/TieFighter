@@ -6,12 +6,18 @@ export default (weapons, userId, scene, sceneConstants) => {
     function checkCollision(sceneObjects) {
         for(let i=0; i<weapons.length; i++) {
             sceneObjects.forEach(obj => {
-                if(obj && obj.mesh){
+                // (a ship already destroyed takes no more hits)
+                if(obj && obj.mesh && !(obj.mesh.hull <= 0)){
                     const collisionCheck = weapons[i].checkCollision(obj.mesh);
                     if(collisionCheck.collision){
                         // use actual hit point if available, fall back to mesh position
                         const hitPosition = collisionCheck.hitPoint || obj.mesh.position;
-                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, hitDamage(collisionCheck.shooterName, obj.mesh.name));
+                        // warheads carry their own damage (already divided by the
+                        // target's size class); laser bolts are scored by shooter
+                        const damage = collisionCheck.damage !== undefined
+                            ? collisionCheck.damage
+                            : hitDamage(collisionCheck.shooterName, obj.mesh.name);
+                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage);
                         return true;
                     }
                 }

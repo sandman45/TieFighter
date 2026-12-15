@@ -1,4 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { boltStrike, CANNON_OFFSET } from './boltHit.js';
 
 function exemptions(type) {
     const types = {
@@ -53,6 +54,8 @@ export default (scene, config, collisionManager, audio) => {
         fire,
         checkCollision,
         update,
+        // distance a bolt travels per frame (the aim reticle leads targets with it)
+        boltSpeed: config.speed,
     }
 }
 
@@ -73,7 +76,7 @@ function Laser(scene, sourceShipMesh, numberOfLasers, config, collisionManager, 
 
     for(let l=0; l<numberOfLasers; l++){
         const laserRadius = 0.2;
-        const side = l === 0 ? -0.5 : 0.5;
+        const side = l === 0 ? -CANNON_OFFSET : CANNON_OFFSET;
         const spawnPos = sourceMesh.position.clone().addScaledVector(right, side);
 
         const laser = new THREE.Mesh(
@@ -141,24 +144,17 @@ function Laser(scene, sourceShipMesh, numberOfLasers, config, collisionManager, 
             const rayOrigin = laser.laser.position.clone().addScaledVector(laserDir, 2);
             const rayDir    = laserDir.clone().negate();
 
-            const raycaster = new THREE.Raycaster(rayOrigin, rayDir, 0, 4);
+            // the same test the aim reticle uses, so green means a hit
+            const strike = boltStrike(rayOrigin, rayDir, targetMesh, 4);
 
-            // collect all meshes in the target group for raycasting
-            const meshesToCheck = [];
-            targetMesh.traverse(child => {
-                if(child.isMesh) meshesToCheck.push(child);
-            });
-
-            const intersects = raycaster.intersectObjects(meshesToCheck, false);
-
-            if(intersects.length > 0) {
-                console.log(`precise laser HIT ${name}: ${id} at distance ${intersects[0].distance} — fired by ${sourceMesh.designation || sourceMesh.userId} (${sourceMesh.name})`);
+            if(strike) {
+                console.log(`precise laser HIT ${name}: ${id} at distance ${strike.distance} — fired by ${sourceMesh.designation || sourceMesh.userId} (${sourceMesh.name})`);
                 cleanup(laser.laser, i);
                 // return the actual world-space hit point
                 collisionRes = {
                     collision: true,
                     name: 'Laser-hit',
-                    hitPoint: intersects[0].point.clone(),
+                    hitPoint: strike.point.clone(),
                     // craft type that fired, so the hit can use its laser damage
                     shooterName: sourceMesh.name
                 };

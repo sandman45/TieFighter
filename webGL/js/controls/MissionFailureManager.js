@@ -47,14 +47,9 @@ export default ({ scene, playerMesh, explosion, isdDesignation }) => {
                 faction: playerMesh.faction,
             });
             scene.remove(playerMesh);
-
-            // MissionObjectives' own SHIP_DESTROYED handling won't fire a
-            // second MISSION_FAILED here — it already ended the mission (and
-            // set its runId guard) the moment the ISD went down. This is what
-            // actually sends the player to the debrief screen once the drain
-            // sequence finishes; main.js already has the ISD-loss reason
-            // cached from that first MISSION_FAILED post.
-            EventBus.post(events.MISSION_FAILED_RETURNED);
+            // main.js hears that SHIP_DESTROYED, lets the explosion play out and
+            // then shows the debrief, with the ISD-loss reason it kept from the
+            // first MISSION_FAILED post.
         }
     }
 

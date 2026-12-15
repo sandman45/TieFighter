@@ -2,9 +2,23 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import FiniteStateMachine from "./FiniteStateMachine.js";
 import NpcControls from "../controls/NpcControls.js";
 import { showToast } from "../HUD/hud.js";
+import createWarheadAttack from "./warheadAttack.js";
+import EventBus from "../eventBus/EventBus.js";
+import events from "../eventBus/events.js";
 
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser }) => {
+// EventBus has no unsubscribe and this factory runs again on every mission
+// replay, so each subscription checks it belongs to the latest run for its
+// ship (same guard as InterceptorFSM)
+const latestRunIdByDesignation = new Map();
+// how close to its arrival point a retreating fighter must get before it jumps
+const WITHDRAW_ARRIVE_THRESHOLD = 30;
+
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads }) => {
     const cm = collisionManager;
+    const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
+    latestRunIdByDesignation.set(modelGroup.designation, runId);
+    // torpedo runs on the ISD: lock on during the attack, launch when locked
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
     let fsm;
 
     // gated to one ship for now so the console isn't flooded by all three
@@ -74,7 +88,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         // which runs after this tick's flightUpdate already changed .rotation,
         // so reading .matrix here would check last frame's heading, not this one
         const matrix = new THREE.Matrix4().makeRotationFromEuler(mesh.rotation);
-        const fireDir = new THREE.Vector3(0, 0, 1).applyMatrix4(matrix).normalize();
+        // bolts fly along the nose, -Z (LaserCannons negates +Z, and
+        // flightUpdate turns the model so -Z faces its velocity). Checking +Z
+        // tested the tail: a ship only opened fire once the ISD was behind it
+        const fireDir = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
 
         const raycaster = new THREE.Raycaster(mesh.position.clone(), fireDir, 0, maxRange);
         const meshesToCheck = [];
@@ -121,6 +138,31 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         }
 
         return true;
+    }
+
+    // A point on the ISD's actual hull to make an attack run at, kept in the
+    // ISD's own space so it moves with the ship. It is where a line from the
+    // fighter toward a spot near the middle of the ship first meets the hull;
+    // the spot is jittered so each run strikes a different part. Falls back to
+    // the nearest point of the bounding box if the line finds no hull.
+    function getHullAimPoint(isd, fromPosition) {
+        isd.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(isd);
+        const size = box.getSize(new THREE.Vector3());
+        const spot = box.getCenter(new THREE.Vector3()).add(new THREE.Vector3(
+            (Math.random() - 0.5) * size.x * 0.4,
+            (Math.random() - 0.5) * size.y * 0.3,
+            (Math.random() - 0.5) * size.z * 0.4
+        ));
+        const direction = spot.sub(fromPosition).normalize();
+        const hits = new THREE.Raycaster(fromPosition.clone(), direction).intersectObject(isd, true);
+        const world = hits.length > 0 ? hits[0].point.clone() : box.clampPoint(fromPosition, new THREE.Vector3());
+        return isd.worldToLocal(world);
+    }
+
+    function hullAimWorld(isd) {
+        isd.updateMatrixWorld(true);
+        return isd.localToWorld(hullAim.clone());
     }
 
     function getISDCenter(isd) {
@@ -280,6 +322,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const EVADE_COOLDOWN = 10000;
 
     let attackWaypoint = null;
+    // the run itself: fly at a point on the hull (hullAim, ISD space) until
+    // BREAKOFF_RANGE from it, then carry on to attackWaypoint past the ship
+    let hullAim = null;
+    let brokeOff = false;
+    const BREAKOFF_RANGE = 80;
     let egressing = false;
     let wasAimed = false;
     let evadeTarget = null;
@@ -333,7 +380,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 const isd = getISD();
                 attackWaypoint = getAttackWaypoint(isd, modelGroup.position);
                 egressing = false;
-                logEvent(`picked attack waypoint ${vecStr(attackWaypoint)}`);
+                hullAim = isd ? getHullAimPoint(isd, modelGroup.position) : null;
+                brokeOff = false;
+                logEvent(`picked attack waypoint ${vecStr(attackWaypoint)}, hull aim ${hullAim ? vecStr(hullAimWorld(isd)) : 'none'}`);
 
                 // align the heading toward the attack waypoint immediately instead
                 // of leaving it to flightUpdate's slow turn-rate to catch up from
@@ -341,9 +390,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // starting the run already aimed is what gives it room to fire
                 // well before reaching the hull, now that FORM_RANGE begins the
                 // run much farther out
-                if(attackWaypoint) {
+                const runTarget = hullAim ? hullAimWorld(isd) : attackWaypoint;
+                if(runTarget) {
                     const initialVelocity = new THREE.Vector3()
-                        .subVectors(attackWaypoint, modelGroup.position)
+                        .subVectors(runTarget, modelGroup.position)
                         .normalize()
                         .multiplyScalar(modelConfiguration.speed);
                     modelConfiguration.flight = { velocity: initialVelocity, currentBank: 0 };
@@ -362,13 +412,24 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     return;
                 }
 
-                const target = attackWaypoint || getISDCenter(isd);
+                // make the run at the hull, then break off and carry on past it
+                let target = attackWaypoint || getISDCenter(isd);
+                if(!egressing && hullAim && !brokeOff) {
+                    const hullPoint = hullAimWorld(isd);
+                    if(modelGroup.position.distanceTo(hullPoint) < BREAKOFF_RANGE) {
+                        brokeOff = true;
+                        logEvent('breaking off the run');
+                    } else {
+                        target = hullPoint;
+                    }
+                }
                 const collision = NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, target);
                 avoidISDHull(isd);
 
                 if(collision) {
                     logEvent('surface collision while approaching — picking a new attack waypoint');
                     attackWaypoint = getAttackWaypoint(isd, modelGroup.position);
+                    brokeOff = true;
                     modelGroup.position.add(
                         new THREE.Vector3()
                             .subVectors(getISDCenter(isd), modelGroup.position)
@@ -376,6 +437,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                             .multiplyScalar(modelConfiguration.speed * 2)
                     );
                     modelConfiguration.flight = null;
+                }
+
+                if(warheadAttack.update(isd)) {
+                    logEvent(`warhead away at ${distanceTo(modelGroup, isd).toFixed(0)} units — ${modelGroup.warheads} left`);
                 }
 
                 const aimed = canHitISD(modelGroup, isd, ATTACK_RANGE);
@@ -398,6 +463,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                         logEvent('egress point reached — turning back in to attack');
                         egressing = false;
                         attackWaypoint = getAttackWaypoint(isd, modelGroup.position);
+                        hullAim = getHullAimPoint(isd, modelGroup.position);
+                        brokeOff = false;
                     } else {
                         logEvent('attack waypoint reached — egressing');
                         egressing = true;
@@ -490,6 +557,55 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 }
             }
         },
+        // flight leader lost: break off, fly back to where this flight came
+        // in, and jump to hyperspace (see the SHIP_DESTROYED subscription)
+        withdraw: {
+            enter: () => {
+                logEvent('entering WITHDRAW — returning to hyperspace point');
+                const retreat = modelConfiguration.retreatIfLeaderLost;
+                // one toast for the whole flight, from its first surviving wingman
+                const survivors = retreat ? retreat.wingmen.filter(wingman => scene.children.some(
+                    child => child.designation === wingman && child.hull > 0)) : [];
+                if(survivors[0] === modelGroup.designation) {
+                    showToast('GOLD LEADER DOWN — REBEL Y-WINGS RETREATING');
+                }
+                const home = modelConfiguration.position;
+                const initialVelocity = new THREE.Vector3(home.x, home.y, home.z)
+                    .sub(modelGroup.position)
+                    .normalize()
+                    .multiplyScalar(modelConfiguration.speed);
+                modelConfiguration.flight = { velocity: initialVelocity, currentBank: 0 };
+            },
+            update: () => {
+                if(handleShipCollision(null)) return;
+                const home = modelConfiguration.position;
+                const target = new THREE.Vector3(home.x, home.y, home.z);
+                NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, target);
+                avoidISDHull(getISD());
+
+                if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) {
+                    logEvent('departed — jumping to hyperspace');
+                    // gone: off the render and the targeting scope, like a
+                    // ship that has not arrived yet
+                    modelGroup.visible = false;
+                    modelGroup.arrived = false;
+                    fsm.transition("departed");
+                    EventBus.post(events.SHIP_DEPARTED, {
+                        designation: modelGroup.designation,
+                        name: modelGroup.name,
+                        faction: modelGroup.faction,
+                    });
+                }
+            }
+        },
+
+        departed: {
+            enter: () => {
+                modelConfiguration.flight = null;
+            },
+            update: () => {}
+        },
+
         patrol2:       { enter: () => {}, update: () => {} },
         acquireTarget: { enter: () => {}, update: () => {} },
         returnToBase:  {},
@@ -497,6 +613,19 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         follow:        { update: () => {} }
 
     }, "form");
+
+    // When the flight leader is destroyed, whichever wingmen are still flying
+    // (even a lone one) give up the attack and retreat (as the X-wings do once the
+    // shuttle docks). Set per ship in the mission config:
+    //   retreatIfLeaderLost: { leader: 'GOLD_LEADER', wingmen: ['GOLD_TWO', 'GOLD_THREE'] }
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
+        if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;
+        const retreat = modelConfiguration.retreatIfLeaderLost;
+        if(!retreat || designation !== retreat.leader) return;
+        if(!(modelGroup.hull > 0) || fsm.state === 'withdraw' || fsm.state === 'departed') return;
+
+        fsm.transition('withdraw');
+    });
 
     return fsm;
 };

@@ -98,7 +98,6 @@ const campaign = {
             // hull, shields, top speed and agility come from js/data/shipStats.js
             position: { x: 20, y: 40, z: 40 },
             rotation: { y: 3.15, x:0, z:0 },
-            scale: .25,
             autoForward: false,
             faction: "IMPERIAL"
         },
@@ -134,7 +133,6 @@ const campaign = {
                 name: 'TIE_FIGHTER',
                 position: { x: 20, y: 40, z: 40 },
                 rotation: { y: 3.15, x:0, z:0 },
-                scale: .25,
                 autoForward: false,
                 faction: "IMPERIAL",
                 weapons: {
@@ -164,7 +162,6 @@ const campaign = {
                 position: { x: 20, y: 70, z: -90 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .20,
-                scale: 3,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -268,10 +265,10 @@ const campaign = {
             {
                 designation: "GOLD_LEADER",
                 name: 'Y_WING',
+                warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -775, y: 1, z: -850 },  // tip of the V, leading TWO/THREE toward the ISD
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
-                scale: 5,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -283,10 +280,12 @@ const campaign = {
             {
                 designation: "GOLD_TWO",
                 name: 'Y_WING',
+                // break off and retreat if Gold Leader falls
+                retreatIfLeaderLost: { leader: "GOLD_LEADER", wingmen: ["GOLD_TWO", "GOLD_THREE"] },
+                warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -855, y: 1, z: -875 },  // trailing left of leader
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
-                scale: 5,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -298,10 +297,12 @@ const campaign = {
             {
                 designation: "GOLD_THREE",
                 name: 'Y_WING',
+                // break off and retreat if Gold Leader falls
+                retreatIfLeaderLost: { leader: "GOLD_LEADER", wingmen: ["GOLD_TWO", "GOLD_THREE"] },
+                warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -800, y: 1, z: -930 },  // trailing right of leader
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
-                scale: 5,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -329,10 +330,10 @@ const campaign = {
             {
                 designation: "RED_LEADER",
                 name: 'X_WING',
+                warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -100, y: 150, z: 1150 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
-                scale: 5,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -346,10 +347,10 @@ const campaign = {
             {
                 designation: "RED_TWO",
                 name: 'X_WING',
+                warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -220, y: 130, z: 1230 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
-                scale: 5,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -363,10 +364,10 @@ const campaign = {
             {
                 designation: "RED_THREE",
                 name: 'X_WING',
+                warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: 20, y: 130, z: 1230 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
-                scale: 5,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -394,7 +395,6 @@ const campaign = {
           position: { x: 10, y: 1, z: 10 },
           rotation: { y: 3.15, x:0, z:0 },
           speed: .4,
-          scale: .25,
           rollSpeed: .009,
           autoForward: false
       },
@@ -432,7 +432,6 @@ const campaign = {
               position: { x: 20, y: 15, z: -20 },
               rotation: { y: 3.15, x:0, z:0 },
               speed: .4,
-              scale: 3,
               hull: 100,
               shields: 100,
               rollSpeed: .009,
@@ -447,7 +446,6 @@ const campaign = {
               position: { x: -30, y: 1, z: -30 },
               rotation: { y: 3.15, x:0, z:0 },
               speed: .5,
-              scale: 5,
               hull: 150,
               shields: 125,
               rollSpeed: .009,
@@ -460,7 +458,6 @@ const campaign = {
               position: { x: -35, y: 1, z: -35 },
               rotation: { y: 3.15, x:0, z:0 },
               speed: .5,
-              scale: 5,
               hull: 150,
               shields: 125,
               rollSpeed: .009,
@@ -473,7 +470,6 @@ const campaign = {
               position: { x: -40, y: 1, z: -40 },
               rotation: { y: 3.15, x:0, z:0 },
               speed: .5,
-              scale: 5,
               hull: 150,
               shields: 125,
               rollSpeed: .009,

@@ -3,9 +3,11 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import Floor from "../../sceneSubjects/Floor.js";
 import CollisionManager from "../../controls/CollisionManager.js";
 import LaserCannons from "../../sceneSubjects/weapons/LaserCannons.js";
+import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
 import InspectionManager from "../../controls/InspectionManager.js";
 import Explosion from "../../particles/Explosion.js";
+import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import GeneralLights from "../../sceneSubjects/GeneralLights.js";
 import WeaponsCollisionManager from "../../controls/WeaponsCollisionManager.js";
 import ModelLoader, { Model } from "../../utils/ModelLoader.js";
@@ -41,6 +43,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     // static collision manager
     const collisionManager = CollisionManager([floor]);
     const laser = LaserCannons(scene, campaignConfiguration.weapons[0], collisionManager, audio);
+    const warheads = Warheads(scene, audio);
     // Ships
     const ships = addShips(scene, models, campaignConfiguration, laser);
     const hudShips =[];
@@ -84,6 +87,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     sceneSubjects.push(inspectionManager);
 
     const explosion = Explosion(scene, "EXPLOSION", audio, camera);
+    const shipBreakup = ShipBreakup(scene, audio, camera);
 
     if(campaignConfiguration.objectives) {
         MissionObjectives({
@@ -123,14 +127,16 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         GeneralLights(scene),
         floor,
         laser,
+        warheads,
         controls,
         explosion,
+        shipBreakup,
         hud,
         ...ships,
         ...sceneSubjects
     ];
 
-    const weaponsCollision = WeaponsCollisionManager([laser], playerShip.mesh.userId, scene, sceneGlobalConstants);
+    const weaponsCollision = WeaponsCollisionManager([laser, warheads], playerShip.mesh.userId, scene, sceneGlobalConstants);
 
     function createFlightControls(mesh, camera, renderer, collisionManager, laser, audio, config) {
         const flightControls = new FlyControls( mesh, camera, renderer.domElement, collisionManager, laser, audio, config, hudShips, hud );
@@ -139,13 +145,14 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         flightControls.rollSpeed = config.rollSpeed;
         flightControls.autoForward = config.autoForward;
         flightControls.dragToLook = false;
+        flightControls.setWarheadSystem(warheads);
         return flightControls;
     }
 
     function addShips(scene, models, campaignConfiguration, laser){
         const ships = [];
         Object.keys(models).forEach(model => {
-            ships.push(ModelLoader(scene, models[model].config, Model[model], models[model].gltf, collisionManager, audio, laser));
+            ships.push(ModelLoader(scene, models[model].config, Model[model], models[model].gltf, collisionManager, audio, laser, warheads));
         });
         return ships;
     }

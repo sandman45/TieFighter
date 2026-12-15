@@ -4,6 +4,7 @@ import NpcControls from "../controls/NpcControls.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
+import createWarheadAttack from "./warheadAttack.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -35,7 +36,9 @@ const latestRunIdByDesignation = new Map();
 // same attack/egress shape as FighterFSM's ISD attack runs, just without any
 // of FighterFSM's ISD-hull-shaped avoidance/waypoint machinery, since neither
 // the shuttle nor the player have anything like the ISD's hull to route around.
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown, warheads }) => {
+    // missile attacks on the escort target (then the player): lock on, launch when locked
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
     latestRunIdByDesignation.set(modelGroup.designation, runId);
     const cm = collisionManager;
@@ -141,8 +144,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(!target || distanceTo(modelGroup, target) > FIRE_RANGE) return false;
 
         const matrix = new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation);
-        const forward = new THREE.Vector3(0, 0, 1).applyMatrix4(matrix).normalize();
-        const toTarget = new THREE.Vector3().subVectors(target.position, modelGroup.position).normalize();
+        // the nose is -Z: bolts fly that way (LaserCannons), and flightUpdate
+        // turns the model so -Z faces its velocity. +Z here tested the tail
+        const forward = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
+        // aim at the ship itself (its bounding-box centre), not its model origin
+        const centre = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+        const toTarget = new THREE.Vector3().subVectors(centre, modelGroup.position).normalize();
 
         return forward.dot(toTarget) > FIRE_COS_ANGLE;
     }
@@ -265,6 +272,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, attackWaypoint);
 
+                if(warheadAttack.update(target)) {
+                    console.log(`${modelGroup.designation} X-WING warhead away at ${target.designation || target.name} — ${modelGroup.warheads} left`);
+                }
+
                 if(isAimedAt(target)) {
                     // re-checked before each shot in the burst, so it stops firing
                     // if the target slips out of the cone mid-burst
@@ -336,6 +347,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     modelGroup.visible = false;
                     modelGroup.arrived = false;
                     fsm.transition("departed");
+                    EventBus.post(events.SHIP_DEPARTED, {
+                        designation: modelGroup.designation,
+                        name: modelGroup.name,
+                        faction: modelGroup.faction,
+                    });
                 }
             }
         },

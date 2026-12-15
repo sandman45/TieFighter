@@ -163,6 +163,7 @@
 						<div class="segment" data-index="9"></div>
 					</div>
 					<div class="panel-readout">PWR LSR <span id="laser-power-readout">2</span> · SHD <span id="shield-power-readout">2</span> <span class="readout-hint">(F9 / F10)</span></div>
+					<div class="panel-readout">WHD <span id="warhead-readout">--</span> <span class="readout-hint">(RIGHT MOUSE)</span></div>
 					<div class="panel-readout">THR <span id="throttle-readout">0%</span> · SPD <span id="speed-readout">0.0</span></div>
 				</div>
 
@@ -218,6 +219,10 @@
 			</div>
 		</div>
 		<div id="mission-toast" class="mission-toast"></div>
+		<div id="destroyed-message" class="destroyed-message">
+			<div>YOU WERE DESTROYED</div>
+			<div id="destroyed-reason" class="destroyed-reason"></div>
+		</div>
 		<div id="dock-prompt" class="dock-prompt" style="visibility:hidden;">PRESS <span class="key">G</span> TO DOCK</div>
 		<div id="active-pilot-badge" class="active-pilot-badge" style="visibility:hidden;"></div>
 		<div id="loading">

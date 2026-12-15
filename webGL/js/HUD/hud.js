@@ -90,6 +90,14 @@ export function initHUD(playerConfig) {
         updateBar('laser-bar', energy, maxEnergy, false);
     });
 
+    // warheads left, e.g. "MSL 6" or "TORP 4"; "NONE" for craft without launchers
+    EventBus.subscribe(events.WARHEADS_CHANGED, ({ count, type } = {}) => {
+        const el = document.getElementById('warhead-readout');
+        if(!el) return;
+        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP' };
+        el.textContent = type ? `${short[type] || type} ${count}` : 'NONE';
+    });
+
     EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {
         const label = designation || name || userId || 'UNKNOWN CONTACT';
         const side = faction === 'REBELLION' ? 'ENEMY' : 'FRIENDLY';

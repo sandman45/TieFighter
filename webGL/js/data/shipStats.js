@@ -12,7 +12,7 @@
 //   turn     turn rates [yaw, roll, pitch]. The axis order is inferred, so
 //            only their sum is used here, as one "agility" value.
 //
-// A ship config can still set any of hull, shields, speed or rollSpeed
+// A ship config can still set any of hull, shields, speed, rollSpeed or scale
 // itself: withShipStats() only fills in the values a config leaves out.
 
 const ORIGINAL = {
@@ -28,6 +28,17 @@ const ORIGINAL = {
     SHUTTLE:         { shields: 5000,  hull: 2500,  speed: 150, turn: [8960, 10240, 3328] },
     TRANSPORT:       { shields: 4000,  hull: 4000,  speed: 125, turn: [6144, 5120, 3328] },
     ISD:             { shields: 15000, hull: 15000, speed: 25,  turn: [1024, 2048, 512] },
+};
+
+// Model scale: each craft's .glb scaled so its size matches the original's
+// models relative to the TIE/ln at 0.25. The original sizes are the extents of
+// each SHIP model's most detailed version (longest side: TIE 654, X-wing
+// 1064, Y-wing 1802, A-wing 782, B-wing 1366, Interceptor 780, Bomber 810,
+// Advanced 655, Defender 734, Shuttle 1842); the scale is that size over the
+// .glb's own longest side. The ISD and transports keep their mission scales.
+const SCALE = {
+    TIE_FIGHTER: 0.25, TIE_INTERCEPTOR: 3.3, TIE_BOMBER: 2.9, TIE_ADVANCED: 2.85,
+    TIE_DEFENDER: 2.2, X_WING: 2.9, Y_WING: 3.9, A_WING: 2.8, B_WING: 2.85, SHUTTLE: 2.7,
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -49,6 +60,7 @@ export function shipStats(name) {
         shields: Math.round(craft.shields * DURABILITY_SCALE),
         speed: round(craft.speed * SPEED_SCALE, 2),
         rollSpeed: round(BASE_ROLL_SPEED * sum(craft.turn) / sum(TIE.turn), 4),
+        ...(SCALE[name] !== undefined ? { scale: SCALE[name] } : {}),
     };
 }
 
@@ -86,9 +98,14 @@ export function laserDamage(shooterName) {
 const SIZE_CLASS = { ISD: 4, TRANSPORT: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
+// what any hit on a craft of this type is divided by (lasers and warheads alike)
+export function sizeClassDivisor(targetName) {
+    return CLASS_DIVISOR[SIZE_CLASS[targetName]] || 1;
+}
+
 // damage one laser bolt from shooterName does to a craft of type targetName
 export function hitDamage(shooterName, targetName) {
-    return laserDamage(shooterName) / (CLASS_DIVISOR[SIZE_CLASS[targetName]] || 1);
+    return laserDamage(shooterName) / sizeClassDivisor(targetName);
 }
 
 // Shield recharge, from the original's once-a-second update (every 236 ticks
