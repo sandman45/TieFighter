@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // Runs the real AimReticle module in the browser against small hand-built
 // scenes: a shooter at the origin facing -Z (the bolts' direction) and 4x4x4

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 // Rebel fighters and the shuttle are heard as they pass the player, with the
 // real FlybySounds module and a stand-in for the audio.

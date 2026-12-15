@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { skipDrawing } = require('./skipDrawing');
+const { test, expect } = require('./game');
 
 const clickById = (page, id) => page.evaluate(elId => document.getElementById(elId).click(), id);
 
@@ -9,7 +8,6 @@ test('the convoy flees when the transport being boarded is destroyed', async ({ 
     test.setTimeout(60000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
-    await page.addInitScript(skipDrawing);
     await page.goto('/');
     await expect(page.locator('#pilot-screen')).toBeVisible();
     await page.evaluate(async () => {

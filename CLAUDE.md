@@ -32,6 +32,13 @@ npm test
 ```
 (delegates to `cd server && npm test`, i.e. `node --test`, using Node's built-in test runner — no test framework dependency). The single test file is `server/test/integration.test.js`. To run it directly: `cd server && node --test test/integration.test.js`.
 
+Browser tests (Playwright, in `e2e/`) come in two sizes:
+```
+npm run test:e2e        # fast; what CI runs
+npm run test:e2e:full   # everything, on demand, with real graphics
+```
+The fast run draws nothing and serves a plain box for every `.glb` and tiny stand-ins for sounds and images, so it checks game rules only. The full run (`playwright.full.config.js`) uses installed Chrome, the graphics card and the real models, adds the tests tagged `@graphics`, and saves pictures in `test-results/`; run it after changing rendering, models or model loading, because CI won't catch those. Specs import `test`/`expect` from `e2e/game.js`, not `@playwright/test`, and tag a test `@graphics` if it needs real models or drawing.
+
 There is no linter configured anywhere in the repo.
 
 ## Architecture

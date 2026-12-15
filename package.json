@@ -6,6 +6,7 @@
   "scripts": {
     "test": "cd server && npm test",
     "test:e2e": "playwright test",
+    "test:e2e:full": "playwright test --config playwright.full.config.js",
     "build": "cd server && npm i && cd .. && cd webGL && npm i",
     "start": "node server/src/main.js"
   },

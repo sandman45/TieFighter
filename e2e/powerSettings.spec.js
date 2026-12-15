@@ -1,7 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { skipDrawing } = require('./skipDrawing');
-
-test.beforeEach(({ page }) => page.addInitScript(skipDrawing));
+const { test, expect } = require('./game');
 
 // see pauseMenu.spec.js: a native DOM click avoids the pulsing launch buttons
 function clickById(page, id) {

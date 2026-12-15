@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { skipDrawing, takePicture } = require('./skipDrawing');
+const { test, expect, takePicture } = require('./game');
 
 // native DOM click: the pulsing .nav-btn buttons defeat coordinate clicks (see pauseMenu.spec.js)
 function clickById(page, id) {
@@ -16,7 +15,6 @@ test(`the destroyed player ship ${name}, on screen, before the debrief`, async (
     page.on('pageerror', err => errors.push(err.message));
     page.on('console', msg => { if (msg.text().includes('ship breakup failed')) errors.push(msg.text()); });
 
-    await page.addInitScript(skipDrawing);
     await page.goto('/');
     await expect(page.locator('#pilot-screen')).toBeVisible();
     await page.evaluate(async (coinFlip) => {

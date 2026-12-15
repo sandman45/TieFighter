@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./game');
 
 test('loads the pilot gate first, then the main menu with no console errors', async ({ page }) => {
     const pageErrors = [];
