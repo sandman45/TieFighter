@@ -1,5 +1,5 @@
 // Software rendering manages only a few frames per second, and game time
-// advances at most 0.1 s per frame, so a test that plays a mission skips draw
+// advances at most 0.1 s per frame, so a test that never looks at the 3D picture skips draw
 // calls (pass skipDrawing to page.addInitScript) except while taking a picture.
 function skipDrawing() {
     [window.WebGLRenderingContext, window.WebGL2RenderingContext].forEach(context => {
