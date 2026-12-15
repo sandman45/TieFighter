@@ -1,4 +1,6 @@
-export default {
+import { withShipStats, applyShipStats } from "../data/shipStats.js";
+
+const campaign = {
     missionOne: {
         active: true,
         type: "CAMPAIGN",
@@ -93,13 +95,10 @@ export default {
             designation: "ALPHA_ONE",
             playerName: "PLAYER1",
             name: 'TIE_FIGHTER',
-            hull: 100,
-            shields: 0,
+            // hull, shields, top speed and agility come from js/data/shipStats.js
             position: { x: 20, y: 40, z: 40 },
             rotation: { y: 3.15, x:0, z:0 },
-            speed: .6,
             scale: .25,
-            rollSpeed: .009,
             autoForward: false,
             faction: "IMPERIAL"
         },
@@ -127,18 +126,15 @@ export default {
                 position: { x: 0.5, y: 0.5 },
             }
         ],
+        // every ship's hull and shields come from js/data/shipStats.js
         imperials: [
             {
                 designation: "ALPHA_ONE",
                 playerName: "PLAYER1",
                 name: 'TIE_FIGHTER',
-                hull: 100,
-                shields: 0,
                 position: { x: 20, y: 40, z: 40 },
                 rotation: { y: 3.15, x:0, z:0 },
-                speed: .6,
                 scale: .25,
-                rollSpeed: .009,
                 autoForward: false,
                 faction: "IMPERIAL",
                 weapons: {
@@ -152,8 +148,6 @@ export default {
                 rotation: { y: 0, x:0, z:0 },
                 speed: .002,
                 scale: 40,
-                hull: 10000,
-                shields: 1000,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "IMPERIAL",
@@ -171,8 +165,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .20,
                 scale: 3,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -195,8 +187,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .10,
                 scale: 1,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -213,8 +203,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .10,
                 scale: 1,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -231,8 +219,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .10,
                 scale: 1,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -249,8 +235,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .10,
                 scale: 1,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -267,8 +251,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .10,
                 scale: 1,
-                hull: 100,
-                shields: 100,
                 rollSpeed: .009,
                 turnRate: 0.006,
                 autoForward: false,
@@ -279,6 +261,9 @@ export default {
                 }
             },
         ],
+        // The rebels' hull and shields come from js/data/shipStats.js; their
+        // speed and turn values stay here because the AI flight paths are
+        // tuned around them.
         rebels: [
             {
                 designation: "GOLD_LEADER",
@@ -287,8 +272,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
                 scale: 5,
-                hull: 150,
-                shields: 125,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -304,8 +287,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
                 scale: 5,
-                hull: 150,
-                shields: 125,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -321,8 +302,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
                 speed: .25,
                 scale: 5,
-                hull: 150,
-                shields: 125,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -354,8 +333,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
                 scale: 5,
-                hull: 120,
-                shields: 100,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -373,8 +350,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
                 scale: 5,
-                hull: 120,
-                shields: 100,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -392,8 +367,6 @@ export default {
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .3,
                 scale: 5,
-                hull: 120,
-                shields: 100,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -510,3 +483,13 @@ export default {
       ]
   }
 };
+
+// fill in each ship's hull, shields, top speed and agility from the per-craft
+// table wherever a mission entry leaves them out
+Object.values(campaign).forEach((mission) => {
+    withShipStats(mission.player);
+    applyShipStats(mission.imperials);
+    applyShipStats(mission.rebels);
+});
+
+export default campaign;

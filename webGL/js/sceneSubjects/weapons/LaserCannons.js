@@ -158,7 +158,9 @@ function Laser(scene, sourceShipMesh, numberOfLasers, config, collisionManager, 
                 collisionRes = {
                     collision: true,
                     name: 'Laser-hit',
-                    hitPoint: intersects[0].point.clone()
+                    hitPoint: intersects[0].point.clone(),
+                    // craft type that fired, so the hit can use its laser damage
+                    shooterName: sourceMesh.name
                 };
             }
         });

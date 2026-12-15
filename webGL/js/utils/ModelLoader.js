@@ -5,7 +5,8 @@ import createShuttleFSM from "../ai/ShuttleFSM.js";
 import createInterceptorFSM from "../ai/InterceptorFSM.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
-import { resolveLaserRechargeRate, resolveShieldRechargeRate } from "./shipRechargeConfig.js";
+import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
+import { SHIELD_CAP_MULTIPLIER } from "../data/shipStats.js";
 
 export const Model = {
     TIE_FIGHTER: "models/tie-fighter/tie.glb",
@@ -38,7 +39,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     group.shields = modelConfiguration.shields;
     group.maxHull = modelConfiguration.hull;
     group.maxShields = modelConfiguration.shields;
-    group.laserRechargeRate = resolveLaserRechargeRate(modelConfiguration);
+    // shields can recharge past their base strength, up to twice it, as in
+    // the original; maxShields stays the base so the HUD reads 100% at base
+    group.shieldCap = modelConfiguration.shields * SHIELD_CAP_MULTIPLIER;
     group.shieldRechargeRate = resolveShieldRechargeRate(modelConfiguration);
     group.name = modelConfiguration.name;
     group.userId = modelConfiguration.userId ? modelConfiguration.userId : modelConfiguration.designation;
@@ -176,9 +179,14 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // reuses the PLAYER_DAMAGED/TARGET_DAMAGED shapes the HUD already listens
     // to for damage, so no HUD changes are needed
     function regenShields(delta) {
-        if(group.shieldRechargeRate <= 0 || group.hull <= 0 || group.shields >= group.maxShields) return;
+        // a ship flown with FlyControls sets its own shield power (PowerSystem)
+        if(group.powerManaged) return;
+        if(group.shieldRechargeRate <= 0 || group.hull <= 0 || group.shields >= group.shieldCap) return;
 
-        group.shields = Math.min(group.maxShields, group.shields + group.shieldRechargeRate * delta);
+        // the original AI's own shield power: full recharge below a quarter of
+        // the cap, half rate above it, holding once full
+        const rate = group.shields < group.shieldCap / 4 ? group.shieldRechargeRate : group.shieldRechargeRate / 2;
+        group.shields = Math.min(group.shieldCap, group.shields + rate * delta);
 
         const payload = {
             shields: group.shields,
