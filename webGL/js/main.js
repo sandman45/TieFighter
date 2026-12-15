@@ -544,6 +544,11 @@ function onKeyDown(event, duration) {
 			togglePauseMenu();
 		}
 	} else {
+		// F9 / F10 set laser / shield power in flight; keep the browser from
+		// acting on them (F10 focuses the menu in some browsers)
+		if(inMission && (event.keyCode === 120 || event.keyCode === 121) && event.preventDefault) {
+			event.preventDefault();
+		}
 		sceneManager.onKeyDown(event.keyCode, duration);
 	}
 }

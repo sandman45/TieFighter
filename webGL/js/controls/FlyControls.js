@@ -4,7 +4,8 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import eventBus from "../eventBus/EventBus.js";
 import eventBusEvents from "../eventBus/events.js";
-import WeaponsEnergy from "./WeaponsEnergy.js";
+import PowerSystem from "./PowerSystem.js";
+import { logMessage } from "../HUD/hud.js";
 
 function bind( scope, fn ) {
     return function () {
@@ -30,12 +31,15 @@ export default class FlyControls {
         this.updateThrottleReadout();
         this.collisionManager = collisionManager;
         this.dockingManager = null;
-        this.weaponsEnergy = WeaponsEnergy({ rechargeRate: object.laserRechargeRate });
+        // laser and shield power settings (F9 / F10), as in the original
+        this.power = PowerSystem({ cannons: 2, hasShields: object.maxShields > 0, name: object.name });
+        // ModelLoader leaves shield recharge to the power system for this ship
+        object.powerManaged = true;
         this._lastEnergyTick = null;
-        eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
-            energy: this.weaponsEnergy.getEnergy(),
-            maxEnergy: this.weaponsEnergy.getMaxEnergy(),
-        });
+        this._laserSegment = null;
+        this._shieldSegment = null;
+        this.postLaserEnergy();
+        this.updatePowerReadout();
         this.goal = new THREE.Object3D();
         object.add( this.goal );
         this.goal.position.set(0, 5, 20);
@@ -137,11 +141,45 @@ export default class FlyControls {
         this.rotationVector.z = ( - this.moveState.rollRight + this.moveState.rollLeft );
     };
 
+    // top speed after the power settings: moving power into lasers or shields
+    // costs speed, taking it away adds speed
+    topSpeed = () => this.config.speed * (this.power ? this.power.speedFactor() : 1);
+
+    postLaserEnergy = () => {
+        eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
+            energy: this.power.getLaserCharge(),
+            maxEnergy: this.power.getMaxLaserCharge(),
+        });
+    };
+
+    updatePowerReadout = () => {
+        const laserEl = document.getElementById('laser-power-readout');
+        const shieldEl = document.getElementById('shield-power-readout');
+        if(laserEl) laserEl.textContent = this.power.getLaserSetting();
+        if(shieldEl) shieldEl.textContent = this.power.hasShields() ? this.power.getShieldSetting() : '--';
+    };
+
+    // a setting change keeps the same throttle percentage of the new top speed
+    changePower = (cycle, label) => {
+        const before = this.topSpeed();
+        const fraction = before > 0 ? parseFloat(this.throttle) / before : 0;
+        const setting = cycle();
+        if(setting === null) {
+            logMessage('NO SHIELD GENERATOR');
+            return;
+        }
+        this.throttle = Math.min(this.topSpeed(), fraction * this.topSpeed()).toFixed(2);
+        this.updateThrottleReadout();
+        this.updatePowerReadout();
+        logMessage(`${label} RECHARGE ${setting} OF 4`);
+    };
+
     updateThrottleReadout = () => {
         const throttleEl = document.getElementById('throttle-readout');
         const speedEl = document.getElementById('speed-readout');
         if(throttleEl) {
-            const pct = this.config.speed > 0 ? (parseFloat(this.throttle) / this.config.speed) * 100 : 0;
+            const top = this.topSpeed();
+            const pct = top > 0 ? (parseFloat(this.throttle) / top) * 100 : 0;
             throttleEl.textContent = `${Math.round(pct)}%`;
         }
         if(speedEl) speedEl.textContent = parseFloat(this.throttle).toFixed(1);
@@ -149,14 +187,16 @@ export default class FlyControls {
 
     throttleDown = () => {
         if(parseFloat(this.throttle) > 0){
-            this.throttle = (parseFloat(this.throttle) - 0.1).toFixed(1);
+            this.throttle = Math.max(0, parseFloat(this.throttle) - 0.1).toFixed(2);
         }
         this.updateThrottleReadout();
     };
 
+    // steps of 0.1, clamped to the craft's top speed (which need not be a
+    // multiple of 0.1 — see js/data/shipStats.js)
     throttleUp = () => {
-        if(parseFloat(this.throttle) < this.config.speed){
-            this.throttle = (parseFloat(this.throttle) + 0.1).toFixed(1);
+        if(parseFloat(this.throttle) < this.topSpeed()){
+            this.throttle = Math.min(this.topSpeed(), parseFloat(this.throttle) + 0.1).toFixed(2);
         }
         this.updateThrottleReadout();
     };
@@ -179,6 +219,8 @@ export default class FlyControls {
                 break;
             case 84: this.acquireTarget(); break;
             case 71: /*G*/ if(this.dockingManager) this.dockingManager.attemptDock(); break;
+            case 120: /*F9*/ this.changePower(this.power.cycleLaser, 'LASER'); break;
+            case 121: /*F10*/ this.changePower(this.power.cycleShield, 'SHIELD'); break;
 
         }
 
@@ -327,15 +369,12 @@ export default class FlyControls {
 
     fireCannons = function(mesh) {
         if(mesh.hull <= 0) return;  // add this guard
-        if(!this.weaponsEnergy.trySpend()) return;  // recharging — can't fire yet
+        if(!this.power.trySpendLaser()) return;  // cannons drained — can't fire
         // move / translate them on the game world
         // console.log(`firing lasers`);
         this.laser.fire(mesh, 2, mesh.faction);
         this.updateServer(mesh,"LASERS");
-        eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
-            energy: this.weaponsEnergy.getEnergy(),
-            maxEnergy: this.weaponsEnergy.getMaxEnergy(),
-        });
+        this.postLaserEnergy();
         // collision for lazers
     };
 
@@ -355,11 +394,24 @@ export default class FlyControls {
         // delta, so derive the delta here for the recharge-rate math
         const energyDt = (this._lastEnergyTick === null) ? 0 : Math.max(0, elapsedTime - this._lastEnergyTick);
         this._lastEnergyTick = elapsedTime;
-        if (this.weaponsEnergy.update(energyDt)) {
-            eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
-                energy: this.weaponsEnergy.getEnergy(),
-                maxEnergy: this.weaponsEnergy.getMaxEnergy(),
-            });
+        this.power.update(energyDt, this.object);
+        // only push HUD updates when a displayed segment changes
+        const laserSegment = Math.ceil(this.power.getLaserCharge() / this.power.getMaxLaserCharge() * 10);
+        if(laserSegment !== this._laserSegment) {
+            this._laserSegment = laserSegment;
+            this.postLaserEnergy();
+        }
+        if(this.power.hasShields() && this.object.maxShields > 0) {
+            const shieldSegment = Math.ceil(this.object.shields / this.object.maxShields * 10);
+            if(shieldSegment !== this._shieldSegment) {
+                this._shieldSegment = shieldSegment;
+                eventBus.post(eventBusEvents.PLAYER_DAMAGED, {
+                    shields: this.object.shields,
+                    maxShields: this.object.maxShields,
+                    hull: this.object.hull,
+                    maxHull: this.object.maxHull,
+                });
+            }
         }
 
         const matrix = new THREE.Matrix4();

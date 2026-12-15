@@ -1,0 +1,113 @@
+// Per-craft flight stats, taken from the craft-type table of the original
+// TIE Fighter (1995, CD edition). Only the numbers are used here — the
+// ratios between craft — scaled into this game's units so that the TIE/ln
+// keeps the hull, top speed and agility it has always had (100, 0.6, 0.009).
+//
+// Original fields, per craft:
+//   shields  shield strength per arc (front and rear in the original; this
+//            game has one pool, so it gets one arc's worth). 0 for craft
+//            without shield generators (TIE Fighter, Interceptor, Bomber).
+//   hull     damage the craft takes before it is destroyed.
+//   speed    top speed in the original's units; speed / 2.25 = MGLT.
+//   turn     turn rates [yaw, roll, pitch]. The axis order is inferred, so
+//            only their sum is used here, as one "agility" value.
+//
+// A ship config can still set any of hull, shields, speed or rollSpeed
+// itself: withShipStats() only fills in the values a config leaves out.
+
+const ORIGINAL = {
+    TIE_FIGHTER:     { shields: 0,     hull: 1000,  speed: 225, turn: [14336, 12288, 5120] },
+    TIE_INTERCEPTOR: { shields: 0,     hull: 1750,  speed: 249, turn: [15424, 12800, 5632] },
+    TIE_BOMBER:      { shields: 0,     hull: 3000,  speed: 180, turn: [12288, 12800, 4352] },
+    TIE_ADVANCED:    { shields: 2500,  hull: 1500,  speed: 327, turn: [16384, 12800, 6144] },
+    TIE_DEFENDER:    { shields: 5000,  hull: 1500,  speed: 350, turn: [18432, 13312, 7168] },
+    X_WING:          { shields: 2500,  hull: 2100,  speed: 225, turn: [10560, 11264, 3840] },
+    Y_WING:          { shields: 3750,  hull: 4200,  speed: 180, turn: [8256, 7168, 3328] },
+    A_WING:          { shields: 2500,  hull: 1500,  speed: 270, turn: [12352, 15360, 4608] },
+    B_WING:          { shields: 5000,  hull: 6300,  speed: 205, turn: [9600, 9216, 3584] },
+    SHUTTLE:         { shields: 5000,  hull: 2500,  speed: 150, turn: [8960, 10240, 3328] },
+    TRANSPORT:       { shields: 4000,  hull: 4000,  speed: 125, turn: [6144, 5120, 3328] },
+    ISD:             { shields: 15000, hull: 15000, speed: 25,  turn: [1024, 2048, 512] },
+};
+
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+const TIE = ORIGINAL.TIE_FIGHTER;
+
+// original units -> game units, anchored on the TIE/ln
+export const DURABILITY_SCALE = 100 / TIE.hull;   // TIE hull 1000 -> 100
+export const SPEED_SCALE = 0.6 / TIE.speed;       // TIE 100 MGLT -> 0.6
+export const BASE_ROLL_SPEED = 0.009;             // TIE agility
+
+const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
+
+// the game-unit stats for one craft type, or null for a type not in the table
+export function shipStats(name) {
+    const craft = ORIGINAL[name];
+    if (!craft) return null;
+    return {
+        hull: Math.round(craft.hull * DURABILITY_SCALE),
+        shields: Math.round(craft.shields * DURABILITY_SCALE),
+        speed: round(craft.speed * SPEED_SCALE, 2),
+        rollSpeed: round(BASE_ROLL_SPEED * sum(craft.turn) / sum(TIE.turn), 4),
+    };
+}
+
+// fills in the stats a ship config leaves out; explicit values win
+export function withShipStats(config) {
+    const stats = config && shipStats(config.name);
+    if (!stats) return config;
+    Object.keys(stats).forEach((key) => {
+        if (config[key] === undefined) config[key] = stats[key];
+    });
+    return config;
+}
+
+// Laser damage per bolt, from the original's weapon table: rebel craft and the
+// shuttle fire type 0x89 (250), Imperial fighters and transports fire type
+// 0x8B (200). The damage is fixed when the bolt is fired: no fall-off with range.
+const LASER = { REBEL: 250, IMPERIAL: 200 };
+const LASER_TYPE = {
+    TIE_FIGHTER: 'IMPERIAL', TIE_INTERCEPTOR: 'IMPERIAL', TIE_BOMBER: 'IMPERIAL',
+    TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL',
+    X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL',
+};
+export const DEFAULT_LASER_DAMAGE = 25;
+
+// damage one laser bolt fired by this craft type does, in game units
+export function laserDamage(shooterName) {
+    const type = LASER_TYPE[shooterName];
+    return type ? Math.round(LASER[type] * DURABILITY_SCALE) : DEFAULT_LASER_DAMAGE;
+}
+
+// The original sorts craft into size classes, and a hit on a big ship does
+// less: a quarter for class 3 (corvettes, frigates, freighters), a sixteenth
+// for classes 4 and 5 (Star Destroyers, cruisers, stations). Fighters, the
+// shuttle (class 0) and transports (class 1) take full damage.
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1 };
+const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
+
+// damage one laser bolt from shooterName does to a craft of type targetName
+export function hitDamage(shooterName, targetName) {
+    return laserDamage(shooterName) / (CLASS_DIVISOR[SIZE_CLASS[targetName]] || 1);
+}
+
+// Shield recharge, from the original's once-a-second update (every 236 ticks
+// of its 250 Hz clock). At the top power setting a craft gains 40 shield per
+// update; the AI runs at that setting whenever its shields are low. Each
+// side can charge to twice the craft's base strength. Only fighters,
+// shuttles and transports (size classes 0 and 1) recharge: capital ships
+// and stations do not.
+export const SHIELD_RECHARGE_PER_SECOND = round(40 * DURABILITY_SCALE * 250 / 236, 2);
+export const SHIELD_CAP_MULTIPLIER = 2;
+
+// shield recharge per second for this craft type, in game units
+export function shieldRecharge(name) {
+    const stats = shipStats(name);
+    if (!stats || stats.shields <= 0 || (SIZE_CLASS[name] || 0) > 1) return 0;
+    return SHIELD_RECHARGE_PER_SECOND;
+}
+
+export function applyShipStats(configs = []) {
+    configs.forEach(withShipStats);
+    return configs;
+}

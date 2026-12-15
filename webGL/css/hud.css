@@ -339,3 +339,7 @@
     0%, 100% { box-shadow: 0 0 12px rgba(204,102,0,0.5); }
     50%      { box-shadow: 0 0 20px rgba(204,102,0,0.9); }
 }
+.panel-readout span.readout-hint {
+    color: #3a7a3a;
+    font-size: 10px;
+}

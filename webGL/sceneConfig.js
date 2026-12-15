@@ -1,3 +1,5 @@
+import { applyShipStats } from "./js/data/shipStats.js";
+
 const config = {
     // working need to make it a real menu etc
     menu: {
@@ -272,11 +274,7 @@ const config = {
                   name: 'TIE_FIGHTER',
                   position: { x: 10, y: 1, z: 1 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .5,
                   scale: .25,
-                  hull: 100,
-                  shields: 0,
-                  rollSpeed: .007,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -284,11 +282,7 @@ const config = {
                   name: 'TIE_INTERCEPTOR',
                   position: { x: 20, y: 1, z: 1 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .6,
                   scale: 3,
-                  hull: 150,
-                  shields: 0,
-                  rollSpeed: .008,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -296,11 +290,7 @@ const config = {
                   name: 'TIE_ADVANCED',
                   position: { x: 20, y: 1, z: -10 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .7,
                   scale: 3,
-                  hull: 100,
-                  shields: 100,
-                  rollSpeed: .008,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -308,11 +298,7 @@ const config = {
                   name: 'TIE_DEFENDER',
                   position: { x: 40, y: 1, z: 40 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .9,
                   scale: 3,
-                  hull: 150,
-                  shields: 150,
-                  rollSpeed: .009,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -320,11 +306,7 @@ const config = {
                   name: 'TIE_BOMBER',
                   position: { x: 40, y: 1, z: 10 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .4,
                   scale: 3,
-                  hull: 200,
-                  shields: 0,
-                  rollSpeed: .006,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -334,11 +316,7 @@ const config = {
                   name: 'A_WING',
                   position: { x: -60, y: 1, z: -80 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .9,
                   scale: 3,
-                  hull: 100,
-                  shields: 100,
-                  rollSpeed: .009,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -346,11 +324,7 @@ const config = {
                   name: 'X_WING',
                   position: { x: -50, y: 1, z: -50 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .6,
-                  hull: 125,
-                  shields: 100,
                   scale: 4,
-                  rollSpeed: .009,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -358,11 +332,7 @@ const config = {
                   name: 'B_WING',
                   position: { x: -90, y: 1, z: -90 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .7,
                   scale: 5,
-                  hull: 150,
-                  shields: 150,
-                  rollSpeed: .009,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -370,11 +340,7 @@ const config = {
                   name: 'Y_WING',
                   position: { x: -100, y: 1, z: -100 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  speed: .5,
                   scale: 5,
-                  hull: 150,
-                  shields: 125,
-                  rollSpeed: .009,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -412,5 +378,10 @@ const config = {
         }
     ],
 };
+
+// hull, shields, top speed and agility for the multiplayer craft come from
+// the per-craft table in js/data/shipStats.js
+applyShipStats(config.multiPlayer.imperials);
+applyShipStats(config.multiPlayer.rebels);
 
 export default config;

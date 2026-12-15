@@ -1,5 +1,6 @@
 import eventBus from '../eventBus/EventBus.js'
 import eventType from "../eventBus/events.js"
+import { hitDamage } from "../data/shipStats.js";
 
 export default (weapons, userId, scene, sceneConstants) => {
     function checkCollision(sceneObjects) {
@@ -10,7 +11,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                     if(collisionCheck.collision){
                         // use actual hit point if available, fall back to mesh position
                         const hitPosition = collisionCheck.hitPoint || obj.mesh.position;
-                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition);
+                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, hitDamage(collisionCheck.shooterName, obj.mesh.name));
                         return true;
                     }
                 }
@@ -33,12 +34,12 @@ export default (weapons, userId, scene, sceneConstants) => {
         mesh.shields = Math.max(0, mesh.shields);
     }
 
-    function triggerEvent(sceneObjects, obj, event, hitPosition) {
+    function triggerEvent(sceneObjects, obj, event, hitPosition, damage) {
         for(let i=0; i<sceneObjects.length; i++){
             if(event === eventType.EXPLOSION && sceneObjects[i].name === event){
                 const isPlayer = obj.mesh.userId === userId;
 
-                applyDamage(obj.mesh, 25);
+                applyDamage(obj.mesh, damage);
 
                 if(isPlayer) {
                     eventBus.post(eventType.PLAYER_DAMAGED, {
