@@ -8,8 +8,9 @@ module.exports = defineConfig({
     timeout: 30000,
     fullyParallel: false,
     // each worker renders WebGL in software, so too many starve each other and
-    // time out; CI machines have few cores and no GPU
-    workers: process.env.CI ? 1 : 3,
+    // time out; CI machines have few cores and no GPU. Tests that never look at
+    // the 3D picture should skip drawing it (see e2e/skipDrawing.js)
+    workers: process.env.CI ? 2 : 3,
     reporter: 'list',
     webServer: {
         command: 'node main.js',
