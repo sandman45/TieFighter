@@ -69,10 +69,38 @@ function buildTree(geometry) {
     return { corners, order, root: count > 0 ? build(0, count) : null };
 }
 
+// Every ship is loaded as its own copy of its model, so a convoy has the same
+// shape several times over: copies share one tree. Kept between missions.
+const known = new Map();   // vertex and index counts -> [{ position, index, tree }]
+
+const rawArray = attribute => attribute.isInterleavedBufferAttribute ? attribute.data.array : attribute.array;
+
+function sameValues(a, b) {
+    if (!a || !b) return a === b;
+    if (a.count !== b.count || a.itemSize !== b.itemSize || a.offset !== b.offset || a.normalized !== b.normalized) return false;
+    const first = rawArray(a), second = rawArray(b);
+    if (first.constructor !== second.constructor || first.length !== second.length) return false;
+    for (let i = 0; i < first.length; i++) if (first[i] !== second[i]) return false;
+    return true;
+}
+
+function sharedTree(geometry) {
+    const position = geometry.attributes.position, index = geometry.index;
+    const key = `${position.count}/${index ? index.count : 0}`;
+    if (!known.has(key)) known.set(key, []);
+    const shapes = known.get(key);
+    let shape = shapes.find(other => sameValues(other.position, position) && sameValues(other.index, index));
+    if (!shape) {
+        shape = { position, index, tree: buildTree(geometry) };
+        shapes.push(shape);
+    }
+    return shape.tree;
+}
+
 function treeOf(geometry) {
     let tree = trees.get(geometry);
     if (!tree) {
-        tree = buildTree(geometry);
+        tree = sharedTree(geometry);
         trees.set(geometry, tree);
     }
     return tree;
