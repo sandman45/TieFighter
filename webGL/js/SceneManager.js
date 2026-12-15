@@ -9,6 +9,7 @@ import MultiPlayer from "./scenes/multiplayer/MultiPlayer.js";
 import ShipSelect from "./scenes/multiplayer/ShipSelect.js";
 import campaign from "./campaignMenu/campaign.js";
 import { TargetingReticle } from './HUD/targetingReticle.js';
+import { AimReticle } from './HUD/aimReticle.js';
 import eventBus from './eventBus/EventBus.js';
 import eventBusEvents from './eventBus/events.js';
 
@@ -27,6 +28,8 @@ export default (views, screen) => {
     let camera = null;
     let sceneReady = false;
     let reticle = null;
+    let aimReticle = null;
+    let lastElapsedTime = null;
     let overlayCanvas = null;
     // green wireframe scan look for the target computer (views[1]) — matches the
     // HUD's green CRT aesthetic without touching the main view's real materials
@@ -45,6 +48,10 @@ export default (views, screen) => {
         if (reticle) {
             mesh ? reticle.setTarget(mesh) : reticle.clearTarget();
         }
+    });
+    // warhead lock: brackets turn yellow while locking, red once locked
+    eventBus.subscribe(eventBusEvents.WARHEAD_LOCK, ({ state }) => {
+        if (reticle) reticle.setLockState(state);
     });
 
 
@@ -175,7 +182,10 @@ export default (views, screen) => {
     function update() {
         if (sceneReady) {
             const elapsedTime = clock.getElapsedTime();
-            const dt = clock.getDelta();
+            // getElapsedTime() already advanced the clock, so getDelta() here
+            // would always be ~0: take the frame time from the elapsed times
+            const dt = lastElapsedTime === null ? 0 : elapsedTime - lastElapsedTime;
+            lastElapsedTime = elapsedTime;
 
             // update skybox to follow camera
             if(views[0].camera) {
@@ -189,6 +199,7 @@ export default (views, screen) => {
 
             if (!reticle && views[0].camera) {
                 reticle = new TargetingReticle(overlayCanvas, views[0].camera);
+                aimReticle = new AimReticle(overlayCanvas, views[0].camera);
             }
 
             if (sceneSubjects.length > 0) {
@@ -206,6 +217,11 @@ export default (views, screen) => {
                 }
             }
             if (reticle) reticle.update(dt);
+            // laser aim point, drawn over the target brackets; only for flight
+            // controls, which carry the player's ship and laser system
+            if (aimReticle && controls && controls.object && controls.laser) {
+                aimReticle.update(scene, controls.object, controls.laser.boltSpeed, reticle && reticle.target);
+            }
             // multiple views/cameras (for targeting computer)
             for (let ii = 0; ii < views.length; ++ii) {
                 const view     = views[ii];

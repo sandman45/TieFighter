@@ -7,6 +7,9 @@ module.exports = defineConfig({
     testDir: './e2e',
     timeout: 30000,
     fullyParallel: false,
+    // each worker renders WebGL in software, so too many starve each other and
+    // time out; CI machines have few cores and no GPU
+    workers: process.env.CI ? 1 : 3,
     reporter: 'list',
     webServer: {
         command: 'node main.js',

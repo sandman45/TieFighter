@@ -114,9 +114,11 @@ function flightUpdate(mesh, config, target, collisionManager) {
 
     // initialise flight state on first call
     if(!config.flight) {
-        // start velocity along current mesh facing direction
+        // start velocity along current mesh facing direction: the nose, -Z
+        // (below, the model is turned so -Z faces the velocity; starting
+        // along +Z made the ship flip round whenever its flight state reset)
         const initMatrix = new THREE.Matrix4().extractRotation(mesh.matrix);
-        const initForward = new THREE.Vector3(0, 0, 1).applyMatrix4(initMatrix);
+        const initForward = new THREE.Vector3(0, 0, -1).applyMatrix4(initMatrix);
         config.flight = {
             velocity: initForward.multiplyScalar(config.speed),
             currentBank: 0,
@@ -153,28 +155,36 @@ function flightUpdate(mesh, config, target, collisionManager) {
     newVelocity.setLength(Math.min(targetLen, SPEED));
     f.velocity.copy(newVelocity);
 
-    // derive yaw from velocity — use (x, z) components
-    const flatVelocity = new THREE.Vector3(f.velocity.x, 0, f.velocity.z);
-    // derive yaw from velocity — add Math.PI to flip model to face forward
-    if(flatVelocity.length() > 0.001) {
-        mesh.rotation.y = Math.atan2(f.velocity.x, f.velocity.z) + Math.PI;
+    // Orientation from the velocity, so the nose (-Z, where the bolts go)
+    // points exactly along the flight path. Yaw, then pitch, then bank are
+    // applied about the ship's own axes (Euler order YXZ) and converted into
+    // the mesh's own rotation order. Setting rotation.x directly, as this did
+    // before, pitched about the world X axis after the yaw: nose-down when
+    // climbing toward -Z and a roll instead of a pitch along X, so shots went
+    // off the flight path whenever a ship climbed or dived.
+    const flatLength = Math.hypot(f.velocity.x, f.velocity.z);
+    if(flatLength > 0.001) {
+        f.yaw = Math.atan2(f.velocity.x, f.velocity.z) + Math.PI;
+    } else {
+        // not moving sideways (e.g. the shuttle parked or turned by a tween):
+        // keep whatever heading the ship already has
+        f.yaw = mesh.rotation.y;
     }
+    // stop short of vertical, where yaw is undefined
+    const pitch = THREE.MathUtils.clamp(Math.atan2(f.velocity.y, flatLength), -1.4, 1.4);
 
-    // gentle pitch from vertical velocity component
-    mesh.rotation.x = THREE.MathUtils.clamp(
-        -f.velocity.y / SPEED * 0.4,
-        -0.3,
-        0.3
-    );
-
-    // banking — cross product of old forward and new velocity direction
-    const oldForward = new THREE.Vector3(0, 0, 1)
+    // banking into the turn: the turn's sideways component, from the old
+    // nose (-Z) to the new velocity
+    const oldForward = new THREE.Vector3(0, 0, -1)
         .applyMatrix4(new THREE.Matrix4().extractRotation(mesh.matrix));
     const cross = new THREE.Vector3().crossVectors(oldForward, f.velocity.clone().normalize());
     const targetBank = cross.y * MAX_BANK * 3;
     f.currentBank += (targetBank - f.currentBank) * BANK_RATE;
     f.currentBank = THREE.MathUtils.clamp(f.currentBank, -MAX_BANK, MAX_BANK);
-    mesh.rotation.z = f.currentBank;
+
+    const orientation = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pitch, f.yaw, f.currentBank, 'YXZ'));
+    mesh.rotation.setFromQuaternion(orientation, mesh.rotation.order);
 
     // move
     const tPosition = mesh.position.clone().add(f.velocity);

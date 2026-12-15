@@ -1,7 +1,7 @@
 import EventBus from "../../eventBus/EventBus.js";
 import events from "../../eventBus/events.js";
 import PilotStore from "../../pilot/PilotStore.js";
-import { showToast } from "../../HUD/hud.js";
+import { showToast, logMessage } from "../../HUD/hud.js";
 
 function toDisplayName(designation) {
     return designation
@@ -58,6 +58,17 @@ export default ({ config, playerDesignation }) => {
         if(remainingEscorts.has(designation)) {
             remainingEscorts.delete(designation);
             showToast(`${toDisplayName(designation)} HAS RETURNED WITH THE PRISONERS — OBJECTIVE COMPLETE`);
+            checkComplete();
+        }
+    });
+
+    // an enemy that retreats (jumps to hyperspace) is out of the fight: it no
+    // longer has to be destroyed, but it earns no kill score either
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation }) => {
+        if(runId !== latestRunId || missionEnded || !designation) return;
+        if(remainingEnemies.has(designation)) {
+            remainingEnemies.delete(designation);
+            logMessage(`ENEMY RETREATED — ${toDisplayName(designation).toUpperCase()} JUMPED TO HYPERSPACE`);
             checkComplete();
         }
     });

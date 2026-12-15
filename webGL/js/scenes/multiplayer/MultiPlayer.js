@@ -12,8 +12,10 @@ import eventBusEvents from "../../eventBus/events.js";
 import ModelLoader, { Model } from "../../utils/ModelLoader.js";
 import CollisionManager from "../../controls/CollisionManager.js";
 import LaserCannons from "../../sceneSubjects/weapons/LaserCannons.js";
+import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
-import Explosion from "../../particles/Explosion.js";
+import HitEffects from "../../sceneSubjects/HitEffects.js";
+import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import WeaponsCollisionManager from "../../controls/WeaponsCollisionManager.js";
 import FlyControls from "../../controls/FlyControls.js";
 import Hud, { initHUD, updateBar } from "../../HUD/hud.js";
@@ -49,10 +51,13 @@ export default (canvas, canvas2, sceneSubjects) => {
 
     const collisionManager = CollisionManager([floor]);
     laser = LaserCannons(scene, sceneConstants.multiPlayer.weapons[0], collisionManager, audio);
+    const warheads = Warheads(scene, audio);
+    sceneSubjects.push(warheads);
 
-    const explosion = Explosion(scene, "EXPLOSION", audio, camera);
+    const hitEffects = HitEffects(scene, audio, camera);
 
-    sceneSubjects.push(explosion);
+    sceneSubjects.push(hitEffects);
+    sceneSubjects.push(ShipBreakup(scene, audio, camera));
 
     const loadingElem = document.querySelector('#loading');
     loadingElem.style.display = 'none';
@@ -100,7 +105,7 @@ export default (canvas, canvas2, sceneSubjects) => {
             controls = PlayerControls(player.mesh, laser, camera, playerConfig, collisionManager, audio);
         }
         controls.dragToLook = false;
-        weaponsCollision = WeaponsCollisionManager([laser], userId, scene, sceneConstants);
+        weaponsCollision = WeaponsCollisionManager([laser, warheads], userId, scene, sceneConstants);
         
         sceneSubjects.push(controls);
         sceneSubjects.push(laser);
@@ -164,7 +169,19 @@ export default (canvas, canvas2, sceneSubjects) => {
     });
 
     eventBus.subscribe(eventBusEvents.GAME_STATE_LOCAL, (data) => {
-        if(data.type === "LASERS"){
+        if(data.type === "WARHEAD"){
+            // another player's warhead: replay it here, homing on the same target
+            let shooter = null;
+            let target = null;
+            scene.children.forEach(child => {
+                if(child.userId === data.userId && child.hull > 0) shooter = child;
+                if(data.data.targetId !== undefined && child.userId === data.data.targetId) target = child;
+            });
+            if(shooter) {
+                warheads.launch(shooter, target, data.data.quality || 0,
+                    { remote: true, type: data.data.warheadType });
+            }
+        } else if(data.type === "LASERS"){
             // console.log(`${data.type}: ${JSON.stringify(data)}`);
             sceneSubjects.forEach(subject => {
                 if(subject.fire){
@@ -323,6 +340,7 @@ export default (canvas, canvas2, sceneSubjects) => {
         flightControls.rollSpeed = config.rollSpeed;
         flightControls.autoForward = config.autoForward;
         flightControls.dragToLook = false;
+        flightControls.setWarheadSystem(warheads);
         return flightControls;
     }
 

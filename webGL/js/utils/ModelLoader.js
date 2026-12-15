@@ -7,6 +7,7 @@ import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
 import { SHIELD_CAP_MULTIPLIER } from "../data/shipStats.js";
+import { warheadLoadout } from "../data/warheadStats.js";
 
 export const Model = {
     TIE_FIGHTER: "models/tie-fighter/tie.glb",
@@ -23,7 +24,7 @@ export const Model = {
     Y_WING: "models/y-wing.glb"
 };
 
-export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser) => {
+export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads, hyperspace) => {
     let fsm;
     let loader;
     let mixer;
@@ -42,6 +43,12 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // shields can recharge past their base strength, up to twice it, as in
     // the original; maxShields stays the base so the HUD reads 100% at base
     group.shieldCap = modelConfiguration.shields * SHIELD_CAP_MULTIPLIER;
+    // warheads: the config's `warhead` picks the type (as a mission's flight
+    // group does in the original); the craft's launchers set how many
+    const loadout = warheadLoadout(modelConfiguration.name, modelConfiguration.warhead);
+    group.warheadType = loadout.type;
+    group.warheads = loadout.count;
+    group.maxWarheads = loadout.count;
     group.shieldRechargeRate = resolveShieldRechargeRate(modelConfiguration);
     group.name = modelConfiguration.name;
     group.userId = modelConfiguration.userId ? modelConfiguration.userId : modelConfiguration.designation;
@@ -74,9 +81,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         if(modelConfiguration.name === 'SHUTTLE') {
             fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
         } else if(modelConfiguration.name === 'X_WING') {
-            fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
+            fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
         } else {
-            fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser });
+            fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
         }
     }
     scene.add(group);

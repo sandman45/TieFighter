@@ -7,6 +7,9 @@ const BRACKET_LEG         = 14;   // length of each bracket arm in px
 const ARROW_MARGIN        = 48;   // px from screen edge for off-screen arrow
 const ARROW_SIZE          = 14;   // px, half-width of arrowhead
 const LOCK_PULSE_SPEED    = 2.5;  // hz, flicker rate when locked
+// warhead lock, as in the original: yellow while locking, red once locked
+const LOCKING_COLOR       = '#ffd21f';
+const LOCKED_COLOR        = '#ff2a2a';
 
 export class TargetingReticle {
     constructor(overlayCanvas, camera) {
@@ -15,23 +18,32 @@ export class TargetingReticle {
         this.camera  = camera;
         this.target  = null;
         this.locked  = false;
+        this.lockState = 'none';
         this._clock  = 0;
     }
 
     setTarget(object3D) {
         this.target = object3D;
         this.locked = false;
+        this.lockState = 'none';
         this._clock = 0;
     }
 
     clearTarget() {
         this.target = null;
         this.locked = false;
+        this.lockState = 'none';
         this._clearCanvas();
     }
 
     setLocked(locked) {
-        this.locked = locked;
+        this.setLockState(locked ? 'locked' : 'none');
+    }
+
+    // 'none' | 'locking' | 'locked'
+    setLockState(state) {
+        this.lockState = state || 'none';
+        this.locked = this.lockState === 'locked';
     }
 
     update(dt) {
@@ -83,8 +95,10 @@ export class TargetingReticle {
             alpha = 0.4 + 0.45 * Math.abs(Math.sin(this._clock * Math.PI * LOCK_PULSE_SPEED));
         }
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = RETICLE_COLOR;
-        ctx.fillStyle   = RETICLE_COLOR;
+        const color = this.lockState === 'locked' ? LOCKED_COLOR
+            : this.lockState === 'locking' ? LOCKING_COLOR : RETICLE_COLOR;
+        ctx.strokeStyle = color;
+        ctx.fillStyle   = color;
         ctx.lineWidth   = 1.5;
 
         if (onScreen) {

@@ -34,6 +34,9 @@ let paused = false;
 // tracks whether the settings screen was opened from the pause menu, so its
 // back button returns there instead of running the normal main-menu "back" flow
 let settingsOpenedFromPause = false;
+// read by the render loop, so declared before its first call below
+let lastFrameTime = null;
+let destroyedSequence = null; // { elapsed, failure } while the player's ship breaks up
 
 let sceneManager = SceneManager(views, "menu");
 bindEventListeners();
@@ -70,22 +73,74 @@ EventBus.subscribe(events.MISSION_COMPLETE, () => {
 	showDebrief('success', null, getMissionScore() + bonus);
 });
 
+// Not a toast: several other events announce themselves at the same moment and
+// would replace it. It stays up until the player docks, dies or fails after all.
+function showMissionCompleteBanner(visible) {
+	document.getElementById('mission-complete-banner').classList.toggle('visible', visible);
+}
+
+EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
+	if (inMission && !destroyedSequence) showMissionCompleteBanner(true);
+});
+EventBus.subscribe(events.MISSION_FAILED, () => showMissionCompleteBanner(false));
+
 // most failures (losing the shuttle, the transport, etc.) don't end the
 // mission immediately — the player has to fly back and dock at the ISD first
 // (see DockingManager), same as a successful run. Only the player's own ship
 // being destroyed ends things right away, since there's no ship left to fly
-// back with; losing the ISD itself is handled by MissionFailureManager, which
-// drains the player's hull and ends with the same SHIP_DESTROYED path.
+// back with (see SHIP_DESTROYED below); losing the ISD itself is handled by
+// MissionFailureManager, which drains the player's hull and ends the same way.
 let pendingFailureReason = null;
+
+// When the player's ship is destroyed, for whatever reason, the mission keeps
+// running long enough to watch it break up, with a message over the view, and
+// only then goes to the debrief. Counted in the render loop rather than with a
+// timer, so pausing holds it.
+const MESSAGE_DELAY = 1;      // seconds after the explosion
+const DEBRIEF_DELAY = 6;
+
+EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
+	const player = activeCampaignConfig && activeCampaignConfig.player;
+	if (!inMission || destroyedSequence || !player || designation !== player.designation) return;
+	// a mission that had already failed keeps its original reason
+	destroyedSequence = { elapsed: 0, failure: pendingFailureReason };
+	// no ship left to aim: take away the crosshair and target brackets
+	document.getElementById('reticle-overlay').style.visibility = 'hidden';
+	showMissionCompleteBanner(false);
+});
+
+// ShipBreakup may have the ship spin out of control first: the sequence is
+// timed from the explosion, so hold it back by that long
+EventBus.subscribe(events.SHIP_SPINNING, ({ designation, seconds }) => {
+	const player = activeCampaignConfig && activeCampaignConfig.player;
+	if (!destroyedSequence || !player || designation !== player.designation) return;
+	destroyedSequence.elapsed -= seconds;
+});
+
+function updateDestroyedSequence(seconds) {
+	if (!destroyedSequence) return;
+	destroyedSequence.elapsed += seconds;
+	const { elapsed, failure } = destroyedSequence;
+	if (elapsed >= DEBRIEF_DELAY) {
+		showDebrief('failure', failure || 'Your TIE Fighter was destroyed.', getMissionScore());
+	} else if (elapsed >= MESSAGE_DELAY) {
+		document.getElementById('destroyed-reason').textContent = failure || '';
+		document.getElementById('destroyed-message').classList.add('visible');
+	}
+}
+
+function endDestroyedSequence() {
+	destroyedSequence = null;
+	document.getElementById('destroyed-message').classList.remove('visible');
+	document.getElementById('reticle-overlay').style.visibility = '';
+}
 
 EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	const playerDesignation = activeCampaignConfig && activeCampaignConfig.player && activeCampaignConfig.player.designation;
 	const isdDesignation = activeCampaignConfig && activeCampaignConfig.objectives && activeCampaignConfig.objectives.dockDesignation;
 
-	if (designation === playerDesignation) {
-		showDebrief('failure', reason, getMissionScore());
-		return;
-	}
+	// the SHIP_DESTROYED sequence above takes it from here
+	if (designation === playerDesignation) return;
 
 	pendingFailureReason = reason;
 
@@ -101,6 +156,8 @@ EventBus.subscribe(events.MISSION_FAILED_RETURNED, () => {
 });
 
 function showDebrief(result, reason, scoreEarned) {
+	endDestroyedSequence();
+	showMissionCompleteBanner(false);
 	PilotStore.incrementMissionsFlown();
 	inMission = false;
 	paused = false;
@@ -475,6 +532,9 @@ function showMissionBriefing(missionKey) {
 		briefingEl.style.zIndex     = '-1';
 
 		document.getElementById('heads-up-display').style.visibility = 'visible';
+		pendingFailureReason = null;
+		endDestroyedSequence();
+		showMissionCompleteBanner(false);
 		inMission = true;
 
 		sceneManager = SceneManager(views, missionKey);
@@ -559,6 +619,11 @@ function onKeyUp(event) {
 
 function startRenderLoop(time) {
     requestAnimationFrame(startRenderLoop);
-	if(!paused) sceneManager.update();
+	const seconds = time && lastFrameTime ? Math.min(0.1, (time - lastFrameTime) / 1000) : 0;
+	lastFrameTime = time;
+	if(!paused) {
+		sceneManager.update();
+		updateDestroyedSequence(seconds);
+	}
 	TWEEN.update(time);
 }

@@ -77,8 +77,9 @@ export function initHUD(playerConfig) {
     updateBar('hull-bar', playerConfig.hull, playerConfig.hull);
     updateBar('laser-bar', 1, 1, false);
 
+    // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-        showToast('OBJECTIVES COMPLETE — RETURN TO ISD VICTORIOUS AND DOCK');
+        logMessage('OBJECTIVES COMPLETE — RETURN TO ISD VICTORIOUS AND DOCK');
     });
 
     EventBus.subscribe(events.PLAYER_DAMAGED, ({ shields, maxShields, hull, maxHull }) => {
@@ -88,6 +89,14 @@ export function initHUD(playerConfig) {
 
     EventBus.subscribe(events.WEAPON_ENERGY_CHANGED, ({ energy, maxEnergy }) => {
         updateBar('laser-bar', energy, maxEnergy, false);
+    });
+
+    // warheads left, e.g. "MSL 6" or "TORP 4"; "NONE" for craft without launchers
+    EventBus.subscribe(events.WARHEADS_CHANGED, ({ count, type } = {}) => {
+        const el = document.getElementById('warhead-readout');
+        if(!el) return;
+        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP' };
+        el.textContent = type ? `${short[type] || type} ${count}` : 'NONE';
     });
 
     EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {

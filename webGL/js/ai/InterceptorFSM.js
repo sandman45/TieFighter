@@ -4,6 +4,8 @@ import NpcControls from "../controls/NpcControls.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
+import { faceToward } from "../sceneSubjects/Hyperspace.js";
+import createWarheadAttack from "./warheadAttack.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -35,7 +37,9 @@ const latestRunIdByDesignation = new Map();
 // same attack/egress shape as FighterFSM's ISD attack runs, just without any
 // of FighterFSM's ISD-hull-shaped avoidance/waypoint machinery, since neither
 // the shuttle nor the player have anything like the ISD's hull to route around.
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown, warheads, hyperspace }) => {
+    // missile attacks on the escort target (then the player): lock on, launch when locked
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
     latestRunIdByDesignation.set(modelGroup.designation, runId);
     const cm = collisionManager;
@@ -83,7 +87,6 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             if(child === modelGroup) return;
             if(!child.userId && !child.designation) return;
             if(child.hull <= 0) return;
-            if(child.name === 'EXPLOSION') return;
 
             const otherBox = new THREE.Box3().setFromObject(child);
             otherBox.expandByScalar(-2);
@@ -141,8 +144,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(!target || distanceTo(modelGroup, target) > FIRE_RANGE) return false;
 
         const matrix = new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation);
-        const forward = new THREE.Vector3(0, 0, 1).applyMatrix4(matrix).normalize();
-        const toTarget = new THREE.Vector3().subVectors(target.position, modelGroup.position).normalize();
+        // the nose is -Z: bolts fly that way (LaserCannons), and flightUpdate
+        // turns the model so -Z faces its velocity. +Z here tested the tail
+        const forward = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
+        // aim at the ship itself (its bounding-box centre), not its model origin
+        const centre = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+        const toTarget = new THREE.Vector3().subVectors(centre, modelGroup.position).normalize();
 
         return forward.dot(toTarget) > FIRE_COS_ANGLE;
     }
@@ -209,6 +216,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             update: () => {}
         },
 
+        // in hyperspace, coming or going: Hyperspace moves the ship
+        jumping: {
+            enter: () => {},
+            update: () => {}
+        },
+
         // the initial "hyperspace in" leg — heads for the transport
         // (spawnTrigger's ship) rather than the shuttle's live position,
         // specifically to avoid flying straight at the ISD the shuttle is
@@ -229,7 +242,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(handleShipCollision()) return;
 
                 const anchor = getShipByDesignation(modelConfiguration.spawnTrigger);
-                if(!anchor) { fsm.transition("attack"); return; }
+                // (the transport may be gone, or have jumped out, by now)
+                if(!anchor || anchor.arrived === false) { fsm.transition("attack"); return; }
 
                 NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, anchor);
 
@@ -264,6 +278,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(!attackWaypoint) attackWaypoint = getAttackWaypoint(target);
 
                 NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, attackWaypoint);
+
+                if(warheadAttack.update(target)) {
+                    console.log(`${modelGroup.designation} X-WING warhead away at ${target.designation || target.name} — ${modelGroup.warheads} left`);
+                }
 
                 if(isAimedAt(target)) {
                     // re-checked before each shot in the burst, so it stops firing
@@ -333,9 +351,15 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) {
                     console.log(`${modelGroup.designation} X-WING departed — jumping to hyperspace`);
-                    modelGroup.visible = false;
-                    modelGroup.arrived = false;
-                    fsm.transition("departed");
+                    fsm.transition("jumping");
+                    hyperspace.depart(modelGroup, { speed: modelConfiguration.speed * 60 }, () => {
+                        fsm.transition("departed");
+                        EventBus.post(events.SHIP_DEPARTED, {
+                            designation: modelGroup.designation,
+                            name: modelGroup.name,
+                            faction: modelGroup.faction,
+                        });
+                    });
                 }
             }
         },
@@ -354,7 +378,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     EventBus.subscribe(events.SHUTTLE_DOCKED, ({ designation }) => {
         if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;
         if(designation !== modelConfiguration.escortTarget) return;
-        if(fsm.state === 'holding' || fsm.state === 'withdraw' || fsm.state === 'departed') return;
+        if(fsm.state === 'holding' || fsm.state === 'jumping' || fsm.state === 'withdraw' || fsm.state === 'departed') return;
 
         fsm.transition('withdraw');
     });
@@ -363,22 +387,26 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;
         if(fsm.state !== 'holding' || designation !== modelConfiguration.spawnTrigger) return;
 
-        // the "hyperspace in" reveal — becomes visible and enters the
-        // targeting scope at the exact moment it starts moving
-        modelGroup.visible = true;
-        modelGroup.arrived = true;
-
-        // S-foils into attack position — same play-half-of-"Take 01" trick
-        // ModelLoader wires up for the shuttle's wings
-        wingsDown();
-
         // gated to one ship so the flight's three fighters don't each pop
         // their own duplicate toast — same convention as FighterFSM's logEvent
         if(modelGroup.designation === 'RED_LEADER') {
             showToast('WARNING: REBEL X-WINGS DETECTED — INTERCEPT COURSE');
         }
 
-        fsm.transition('approach');
+        // streak in toward the transport; visible and on the targeting scope
+        // once out of hyperspace
+        const anchor = getShipByDesignation(modelConfiguration.spawnTrigger);
+        if(anchor) faceToward(modelGroup, anchor.position);
+        fsm.transition('jumping');
+        hyperspace.arrive(modelGroup, {
+            speed: modelConfiguration.speed * 60,
+            delay: modelGroup.designation === 'RED_LEADER' ? 0 : 0.2 + Math.random() * 0.5,
+        }, () => {
+            // S-foils into attack position — same play-half-of-"Take 01" trick
+            // ModelLoader wires up for the shuttle's wings
+            wingsDown();
+            fsm.transition('approach');
+        });
     });
 
     return fsm;

@@ -6,8 +6,14 @@ export default {
     TARGET_DAMAGED: "TARGET_DAMAGED",   // add
     TARGET_IDENTIFIED: "TARGET_IDENTIFIED",
     SHUTTLE_DOCKED: "SHUTTLE_DOCKED",
+    SHUTTLE_LEFT_TRANSPORT: "SHUTTLE_LEFT_TRANSPORT",  // boarding done, the shuttle sets off for home
     SHIP_DESTROYED: "SHIP_DESTROYED",  // add
+    SHIP_SPINNING: "SHIP_SPINNING",    // the destroyed player ship spins for `seconds` before it explodes
+    SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated) — leaves the mission
     WEAPON_ENERGY_CHANGED: "WEAPON_ENERGY_CHANGED",
+    WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD
+    WARHEAD_LOCK: "WARHEAD_LOCK",             // player lock state: none | locking | locked
+    WARHEAD_INCOMING: "WARHEAD_INCOMING",     // a homing warhead was launched at someone
     MISSION_OBJECTIVES_MET: "MISSION_OBJECTIVES_MET",
     MISSION_COMPLETE: "MISSION_COMPLETE",
     MISSION_FAILED: "MISSION_FAILED",

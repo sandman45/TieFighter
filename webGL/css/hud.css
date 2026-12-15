@@ -306,6 +306,45 @@
     opacity: 1;
 }
 
+/* stays up until the player docks, above the passing notifications */
+.mission-complete-banner {
+    top: 22px;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* ── Player destroyed: shown over the explosion, before the debrief ── */
+.destroyed-message {
+    position: fixed;
+    top: 24%;
+    left: 0;
+    right: 0;
+    z-index: 1500;
+    color: #ff4030;
+    font-family: 'Courier New', monospace;
+    font-size: 44px;
+    font-weight: bold;
+    letter-spacing: 8px;
+    text-align: center;
+    text-shadow: 0 0 18px rgba(255,64,48,0.8), 0 0 4px #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+}
+
+.destroyed-message.visible {
+    opacity: 1;
+}
+
+.destroyed-reason {
+    margin-top: 14px;
+    font-size: 16px;
+    font-weight: normal;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+}
+
 /* ── Dock prompt ── */
 .dock-prompt {
     position: fixed;

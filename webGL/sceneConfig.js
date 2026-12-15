@@ -21,7 +21,6 @@ const config = {
                 position: { x: 10, y: 1, z: 1 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .7,
-                scale: .25,
                 hull: 100,
                 shields: 0,
                 rollSpeed: .009,
@@ -89,7 +88,6 @@ const config = {
                 position: { x: -20, y: 1, z: -20 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .9,
-                scale: 3,
                 hull: 100,
                 shields: 100,
                 rollSpeed: .009,
@@ -101,7 +99,6 @@ const config = {
                 position: { x: -25, y: 1, z: -25 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .7,
-                scale: 5,
                 hull: 150,
                 shields: 150,
                 rollSpeed: .009,
@@ -115,7 +112,6 @@ const config = {
                 speed: .6,
                 hull: 125,
                 shields: 100,
-                scale: 4,
                 rollSpeed: .009,
                 autoForward: false
             },
@@ -125,7 +121,6 @@ const config = {
                 position: { x: -35, y: 1, z: -35 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .5,
-                scale: 5,
                 hull: 150,
                 shields: 125,
                 rollSpeed: .009,
@@ -141,7 +136,6 @@ const config = {
                 position: { x: 0, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .7,
-                scale: .25,
                 hull: 100,
                 shields: 0,
                 rollSpeed: .009,
@@ -152,7 +146,6 @@ const config = {
                 position: { x: 10, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .8,
-                scale: 3,
                 hull: 150,
                 shields: 0,
                 rollSpeed: .009,
@@ -163,7 +156,6 @@ const config = {
                 position: { x: 20, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .9,
-                scale: 3,
                 hull: 100,
                 shields: 100,
                 rollSpeed: .009,
@@ -174,7 +166,6 @@ const config = {
                 position: { x: 30, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .8,
-                scale: 3,
                 hull: 150,
                 shields: 150,
                 rollSpeed: .009,
@@ -185,7 +176,6 @@ const config = {
                 position: { x: 40, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .5,
-                scale: 3,
                 hull: 200,
                 shields: 0,
                 rollSpeed: .009,
@@ -198,7 +188,6 @@ const config = {
                 position: { x: -10, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .9,
-                scale: 3,
                 hull: 100,
                 shields: 100,
                 rollSpeed: .009,
@@ -211,7 +200,6 @@ const config = {
                 speed: .6,
                 hull: 125,
                 shields: 100,
-                scale: 4,
                 rollSpeed: .009,
                 autoForward: false
             },
@@ -220,7 +208,6 @@ const config = {
                 position: { x: -30, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .7,
-                scale: 5,
                 hull: 150,
                 shields: 150,
                 rollSpeed: .009,
@@ -231,7 +218,6 @@ const config = {
                 position: { x: -40, y: 1, z: 0 },
                 rotation: { y: 3.15, x:0, z:0 },
                 speed: .5,
-                scale: 5,
                 hull: 150,
                 shields: 125,
                 rollSpeed: .009,
@@ -274,7 +260,6 @@ const config = {
                   name: 'TIE_FIGHTER',
                   position: { x: 10, y: 1, z: 1 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: .25,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -282,7 +267,6 @@ const config = {
                   name: 'TIE_INTERCEPTOR',
                   position: { x: 20, y: 1, z: 1 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 3,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -290,7 +274,6 @@ const config = {
                   name: 'TIE_ADVANCED',
                   position: { x: 20, y: 1, z: -10 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 3,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -298,7 +281,6 @@ const config = {
                   name: 'TIE_DEFENDER',
                   position: { x: 40, y: 1, z: 40 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 3,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -306,7 +288,6 @@ const config = {
                   name: 'TIE_BOMBER',
                   position: { x: 40, y: 1, z: 10 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 3,
                   autoForward: false,
                   faction: "IMPERIAL"
               },
@@ -316,7 +297,6 @@ const config = {
                   name: 'A_WING',
                   position: { x: -60, y: 1, z: -80 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 3,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -324,7 +304,6 @@ const config = {
                   name: 'X_WING',
                   position: { x: -50, y: 1, z: -50 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 4,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -332,7 +311,6 @@ const config = {
                   name: 'B_WING',
                   position: { x: -90, y: 1, z: -90 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 5,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -340,7 +318,6 @@ const config = {
                   name: 'Y_WING',
                   position: { x: -100, y: 1, z: -100 },
                   rotation: { y: 3.15, x:0, z:0 },
-                  scale: 5,
                   autoForward: false,
                   faction: "REBELLION"
               },
@@ -379,8 +356,13 @@ const config = {
     ],
 };
 
-// hull, shields, top speed and agility for the multiplayer craft come from
+// model scale for every scene, and hull, shields, top speed and agility for
+// the multiplayer craft (the other scenes set their own), come from
 // the per-craft table in js/data/shipStats.js
+applyShipStats(config.menu.imperials);
+applyShipStats(config.menu.rebels);
+applyShipStats(config.shipSelect.imperials);
+applyShipStats(config.shipSelect.rebels);
 applyShipStats(config.multiPlayer.imperials);
 applyShipStats(config.multiPlayer.rebels);
 

@@ -5,7 +5,13 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import eventBus from "../eventBus/EventBus.js";
 import eventBusEvents from "../eventBus/events.js";
 import PowerSystem from "./PowerSystem.js";
-import { logMessage } from "../HUD/hud.js";
+import { logMessage, showToast } from "../HUD/hud.js";
+import { createWarheadLock } from "../sceneSubjects/weapons/WarheadLock.js";
+import { WARHEADS } from "../data/warheadStats.js";
+
+// shortest gap between two warhead launches (a design choice: the original's
+// launcher reload time is not established)
+const WARHEAD_RELOAD_MS = 500;
 
 function bind( scope, fn ) {
     return function () {
@@ -40,6 +46,17 @@ export default class FlyControls {
         this._shieldSegment = null;
         this.postLaserEnergy();
         this.updatePowerReadout();
+        // warheads: right mouse button, homing once locked (see WarheadLock)
+        this.warheadSystem = null;
+        this.warheadLock = createWarheadLock();
+        this._lockState = 'none';
+        this._lastWarheadLaunch = 0;
+        this._noWarheadNotice = 0;
+        eventBus.subscribe(eventBusEvents.WARHEAD_INCOMING, ({ targetUserId, type } = {}) => {
+            if(targetUserId === undefined || targetUserId !== this.object.userId || this.object.hull <= 0) return;
+            const label = WARHEADS[type] ? WARHEADS[type].label : 'WARHEAD';
+            showToast(`WARNING: INCOMING ${label}`, 3000);
+        });
         this.goal = new THREE.Object3D();
         object.add( this.goal );
         this.goal.position.set(0, 5, 20);
@@ -74,7 +91,8 @@ export default class FlyControls {
         // stop the targeting computer from tracking ships after they're destroyed —
         // `this.ships` is a snapshot built once at scene load, so without this it keeps
         // cycling to (and locking onto) meshes that have already been removed from the scene
-        eventBus.subscribe(eventBusEvents.SHIP_DESTROYED, ({ userId: destroyedUserId, designation: destroyedDesignation }) => {
+        // and the same when a ship retreats to hyperspace (SHIP_DEPARTED)
+        const dropShip = ({ userId: destroyedUserId, designation: destroyedDesignation }) => {
             const idx = this.ships.findIndex(ship =>
                 (destroyedUserId !== undefined && ship.userId === destroyedUserId) ||
                 (destroyedDesignation !== undefined && ship.designation === destroyedDesignation)
@@ -85,7 +103,9 @@ export default class FlyControls {
             this.ships.splice(idx, 1);
 
             if (this.hud && this.hud.getCurrentTarget() === destroyedMesh) {
-                const nextTarget = this.ships[this.ships.length - 1] || null;
+                // only ships on the scope: not ones still waiting to arrive, nor the player
+                const targetable = this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
+                const nextTarget = targetable[targetable.length - 1] || null;
                 if (nextTarget) {
                     this.hud.acquireNewTarget(nextTarget);
                     eventBus.post(eventBusEvents.TARGET_CHANGED, {
@@ -107,7 +127,9 @@ export default class FlyControls {
                     eventBus.post(eventBusEvents.TARGET_CHANGED, { mesh: null });
                 }
             }
-        });
+        };
+        eventBus.subscribe(eventBusEvents.SHIP_DESTROYED, dropShip);
+        eventBus.subscribe(eventBusEvents.SHIP_DEPARTED, dropShip);
 
         const _mousemove = bind( this, this.mousemove );
         const _mousedown = bind( this, this.mousedown );
@@ -261,16 +283,16 @@ export default class FlyControls {
             this.mouseStatus ++;
 
         } else {
-            switch ( event.button ) {
-
-                case 0: this.moveState.forward = 1; break;
-                case 2: this.moveState.back = 1; break;
-
-            }
+            if ( event.button === 0 ) this.moveState.forward = 1;
 
             this.updateMovementVector();
         }
-        this.fireCannons(this.object);
+        // right button launches a warhead; any other button fires the lasers
+        if ( event.button === 2 ) {
+            this.fireWarhead();
+        } else {
+            this.fireCannons(this.object);
+        }
     };
     mousemove = function( event ) {
         if ( ! this.dragToLook || this.mouseStatus > 0 ) {
@@ -299,12 +321,7 @@ export default class FlyControls {
 
         } else {
 
-            switch ( event.button ) {
-
-                case 0: this.moveState.forward = 0; break;
-                case 2: this.moveState.back = 0; break;
-
-            }
+            if ( event.button === 0 ) this.moveState.forward = 0;
 
             this.updateMovementVector();
 
@@ -378,6 +395,60 @@ export default class FlyControls {
         // collision for lazers
     };
 
+    setWarheadSystem = function(warheadSystem) {
+        this.warheadSystem = warheadSystem;
+        this.postWarheads();
+    };
+
+    postWarheads = function() {
+        eventBus.post(eventBusEvents.WARHEADS_CHANGED, {
+            count: this.object.warheads || 0,
+            type: this.object.warheadType || null,
+        });
+    };
+
+    fireWarhead = function() {
+        const mesh = this.object;
+        if(mesh.hull <= 0 || !this.warheadSystem) return;
+        if(!(mesh.warheads > 0)) {
+            // as in the original, a craft without launchers (TIE Fighter,
+            // TIE Interceptor) has nothing to fire
+            const now = performance.now();
+            if(now - this._noWarheadNotice > 2000) {
+                this._noWarheadNotice = now;
+                showToast(mesh.warheadType ? 'WARHEADS EXPENDED' : 'NO WARHEADS FITTED', 2000);
+            }
+            return;
+        }
+        const now = performance.now();
+        if(now - this._lastWarheadLaunch < WARHEAD_RELOAD_MS) return;
+        this._lastWarheadLaunch = now;
+
+        const target = this.warheadLock.getTarget();
+        const quality = this.warheadLock.quality();
+        const warhead = this.warheadSystem.launch(mesh, quality > 0 ? target : null, quality);
+        if(!warhead) return;
+        eventBus.post(eventBusEvents.GAME_STATE, {
+            position: mesh.position,
+            rotation: mesh.rotation,
+            scale: mesh.scale,
+            type: "WARHEAD",
+            targetId: warhead.target ? warhead.target.userId : undefined,
+            quality: warhead.quality,
+            warheadType: warhead.type,
+        });
+        this.postWarheads();
+    };
+
+    updateWarheadLock = function(dt) {
+        const target = this.hud && this.hud.getCurrentTarget ? this.hud.getCurrentTarget() : null;
+        const state = this.warheadLock.update(dt, this.object, target || null);
+        if(state !== this._lockState) {
+            this._lockState = state;
+            eventBus.post(eventBusEvents.WARHEAD_LOCK, { state });
+        }
+    };
+
     updateServer = function(mesh, type){
         eventBus.post(eventBusEvents.GAME_STATE, {
             position: mesh.position,
@@ -395,6 +466,7 @@ export default class FlyControls {
         const energyDt = (this._lastEnergyTick === null) ? 0 : Math.max(0, elapsedTime - this._lastEnergyTick);
         this._lastEnergyTick = elapsedTime;
         this.power.update(energyDt, this.object);
+        this.updateWarheadLock(energyDt);
         // only push HUD updates when a displayed segment changes
         const laserSegment = Math.ceil(this.power.getLaserCharge() / this.power.getMaxLaserCharge() * 10);
         if(laserSegment !== this._laserSegment) {

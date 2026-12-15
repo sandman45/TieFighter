@@ -3,43 +3,62 @@ import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
 
 // The freighter convoy doesn't sit in the system for the whole mission — it
-// hyperspaces in shortly after the player launches, and jumps back out once
-// TYDERIAN's boarding run is fully finished (SHUTTLE_DOCKED — the same
-// "run's actually over" signal InterceptorFSM uses to start its withdrawal).
+// hyperspaces in shortly after the player launches, and jumps back out
+// DEPART_DELAY seconds after TYDERIAN finishes boarding and sets off for home
+// (SHUTTLE_LEFT_TRANSPORT, see ShuttleFSM).
 // Transports have no FSM of their own (ModelLoader explicitly skips creating
 // one for the TRANSPORT model), so this is what actually drives their
 // arrival/departure rather than any per-ship logic.
 const ARRIVE_DELAY_MS = 60000;
+const DEPART_DELAY = 15;   // seconds; counted frame by frame, so pausing holds it
+const STAGGER = 0.4;       // seconds between one transport's jump and the next
 
-export default ({ transports, escortTrigger }) => {
+export default ({ transports, escortTrigger, hyperspace }) => {
     const startedAt = Date.now();
     let arrived = false;
     let departed = false;
+    let departIn = null;   // seconds left once the shuttle is away
+    let lastTime = null;
 
     transports.forEach(mesh => {
         mesh.visible = false;
         mesh.arrived = false;
     });
 
-    EventBus.subscribe(events.SHUTTLE_DOCKED, ({ designation }) => {
-        if(departed || designation !== escortTrigger) return;
-        departed = true;
-        showToast('FREIGHTER CONVOY DEPARTING — TRANSFER COMPLETE');
-        transports.forEach(mesh => {
-            mesh.visible = false;
-            mesh.arrived = false;
-        });
+    EventBus.subscribe(events.SHUTTLE_LEFT_TRANSPORT, ({ designation }) => {
+        if(departIn !== null || designation !== escortTrigger) return;
+        departIn = DEPART_DELAY;
     });
 
-    function update() {
+    function depart() {
+        departed = true;
+        showToast('FREIGHTER CONVOY DEPARTING — TRANSFER COMPLETE');
+        transports.filter(mesh => mesh.hull > 0).forEach((mesh, i) => {
+            hyperspace.depart(mesh, { delay: i * STAGGER }, () => {
+                EventBus.post(events.SHIP_DEPARTED, {
+                    designation: mesh.designation,
+                    name: mesh.name,
+                    faction: mesh.faction,
+                });
+            });
+        });
+    }
+
+    function update(elapsedTime) {
+        const dt = lastTime === null ? 0 : Math.min(0.1, Math.max(0, elapsedTime - lastTime));
+        lastTime = elapsedTime;
+
+        if(departIn !== null && !departed) {
+            departIn -= dt;
+            if(departIn <= 0) depart();
+        }
+
         if(arrived || departed) return;
         if(Date.now() - startedAt < ARRIVE_DELAY_MS) return;
         arrived = true;
         showToast('FREIGHTER CONVOY DETECTED — MULTIPLE CONTACTS INBOUND');
-        transports.forEach(mesh => {
-            mesh.visible = true;
-            mesh.arrived = true;
-        });
+        // no speed given: they brake to a stop
+        transports.forEach((mesh, i) => hyperspace.arrive(mesh, { delay: i * STAGGER }));
     }
 
     return { update };
