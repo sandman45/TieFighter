@@ -26,18 +26,17 @@ node main
 ```
 The Express server serves the compiled-free `webGL/` directory as static content and listens on `WEB_SERVER` from `.env`; open `http://localhost:<WEB_SERVER>/` in a browser to play.
 
-Run the integration test suite (spawns the real server on a scratch port and hits it over HTTP/Socket.IO like a browser would):
+Tests (run `npm install` at the root once first):
 ```
-npm test
+npm test              # unit, then server
+npm run test:unit     # the client's code, in Node, no browser
+npm run test:server   # server/test/integration.test.js: spawns the real server on a scratch port
+npm run test:e2e      # Playwright, menus only
 ```
-(delegates to `cd server && npm test`, i.e. `node --test`, using Node's built-in test runner — no test framework dependency). The single test file is `server/test/integration.test.js`. To run it directly: `cd server && node --test test/integration.test.js`.
-
-Browser tests (Playwright, in `e2e/`) come in two sizes:
-```
-npm run test:e2e        # fast; what CI runs
-npm run test:e2e:full   # everything, on demand, with real graphics
-```
-The fast run draws nothing and serves a plain box for every `.glb` and tiny stand-ins for sounds and images, so it checks game rules only. The full run (`playwright.full.config.js`) uses installed Chrome, the graphics card and the real models, adds the tests tagged `@graphics`, and saves pictures in `test-results/`; run it after changing rendering, models or model loading, because CI won't catch those. Specs import `test`/`expect` from `e2e/game.js`, not `@playwright/test`, and tag a test `@graphics` if it needs real models or drawing.
+- Unit tests are `unit/*.test.mjs`, on Node's built-in runner. They import the real modules from `webGL/`: `unit/support/loader.mjs` maps the three.js CDN URL to the npm copy (root devDependency `three`, which must stay the same release as the URL; a test checks), `page.mjs` is a small stand-in for the page (`element(id)` reads what the game wrote), and `world.mjs` builds box ships and hand-driven clocks. New game logic gets a unit test here. To run one file: `cd unit && node --import ./support/setup.mjs --test ai.test.mjs`.
+- Each test file is its own process, but within a file `EventBus` subscriptions pile up (no unsubscribe), so earlier tests' objects still react to events.
+- Browser tests (`e2e/`) cover the menus only and must not launch a mission. They import `test`/`expect` from `e2e/game.js`, which swaps models, sounds and images for tiny stand-ins and draws nothing.
+- Nothing automated covers `main.js`'s in-mission flow (pause menu, the wait before the debrief), the scene builders, or how anything looks: play a mission after changing those.
 
 There is no linter configured anywhere in the repo.
 
