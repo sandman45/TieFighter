@@ -7,6 +7,7 @@ import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
 import InspectionManager from "../../controls/InspectionManager.js";
 import HitEffects from "../../sceneSubjects/HitEffects.js";
+import FlybySounds from "../../sceneSubjects/FlybySounds.js";
 import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import Hyperspace from "../../sceneSubjects/Hyperspace.js";
 import GeneralLights from "../../sceneSubjects/GeneralLights.js";
@@ -90,6 +91,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
     const hitEffects = HitEffects(scene, audio, camera);
     const shipBreakup = ShipBreakup(scene, audio, camera, { playerSpins: true });
+    const flybySounds = FlybySounds({ ships: hudShips.slice(), player: playerShip.mesh, audio });
 
     if(campaignConfiguration.objectives) {
         MissionObjectives({
@@ -116,10 +118,12 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
         const transports = ships.filter(ship => ship.mesh.name === 'TRANSPORT').map(ship => ship.mesh);
         if(transports.length > 0) {
+            const shuttle = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.escortDesignations[0]);
             const transportArrivalManager = TransportArrivalManager({
                 transports,
                 hyperspace,
-                escortTrigger: campaignConfiguration.objectives.escortDesignations[0]
+                escortTrigger: campaignConfiguration.objectives.escortDesignations[0],
+                boardedTransport: shuttle && shuttle.mesh.dockTarget
             });
             sceneSubjects.push(transportArrivalManager);
         }
@@ -133,6 +137,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         controls,
         hitEffects,
         shipBreakup,
+        flybySounds,
         hud,
         ...ships,
         hyperspace,
