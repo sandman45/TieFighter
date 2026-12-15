@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const skipDrawing = require('./skipDrawing');
+const { skipDrawing, takePicture } = require('./skipDrawing');
 
 // native DOM click: the pulsing .nav-btn buttons defeat coordinate clicks (see pauseMenu.spec.js)
 function clickById(page, id) {
@@ -55,10 +55,7 @@ test(`the destroyed player ship ${name}, on screen, before the debrief`, async (
     expect(await page.evaluate(() => window.__spinSeconds || 0)).toBe(spins ? 4 : 0);
     await expect(page.locator('#reticle-overlay')).toBeHidden();
     if (spins) {
-        await page.evaluate(() => { window.__draw = true; });
-        await page.waitForTimeout(1500);
-        await page.screenshot({ path: testInfo.outputPath('spin.png') });
-        await page.evaluate(() => { window.__draw = false; });
+        await takePicture(page, testInfo.outputPath('spin.png'), 1500);
         await expect(page.locator('#destroyed-message')).not.toHaveClass(/visible/);
     }
 
@@ -67,10 +64,7 @@ test(`the destroyed player ship ${name}, on screen, before the debrief`, async (
     await expect(page.locator('#destroyed-reason')).toHaveText('Victorious was destroyed.');
     await expect(page.locator('#mission-debrief')).toBeHidden();
     await expect(page.locator('#dock-prompt')).toBeHidden();
-    await page.evaluate(() => { window.__draw = true; });
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: testInfo.outputPath('breakup.png') });
-    await page.evaluate(() => { window.__draw = false; });
+    await takePicture(page, testInfo.outputPath('breakup.png'), 500);
 
     await expect(page.locator('#mission-debrief')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#debrief-result-header')).toHaveText('MISSION FAILED');

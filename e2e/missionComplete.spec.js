@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const skipDrawing = require('./skipDrawing');
+const { skipDrawing, takePicture } = require('./skipDrawing');
 
 // native DOM click: the pulsing .nav-btn buttons defeat coordinate clicks (see pauseMenu.spec.js)
 function clickById(page, id) {
@@ -36,10 +36,7 @@ test('completing the objectives shows a return-and-dock banner until the player 
     await expect(banner).toHaveClass(/visible/);
     await expect(banner).toContainText('RETURN TO ISD VICTORIOUS AND DOCK');
     await expect(page.locator('#mission-toast')).toContainText('RETURNED WITH THE PRISONERS');
-    await page.evaluate(() => { window.__draw = true; });
-    await page.waitForTimeout(600);   // fade in
-    await page.screenshot({ path: testInfo.outputPath('banner.png') });
-    await page.evaluate(() => { window.__draw = false; });
+    await takePicture(page, testInfo.outputPath('banner.png'), 600);   // faded in
 
     await page.evaluate(() => window.__bus.post('MISSION_COMPLETE'));
     await expect(page.locator('#mission-debrief')).toBeVisible();
