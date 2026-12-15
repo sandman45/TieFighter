@@ -118,10 +118,12 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
         const transports = ships.filter(ship => ship.mesh.name === 'TRANSPORT').map(ship => ship.mesh);
         if(transports.length > 0) {
+            const shuttle = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.escortDesignations[0]);
             const transportArrivalManager = TransportArrivalManager({
                 transports,
                 hyperspace,
-                escortTrigger: campaignConfiguration.objectives.escortDesignations[0]
+                escortTrigger: campaignConfiguration.objectives.escortDesignations[0],
+                boardedTransport: shuttle && shuttle.mesh.dockTarget
             });
             sceneSubjects.push(transportArrivalManager);
         }
@@ -135,9 +137,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         controls,
         hitEffects,
         shipBreakup,
+        flybySounds,
         hud,
         ...ships,
-        flybySounds,
         hyperspace,
         ...sceneSubjects
     ];

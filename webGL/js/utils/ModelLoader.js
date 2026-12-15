@@ -135,9 +135,12 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         action.timeScale = 1/15;
     }
 
+    let wingTimer = null;   // stops the wings halfway through the clip; a new move replaces it
+
     function wingsDown() {
         console.log(`wingsDown called`);
         if(!mixer || !action || !clip) return;
+        clearTimeout(wingTimer);
         action.stop();
         action.reset();
         action.timeScale = 1;
@@ -146,7 +149,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         action.play();
 
         const halfTime = (clip.duration / 2) * 1000;
-        setTimeout(() => {
+        wingTimer = setTimeout(() => {
             if(action) {
                 action.paused = true;
                 console.log(`wingsDown paused at halfway: ${action.time}`);
@@ -157,6 +160,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     function wingsUp() {
         console.log(`wingsUp called`);
         if(!mixer || !action || !clip) return;
+        clearTimeout(wingTimer);
         action.stop();
         action.reset();
         action.timeScale = 1;
@@ -166,7 +170,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         action.play();
 
         const halfTime = (clip.duration / 2) * 1000;
-        setTimeout(() => {
+        wingTimer = setTimeout(() => {
             if(action) {
                 action.paused = true;
                 console.log(`wingsUp paused at: ${action.time}`);

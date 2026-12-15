@@ -46,8 +46,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             : getISDByName();
     }
 
+    // Once the target is destroyed, where it was stands in for it, so a shuttle
+    // alongside can still undock and leave (see abortBoarding)
+    let lostTarget = null;
+
     function getTargetShip() {
-        return getShipByDesignation(modelConfiguration.dockTarget);
+        return getShipByDesignation(modelConfiguration.dockTarget) || lostTarget;
     }
 
     // the ISD is scaled roughly 40x a transport, so its dock/patrol offsets
@@ -96,6 +100,28 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return meshA.position.distanceTo(targetPos);
     }
 
+    // The target was destroyed: go home from wherever the run had got to
+    function abortBoarding() {
+        // still at home, or already on the way back
+        if(fsm.state === 'holding' || (headingTo !== 'target' && fsm.state !== 'docked')) return;
+        console.log(`${modelGroup.designation} SHUTTLE lost its transport during ${fsm.state} — returning home`);
+
+        const leavingHome = dockedAt === 'home' && (fsm.state === 'lower' || fsm.state === 'turnToDepart');
+        setHeadingTo('home');
+        if(fsm.state === 'docked') {
+            boardingAborted = true;
+            fsm.transition('lower');
+        } else if(fsm.state === 'rise') {
+            boardingAborted = true;
+            dockedAt = 'target';
+            fsm.transition('lower');
+        } else if(leavingHome) {
+            fsm.transition('rise');      // back up to the dock
+        } else {
+            fsm.transition('return');    // in flight: straight to the home approach
+        }
+    }
+
     const ARRIVE_THRESHOLD = 20;
     const HOME_DOCK_WAIT    = 20000; // legacy ambient patrol loop, unchanged
     const TARGET_DOCK_WAIT  = 60000; // ~1 minute alongside the boarded transport
@@ -107,6 +133,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let waypointB = null;
     let dockTimer = 0;
     let dockTimerActive = false;
+    let boardingAborted = false;   // the target was destroyed before the boarding was done
 
     function initWaypoints(which) {
         if(!which || waypointA) return;
@@ -341,7 +368,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // is now aboard with the rebel sympathizers found on the manifest,
                 // so the shuttle's own cargo readout should reflect its prisoners
                 // for the trip home (see TARGET_IDENTIFIED / target-computer cargo readout)
-                if(scriptedDocking && dockedAt === 'target') {
+                if(scriptedDocking && dockedAt === 'target' && !boardingAborted) {
                     modelGroup.cargo = 'Captured Rebels';
                 }
             },
@@ -425,7 +452,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     fsm.transition("depart");
                     // clear of the transport and under way: the convoy may go
                     // (see TransportArrivalManager)
-                    if(scriptedDocking && dockedAt === 'target') {
+                    if(scriptedDocking && dockedAt === 'target' && !boardingAborted) {
                         EventBus.post(events.SHUTTLE_LEFT_TRANSPORT, { designation: modelGroup.designation });
                     }
                 }
@@ -439,6 +466,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(fsm.state !== 'holding' || designation !== modelConfiguration.dockTarget) return;
         setHeadingTo('target');
         fsm.transition('lower');
+    });
+
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation }) => {
+        if(runId !== latestRunId || !scriptedDocking || designation !== modelConfiguration.dockTarget) return;
+        // posted before the ship is taken out of the scene
+        const target = getTargetShip();
+        if(target) lostTarget = { position: target.position.clone() };
+        abortBoarding();
     });
 
     return fsm;
