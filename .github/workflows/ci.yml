@@ -16,11 +16,17 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies
+      - name: Install root dependencies (three.js for the unit tests)
+        run: npm install
+
+      - name: Install server/webGL dependencies
         run: npm run build
 
+      - name: Run unit tests
+        run: npm run test:unit
+
       - name: Run server integration tests
-        run: npm test
+        run: npm run test:server
 
   e2e:
     name: Playwright e2e

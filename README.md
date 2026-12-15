@@ -83,38 +83,35 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 
 ### Testing
 
-Run the server integration test suite from the repo root:
+Install the test tools once, from the repo root:
+
+```
+npm install
+```
+
+Then:
 
 ```
 npm test
 ```
 
-This spawns the real server on a scratch port and hits it over HTTP/Socket.IO
-the same way a browser would (index page, client JS, CSS, a ship model, and
-the Socket.IO handshake). It uses Node's built-in test runner, so no extra
-install is needed.
+This runs two sets, both on Node's built-in test runner:
 
-There's also a Playwright end-to-end suite that drives the game in a real
-browser (menu navigation, mission objectives, etc.):
+- `npm run test:unit` — the game's own code (craft and weapon numbers,
+  controls, lasers and warheads, AI ships, objectives, HUD), run directly in
+  Node without a browser. Takes a few seconds.
+- `npm run test:server` — starts the real server on a scratch port and talks
+  to it over HTTP/Socket.IO the way a browser would.
+
+The menus are tested in a real browser with Playwright:
 
 ```
 npm run test:e2e
 ```
 
-It boots its own server instance on a scratch port, so you don't need the
-dev server running first. These are the checks GitHub runs: they cover the
-rules of the game, so nothing is drawn and plain boxes stand in for the ships.
-
-To run everything with the real ship models, drawn on your graphics card
-(needs Chrome installed):
-
-```
-npm run test:e2e:full
-```
-
-This adds the tests that need real models, and saves pictures to look at in
-`test-results/`. GitHub doesn't run it, so use it after changing how something
-looks, a model, or how models are loaded.
+It boots its own server on a scratch port, so you don't need the dev server
+running. No automated test flies a mission: play one after changing how
+something looks, a model, or the code that puts a mission together.
 
 ## More docs
 

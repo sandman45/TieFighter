@@ -4,9 +4,10 @@
   "description": "Creating a Tie Fighter game using [PierfrancescoSoffritti's Configurable Three JS App template](https://github.com/PierfrancescoSoffritti/configurable-threejs-app). Check it out  he has done an amazing job.",
   "main": "index.js",
   "scripts": {
-    "test": "cd server && npm test",
+    "test": "npm run test:unit && npm run test:server",
+    "test:unit": "cd unit && node --import ./support/setup.mjs --test",
+    "test:server": "cd server && npm test",
     "test:e2e": "playwright test",
-    "test:e2e:full": "playwright test --config playwright.full.config.js",
     "build": "cd server && npm i && cd .. && cd webGL && npm i",
     "start": "node server/src/main.js"
   },
@@ -24,6 +25,7 @@
     "pm2": "^4.5.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.61.1"
+    "@playwright/test": "^1.61.1",
+    "three": "^0.119.1"
   }
 }

@@ -2,14 +2,10 @@ const base = require('@playwright/test');
 
 // What every spec uses in place of '@playwright/test'.
 //
-// The tests come in two sizes:
-//   npm run test:e2e       the rules of the game, and what CI runs. Nothing is
-//                          drawn, every ship is a plain box, and sounds and images
-//                          are tiny stand-ins, so it needs no graphics card.
-//   npm run test:e2e:full  everything, on demand: the real models, drawn on this
-//                          machine's graphics card, with pictures to look at in
-//                          test-results/. Also runs the tests tagged @graphics.
-const FULL = !!process.env.E2E_FULL;
+// These tests are about the menus, so the scenes behind them are not drawn:
+// every ship is a plain box, and sounds and images are tiny stand-ins. That
+// keeps them quick on CI's machines, which have few cores and no graphics card.
+// The game itself is covered by the unit tests (unit/).
 
 // a 2x2x2 box as a .glb file
 function boxModel() {
@@ -62,9 +58,6 @@ function boxModel() {
     return Buffer.concat([header, body]);
 }
 
-// CI's machines have few cores and no graphics card, and the game runs in real
-// time, so anything that isn't a rule of the game is cut: pictures and sounds
-// are replaced with tiny ones, and the canvases are never put on screen.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 // a hundredth of a second of silence as a .wav file
@@ -90,22 +83,13 @@ function drawNothing() {
 
 const test = base.test.extend({
     page: async ({ page }, use) => {
-        if (!FULL) {
-            const box = boxModel(), sound = silence();
-            await page.route('**/*.glb', route => route.fulfill({ contentType: 'model/gltf-binary', body: box }));
-            await page.route('**/*.mp3', route => route.fulfill({ contentType: 'audio/wav', body: sound }));
-            await page.route('**/images/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
-            await page.addInitScript(drawNothing);
-        }
+        const box = boxModel(), sound = silence();
+        await page.route('**/*.glb', route => route.fulfill({ contentType: 'model/gltf-binary', body: box }));
+        await page.route('**/*.mp3', route => route.fulfill({ contentType: 'audio/wav', body: sound }));
+        await page.route('**/images/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+        await page.addInitScript(drawNothing);
         await use(page);
     },
 });
 
-// a picture for a person to look at; the fast tests have nothing to show
-async function takePicture(page, path, settleMs) {
-    if (!FULL) return;
-    await page.waitForTimeout(settleMs);
-    await page.screenshot({ path });
-}
-
-module.exports = { test, expect: base.expect, takePicture };
+module.exports = { test, expect: base.expect };
