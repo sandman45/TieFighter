@@ -18,6 +18,15 @@ test('every ship model the game names is there', () => {
     }
 });
 
+test('every sound the game names is there', () => {
+    const utils = path.join(__dirname, '..', 'webGL', 'js', 'utils', 'Audio.js');
+    const named = fs.readFileSync(utils, 'utf8').match(/assets\/audio\/[^"']+\.mp3/g);
+    expect(named.length).toBeGreaterThan(10);
+    for (const sound of new Set(named)) {
+        expect(fs.statSync(path.join(__dirname, '..', 'webGL', sound)).size, sound).toBeGreaterThan(1000);
+    }
+});
+
 test('Mission One draws with the real models', { tag: '@graphics' }, async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
