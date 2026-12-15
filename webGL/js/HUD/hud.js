@@ -77,8 +77,9 @@ export function initHUD(playerConfig) {
     updateBar('hull-bar', playerConfig.hull, playerConfig.hull);
     updateBar('laser-bar', 1, 1, false);
 
+    // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-        showToast('OBJECTIVES COMPLETE — RETURN TO ISD VICTORIOUS AND DOCK');
+        logMessage('OBJECTIVES COMPLETE — RETURN TO ISD VICTORIOUS AND DOCK');
     });
 
     EventBus.subscribe(events.PLAYER_DAMAGED, ({ shields, maxShields, hull, maxHull }) => {

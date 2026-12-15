@@ -6,6 +6,7 @@ export default {
     TARGET_DAMAGED: "TARGET_DAMAGED",   // add
     TARGET_IDENTIFIED: "TARGET_IDENTIFIED",
     SHUTTLE_DOCKED: "SHUTTLE_DOCKED",
+    SHUTTLE_LEFT_TRANSPORT: "SHUTTLE_LEFT_TRANSPORT",  // boarding done, the shuttle sets off for home
     SHIP_DESTROYED: "SHIP_DESTROYED",  // add
     SHIP_SPINNING: "SHIP_SPINNING",    // the destroyed player ship spins for `seconds` before it explodes
     SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated) — leaves the mission

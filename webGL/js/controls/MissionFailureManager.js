@@ -13,7 +13,7 @@ import { showToast } from "../HUD/hud.js";
 const DRAIN_TICK_MS = 400;
 const DRAIN_AMOUNT = 7;
 
-export default ({ scene, playerMesh, explosion, isdDesignation }) => {
+export default ({ scene, playerMesh, isdDesignation }) => {
     let draining = false;
     let nextTick = 0;
 
@@ -39,7 +39,6 @@ export default ({ scene, playerMesh, explosion, isdDesignation }) => {
 
         if(playerMesh.hull <= 0) {
             draining = false;
-            explosion.trigger(playerMesh.position);
             EventBus.post(events.SHIP_DESTROYED, {
                 userId: playerMesh.userId,
                 designation: playerMesh.designation,

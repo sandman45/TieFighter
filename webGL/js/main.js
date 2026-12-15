@@ -73,6 +73,17 @@ EventBus.subscribe(events.MISSION_COMPLETE, () => {
 	showDebrief('success', null, getMissionScore() + bonus);
 });
 
+// Not a toast: several other events announce themselves at the same moment and
+// would replace it. It stays up until the player docks, dies or fails after all.
+function showMissionCompleteBanner(visible) {
+	document.getElementById('mission-complete-banner').classList.toggle('visible', visible);
+}
+
+EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
+	if (inMission && !destroyedSequence) showMissionCompleteBanner(true);
+});
+EventBus.subscribe(events.MISSION_FAILED, () => showMissionCompleteBanner(false));
+
 // most failures (losing the shuttle, the transport, etc.) don't end the
 // mission immediately — the player has to fly back and dock at the ISD first
 // (see DockingManager), same as a successful run. Only the player's own ship
@@ -95,6 +106,7 @@ EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
 	destroyedSequence = { elapsed: 0, failure: pendingFailureReason };
 	// no ship left to aim: take away the crosshair and target brackets
 	document.getElementById('reticle-overlay').style.visibility = 'hidden';
+	showMissionCompleteBanner(false);
 });
 
 // ShipBreakup may have the ship spin out of control first: the sequence is
@@ -145,6 +157,7 @@ EventBus.subscribe(events.MISSION_FAILED_RETURNED, () => {
 
 function showDebrief(result, reason, scoreEarned) {
 	endDestroyedSequence();
+	showMissionCompleteBanner(false);
 	PilotStore.incrementMissionsFlown();
 	inMission = false;
 	paused = false;
@@ -521,6 +534,7 @@ function showMissionBriefing(missionKey) {
 		document.getElementById('heads-up-display').style.visibility = 'visible';
 		pendingFailureReason = null;
 		endDestroyedSequence();
+		showMissionCompleteBanner(false);
 		inMission = true;
 
 		sceneManager = SceneManager(views, missionKey);

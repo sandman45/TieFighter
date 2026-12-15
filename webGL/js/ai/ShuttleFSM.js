@@ -423,6 +423,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                         currentBank: 0
                     };
                     fsm.transition("depart");
+                    // clear of the transport and under way: the convoy may go
+                    // (see TransportArrivalManager)
+                    if(scriptedDocking && dockedAt === 'target') {
+                        EventBus.post(events.SHUTTLE_LEFT_TRANSPORT, { designation: modelGroup.designation });
+                    }
                 }
             }
         },

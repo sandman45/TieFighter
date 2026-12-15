@@ -3,6 +3,7 @@ import eventBus from '../eventBus/EventBus.js';
 import events from '../eventBus/events.js';
 import { sizeClassDivisor } from '../data/shipStats.js';
 import { buildChunks, cutShip, isCut, shipMeshes } from '../utils/shatterModel.js';
+import { FX_LAYER, glowTexture } from '../utils/glow.js';
 
 // A destroyed ship breaks apart: a fireball and sparks, then its own model in
 // chunks that keep the ship's momentum, tumble away glowing hot, trail fire,
@@ -25,9 +26,6 @@ const CAPITAL = {
 };
 const MAX_PUFFS = 160;         // fire sprites alive at once, over all ships
 const SPARKS = 90;
-// Wreckage is drawn on its own layer, which only the main camera shows: the
-// target computer draws in wireframe, and building that for new debris stutters
-const WRECK_LAYER = 1;
 const COOL_SECONDS = 1.8;
 const PLAYER_MOMENTUM = 0.15;  // share of its speed the player's own wreck keeps
 const HOT = new THREE.Color(1, 0.32, 0.06);
@@ -49,24 +47,8 @@ const randomDirection = () => new THREE.Vector3(
 // EventBus has no unsubscribe, so only the newest scene's breakup reacts
 let latestRunId = 0;
 
-function glowTexture() {
-    const size = 64;
-    const data = new Uint8Array(size * size * 4);
-    for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-            const distance = Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2);
-            const glow = Math.max(0, 1 - distance) ** 1.6;
-            data.set([255, 255, 255, Math.round(glow * 255)], (y * size + x) * 4);
-        }
-    }
-    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-    texture.magFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
-}
-
 export default (scene, audio, camera, { playerSpins = false } = {}) => {
-    camera.layers.enable(WRECK_LAYER);
+    camera.layers.enable(FX_LAYER);
     const runId = ++latestRunId;
     const texture = glowTexture();
     const lastPositions = new Map();   // ship uuid -> position last frame
@@ -86,7 +68,7 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
         }));
         sprite.position.copy(position);
         sprite.scale.setScalar(size * 0.3);
-        sprite.layers.set(WRECK_LAYER);
+        sprite.layers.set(FX_LAYER);
         scene.add(sprite);
         puffs.push({ sprite, size, seconds, age: 0, velocity });
     }
@@ -111,7 +93,7 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
             blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
         }));
         points.frustumCulled = false;
-        points.layers.set(WRECK_LAYER);
+        points.layers.set(FX_LAYER);
         scene.add(points);
         sparks.push({ points, directions, age: 0, seconds });
     }
@@ -143,7 +125,7 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
             const outward = group.position.clone().sub(centre);
             if (outward.lengthSq() < 1e-6) outward.copy(randomDirection());
             outward.normalize().addScaledVector(randomDirection(), 0.5).normalize();
-            group.traverse(part => part.layers.set(WRECK_LAYER));
+            group.traverse(part => part.layers.set(FX_LAYER));
             scene.add(group);
             chunks.push({
                 group,

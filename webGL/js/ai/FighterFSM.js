@@ -2,6 +2,7 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import FiniteStateMachine from "./FiniteStateMachine.js";
 import NpcControls from "../controls/NpcControls.js";
 import { showToast } from "../HUD/hud.js";
+import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack from "./warheadAttack.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
@@ -12,8 +13,11 @@ import events from "../eventBus/events.js";
 const latestRunIdByDesignation = new Map();
 // how close to its arrival point a retreating fighter must get before it jumps
 const WITHDRAW_ARRIVE_THRESHOLD = 30;
+// seconds into the mission that the first fighter drops out of hyperspace: late
+// enough for the player to be looking
+const ARRIVE_DELAY = 2;
 
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads, hyperspace }) => {
     const cm = collisionManager;
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
     latestRunIdByDesignation.set(modelGroup.designation, runId);
@@ -272,7 +276,6 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             if(child === modelGroup) return;
             if(!child.userId && !child.designation) return;
             if(child.hull <= 0) return;
-            if(child.name === 'EXPLOSION') return;
 
             const otherBox = new THREE.Box3().setFromObject(child);
             otherBox.expandByScalar(-2);
@@ -334,6 +337,30 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let evadeCooldownUntil = 0;
 
     fsm = new FiniteStateMachine({
+
+        // waiting to jump in. On the first update, not on creation: the ISD
+        // this ship heads for may not be in the scene before that
+        arrive: {
+            enter: () => {
+                modelGroup.visible = false;
+                modelGroup.arrived = false;
+            },
+            update: () => {
+                const isd = getISD();
+                if(isd) faceToward(modelGroup, getISDCenter(isd));
+                fsm.transition("jumping");
+                hyperspace.arrive(modelGroup, {
+                    speed: modelConfiguration.speed * 60,
+                    delay: ARRIVE_DELAY + (modelGroup.designation === 'GOLD_LEADER' ? 0 : 0.2 + Math.random() * 0.5),
+                }, () => fsm.transition("form"));
+            }
+        },
+
+        // in hyperspace, coming or going: Hyperspace moves the ship
+        jumping: {
+            enter: () => {},
+            update: () => {}
+        },
 
         form: {
             enter: () => {
@@ -585,15 +612,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) {
                     logEvent('departed — jumping to hyperspace');
-                    // gone: off the render and the targeting scope, like a
-                    // ship that has not arrived yet
-                    modelGroup.visible = false;
-                    modelGroup.arrived = false;
-                    fsm.transition("departed");
-                    EventBus.post(events.SHIP_DEPARTED, {
-                        designation: modelGroup.designation,
-                        name: modelGroup.name,
-                        faction: modelGroup.faction,
+                    fsm.transition("jumping");
+                    hyperspace.depart(modelGroup, { speed: modelConfiguration.speed * 60 }, () => {
+                        fsm.transition("departed");
+                        EventBus.post(events.SHIP_DEPARTED, {
+                            designation: modelGroup.designation,
+                            name: modelGroup.name,
+                            faction: modelGroup.faction,
+                        });
                     });
                 }
             }
@@ -612,7 +638,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         goToLast:      { update: () => {} },
         follow:        { update: () => {} }
 
-    }, "form");
+    }, hyperspace ? "arrive" : "form");
 
     // When the flight leader is destroyed, whichever wingmen are still flying
     // (even a lone one) give up the attack and retreat (as the X-wings do once the
@@ -622,7 +648,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;
         const retreat = modelConfiguration.retreatIfLeaderLost;
         if(!retreat || designation !== retreat.leader) return;
-        if(!(modelGroup.hull > 0) || fsm.state === 'withdraw' || fsm.state === 'departed') return;
+        if(!(modelGroup.hull > 0) || fsm.state === 'jumping' || fsm.state === 'withdraw' || fsm.state === 'departed') return;
 
         fsm.transition('withdraw');
     });

@@ -306,6 +306,14 @@
     opacity: 1;
 }
 
+/* stays up until the player docks, above the passing notifications */
+.mission-complete-banner {
+    top: 22px;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
 /* ── Player destroyed: shown over the explosion, before the debrief ── */
 .destroyed-message {
     position: fixed;

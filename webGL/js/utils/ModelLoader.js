@@ -24,7 +24,7 @@ export const Model = {
     Y_WING: "models/y-wing.glb"
 };
 
-export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads) => {
+export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads, hyperspace) => {
     let fsm;
     let loader;
     let mixer;
@@ -81,9 +81,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         if(modelConfiguration.name === 'SHUTTLE') {
             fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
         } else if(modelConfiguration.name === 'X_WING') {
-            fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads });
+            fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
         } else {
-            fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads });
+            fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
         }
     }
     scene.add(group);

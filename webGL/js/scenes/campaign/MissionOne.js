@@ -6,8 +6,9 @@ import LaserCannons from "../../sceneSubjects/weapons/LaserCannons.js";
 import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
 import InspectionManager from "../../controls/InspectionManager.js";
-import Explosion from "../../particles/Explosion.js";
+import HitEffects from "../../sceneSubjects/HitEffects.js";
 import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
+import Hyperspace from "../../sceneSubjects/Hyperspace.js";
 import GeneralLights from "../../sceneSubjects/GeneralLights.js";
 import WeaponsCollisionManager from "../../controls/WeaponsCollisionManager.js";
 import ModelLoader, { Model } from "../../utils/ModelLoader.js";
@@ -44,6 +45,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     const collisionManager = CollisionManager([floor]);
     const laser = LaserCannons(scene, campaignConfiguration.weapons[0], collisionManager, audio);
     const warheads = Warheads(scene, audio);
+    const hyperspace = Hyperspace(scene, audio);
     // Ships
     const ships = addShips(scene, models, campaignConfiguration, laser);
     const hudShips =[];
@@ -86,7 +88,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     const inspectionManager = InspectionManager({ playerMesh: playerShip.mesh, hud });
     sceneSubjects.push(inspectionManager);
 
-    const explosion = Explosion(scene, "EXPLOSION", audio, camera);
+    const hitEffects = HitEffects(scene, audio, camera);
     const shipBreakup = ShipBreakup(scene, audio, camera, { playerSpins: true });
 
     if(campaignConfiguration.objectives) {
@@ -108,7 +110,6 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         const missionFailureManager = MissionFailureManager({
             scene,
             playerMesh: playerShip.mesh,
-            explosion,
             isdDesignation: campaignConfiguration.objectives.dockDesignation
         });
         sceneSubjects.push(missionFailureManager);
@@ -117,6 +118,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         if(transports.length > 0) {
             const transportArrivalManager = TransportArrivalManager({
                 transports,
+                hyperspace,
                 escortTrigger: campaignConfiguration.objectives.escortDesignations[0]
             });
             sceneSubjects.push(transportArrivalManager);
@@ -129,10 +131,11 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         laser,
         warheads,
         controls,
-        explosion,
+        hitEffects,
         shipBreakup,
         hud,
         ...ships,
+        hyperspace,
         ...sceneSubjects
     ];
 
@@ -152,7 +155,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     function addShips(scene, models, campaignConfiguration, laser){
         const ships = [];
         Object.keys(models).forEach(model => {
-            ships.push(ModelLoader(scene, models[model].config, Model[model], models[model].gltf, collisionManager, audio, laser, warheads));
+            ships.push(ModelLoader(scene, models[model].config, Model[model], models[model].gltf, collisionManager, audio, laser, warheads, hyperspace));
         });
         return ships;
     }

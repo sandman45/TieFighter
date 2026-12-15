@@ -14,7 +14,7 @@ import CollisionManager from "../../controls/CollisionManager.js";
 import LaserCannons from "../../sceneSubjects/weapons/LaserCannons.js";
 import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
-import Explosion from "../../particles/Explosion.js";
+import HitEffects from "../../sceneSubjects/HitEffects.js";
 import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import WeaponsCollisionManager from "../../controls/WeaponsCollisionManager.js";
 import FlyControls from "../../controls/FlyControls.js";
@@ -54,9 +54,9 @@ export default (canvas, canvas2, sceneSubjects) => {
     const warheads = Warheads(scene, audio);
     sceneSubjects.push(warheads);
 
-    const explosion = Explosion(scene, "EXPLOSION", audio, camera);
+    const hitEffects = HitEffects(scene, audio, camera);
 
-    sceneSubjects.push(explosion);
+    sceneSubjects.push(hitEffects);
     sceneSubjects.push(ShipBreakup(scene, audio, camera));
 
     const loadingElem = document.querySelector('#loading');

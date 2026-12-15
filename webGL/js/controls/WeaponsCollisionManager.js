@@ -6,8 +6,8 @@ export default (weapons, userId, scene, sceneConstants) => {
     function checkCollision(sceneObjects) {
         for(let i=0; i<weapons.length; i++) {
             sceneObjects.forEach(obj => {
-                // (a ship already destroyed takes no more hits)
-                if(obj && obj.mesh && !(obj.mesh.hull <= 0)){
+                // (a ship already destroyed, or in hyperspace, takes no hits)
+                if(obj && obj.mesh && !(obj.mesh.hull <= 0) && !obj.mesh.jumping){
                     const collisionCheck = weapons[i].checkCollision(obj.mesh);
                     if(collisionCheck.collision){
                         // use actual hit point if available, fall back to mesh position
@@ -17,7 +17,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                         const damage = collisionCheck.damage !== undefined
                             ? collisionCheck.damage
                             : hitDamage(collisionCheck.shooterName, obj.mesh.name);
-                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage);
+                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage, collisionCheck.name === 'Warhead-hit');
                         return true;
                     }
                 }
@@ -40,11 +40,12 @@ export default (weapons, userId, scene, sceneConstants) => {
         mesh.shields = Math.max(0, mesh.shields);
     }
 
-    function triggerEvent(sceneObjects, obj, event, hitPosition, damage) {
+    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, warhead) {
         for(let i=0; i<sceneObjects.length; i++){
             if(event === eventType.EXPLOSION && sceneObjects[i].name === event){
                 const isPlayer = obj.mesh.userId === userId;
 
+                const shielded = obj.mesh.shields > 0;   // before this hit drains them
                 applyDamage(obj.mesh, damage);
 
                 if(isPlayer) {
@@ -65,8 +66,8 @@ export default (weapons, userId, scene, sceneConstants) => {
                     });
                 }
 
-                // trigger explosion at actual hit point
-                sceneObjects[i].trigger(hitPosition);
+                // flash and sparks at actual hit point
+                sceneObjects[i].trigger(hitPosition, { ship: obj.mesh, shielded, warhead });
                 // console.log(`Update ${obj.mesh.name} Hull: ${obj.mesh.hull}`);
 
                 if(obj.mesh.hull <= 0){
