@@ -245,15 +245,36 @@ export function playSound(type, obj) {
 // falloff, instead of leaving it wherever it was last positioned by real
 // gameplay (often nowhere near this scene's camera at all, so it played back
 // quiet even at full sfxVolume).
-function play(entry, obj) {
+//
+// refDistance is how far away a sound is still at full volume; past it, volume
+// falls off as refDistance / distance.
+function play(entry, obj, refDistance = 1) {
     entry.sound.play();
     if (entry.type === "SFX") {
+        entry.sound.setRefDistance(refDistance);
         const positionSource = (obj && typeof obj.getWorldPosition === "function") ? obj : gameCamera;
-        if (positionSource) {
-            positionSource.getWorldPosition(entry.sound.position);
-            entry.sound.updateMatrixWorld(true);
-        }
+        if (positionSource) moveSound(entry.sound, positionSource);
     }
+}
+
+// puts a playing sound where obj is now
+export function moveSound(sound, obj) {
+    obj.getWorldPosition(sound.position);
+    sound.updateMatrixWorld(true);
+}
+
+const REBEL_FLYBYS = ["REBEL_FLYBY", "REBEL_FLYBY2", "REBEL_FLYBY3", "REBEL_FLYBY4", "REBEL_FLYBY5", "REBEL_FLYBY6"];
+const FLYBY_REF_DISTANCE = 20;   // the camera sits about this far behind the player's ship
+
+// A rebel fighter going past: one of the recordings at random. Returns the sound,
+// for moveSound to keep with the ship, or null if none is free.
+export function playFlyby(ship) {
+    if (!audioReady) return null;
+    const free = REBEL_FLYBYS.map(type => AudioType[type]).filter(({ sound }) => sound && !sound.isPlaying);
+    if (free.length === 0) return null;
+    const entry = free[Math.floor(Math.random() * free.length)];
+    play(entry, ship, FLYBY_REF_DISTANCE);
+    return entry.sound;
 }
 
 export function stopPlaying() {
@@ -333,6 +354,8 @@ export default (camera, config, callback) => {
     }
 
     return {
-        playSound
+        playSound,
+        playFlyby,
+        moveSound
     }
 }

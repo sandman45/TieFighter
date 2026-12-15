@@ -7,6 +7,7 @@ import Warheads from "../../sceneSubjects/weapons/Warheads.js";
 import PlayerControls from "../../controls/PlayerControls.js";
 import InspectionManager from "../../controls/InspectionManager.js";
 import HitEffects from "../../sceneSubjects/HitEffects.js";
+import FlybySounds from "../../sceneSubjects/FlybySounds.js";
 import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import Hyperspace from "../../sceneSubjects/Hyperspace.js";
 import GeneralLights from "../../sceneSubjects/GeneralLights.js";
@@ -90,6 +91,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
     const hitEffects = HitEffects(scene, audio, camera);
     const shipBreakup = ShipBreakup(scene, audio, camera, { playerSpins: true });
+    const flybySounds = FlybySounds({ ships: hudShips.slice(), player: playerShip.mesh, audio });
 
     if(campaignConfiguration.objectives) {
         MissionObjectives({
@@ -135,6 +137,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         shipBreakup,
         hud,
         ...ships,
+        flybySounds,
         hyperspace,
         ...sceneSubjects
     ];
