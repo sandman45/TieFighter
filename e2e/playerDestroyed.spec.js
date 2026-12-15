@@ -29,9 +29,15 @@ test(`the destroyed player ship ${name}, on screen, before the debrief`, async (
         bus.subscribe(events.SHIP_DESTROYED, ({ designation }) => {
             if (designation !== 'ALPHA_ONE') return;
             window.__destroyed = true;
-            // decide the next random number, which is the spin-or-explode choice
+            // decide the next random numbers: the spin-or-explode choice, then
+            // for a spin its length (0 gives the shortest, 4 seconds)
             const random = Math.random;
-            Math.random = () => { Math.random = random; return coinFlip; };
+            const next = coinFlip === 0 ? [0, 0] : [coinFlip];
+            Math.random = () => {
+                const value = next.shift();
+                if (next.length === 0) Math.random = random;
+                return value;
+            };
         });
         bus.subscribe(events.SHIP_SPINNING, ({ seconds }) => { window.__spinSeconds = seconds; });
     }, roll);
@@ -46,7 +52,7 @@ test(`the destroyed player ship ${name}, on screen, before the debrief`, async (
         { designation: 'VICTORIOUS', reason: 'Victorious was destroyed.' }));
     await page.waitForFunction(() => window.__destroyed, null, { timeout: 10000 });
 
-    expect(await page.evaluate(() => window.__spinSeconds || 0) > 0).toBe(spins);
+    expect(await page.evaluate(() => window.__spinSeconds || 0)).toBe(spins ? 4 : 0);
     await expect(page.locator('#reticle-overlay')).toBeHidden();
     if (spins) {
         await page.evaluate(() => { window.__draw = true; });
