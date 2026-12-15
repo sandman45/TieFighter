@@ -31,6 +31,16 @@ const WRECK_LAYER = 1;
 const COOL_SECONDS = 1.8;
 const PLAYER_MOMENTUM = 0.15;  // share of its speed the player's own wreck keeps
 const HOT = new THREE.Color(1, 0.32, 0.06);
+// In a mission the player's ship either explodes at once or first spins out of
+// control, burning, for 4 to 7 whole seconds (the original's random range)
+const SPIN = {
+    chance: 0.5,
+    seconds: () => 4 + Math.floor(Math.random() * 4),
+    roll: [3.5, 6],            // rad per second
+    wobble: 0.6,               // rad per second, at most, of pitch and yaw
+    momentum: 0.5,             // share of its speed the spinning ship keeps
+    blastEvery: [0.5, 1.1],    // seconds between small blasts on the hull
+};
 
 const between = ([low, high]) => low + Math.random() * (high - low);
 const randomDirection = () => new THREE.Vector3(
@@ -55,7 +65,7 @@ function glowTexture() {
     return texture;
 }
 
-export default (scene, audio, camera) => {
+export default (scene, audio, camera, { playerSpins = false } = {}) => {
     camera.layers.enable(WRECK_LAYER);
     const runId = ++latestRunId;
     const texture = glowTexture();
@@ -65,6 +75,7 @@ export default (scene, audio, camera) => {
     const puffs = [];
     const sparks = [];
     const pending = [];                // blasts still to go off
+    let spinning = null;               // the player's ship, out of control
     let lastTime = null;
     let now = 0;
 
@@ -105,7 +116,7 @@ export default (scene, audio, camera) => {
         sparks.push({ points, directions, age: 0, seconds });
     }
 
-    function breakApart(ship) {
+    function breakApart(ship, velocity, faction) {
         const capital = sizeClassDivisor(ship.name) > 1;
         const style = capital ? CAPITAL : FIGHTER;
         const box = new THREE.Box3().setFromObject(ship);
@@ -113,9 +124,6 @@ export default (scene, audio, camera) => {
         const centre = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const radius = size.length() / 2;
-        const velocity = (velocities.get(ship.uuid) || new THREE.Vector3()).clone();
-        // the camera stops where the player died: keep their wreck in front of it
-        if (ship.powerManaged) velocity.multiplyScalar(PLAYER_MOMENTUM);
 
         // hot copies of the ship's materials, shared by all its chunks, so
         // other ships using the same materials are not affected
@@ -170,7 +178,50 @@ export default (scene, audio, camera) => {
             const source = new THREE.Object3D();
             source.position.copy(centre);
             source.updateMatrixWorld();
-            audio.playSound(ship.faction === 'REBELLION' ? 'EXPLODE_REBEL' : 'EXPLODE_EMPIRE', source);
+            audio.playSound(faction === 'REBELLION' ? 'EXPLODE_REBEL' : 'EXPLODE_EMPIRE', source);
+        }
+    }
+
+    // The real ship is about to be taken out of the scene. A copy spins in its
+    // place: without the ship's userId, hull and so on, nothing can target it.
+    function startSpin(ship, velocity) {
+        const seconds = SPIN.seconds();
+        const copy = ship.clone();
+        scene.add(copy);
+        spinning = {
+            copy,
+            faction: ship.faction,
+            velocity,
+            radius: new THREE.Box3().setFromObject(ship).getSize(new THREE.Vector3()).length() / 2,
+            roll: between(SPIN.roll) * (Math.random() < 0.5 ? -1 : 1),
+            pitch: (Math.random() * 2 - 1) * SPIN.wobble,
+            yaw: (Math.random() * 2 - 1) * SPIN.wobble,
+            endsAt: now + seconds,
+            nextBlast: now,
+            nextTrail: now,
+        };
+        eventBus.post(events.SHIP_SPINNING, { designation: ship.designation, seconds });
+    }
+
+    function updateSpin(dt) {
+        const { copy, velocity, radius, faction } = spinning;
+        copy.position.addScaledVector(velocity, dt);
+        copy.rotateZ(spinning.roll * dt);
+        copy.rotateX(spinning.pitch * dt);
+        copy.rotateY(spinning.yaw * dt);
+        camera.position.addScaledVector(velocity, dt);   // the flight controls have let go of it
+        if (now >= spinning.nextTrail) {
+            spinning.nextTrail = now + 0.08;
+            puff(copy.position, radius * 0.8, 0.7, velocity.clone().multiplyScalar(0.3), 0xff6a20);
+        }
+        if (now >= spinning.nextBlast) {
+            spinning.nextBlast = now + between(SPIN.blastEvery);
+            blast(copy.position.clone().addScaledVector(randomDirection(), radius * 0.5), radius * 0.6, velocity);
+        }
+        if (now >= spinning.endsAt) {
+            spinning = null;
+            scene.remove(copy);
+            breakApart(copy, velocity.clone().multiplyScalar(PLAYER_MOMENTUM / SPIN.momentum), faction);
         }
     }
 
@@ -180,7 +231,15 @@ export default (scene, audio, camera) => {
             && (userId !== undefined ? child.userId === userId : child.designation === designation));
         if (!ship) return;
         try {
-            breakApart(ship);
+            const velocity = (velocities.get(ship.uuid) || new THREE.Vector3()).clone();
+            const isPlayer = ship.powerManaged;
+            if (isPlayer && playerSpins && Math.random() < SPIN.chance) {
+                startSpin(ship, velocity.multiplyScalar(SPIN.momentum));
+                return;
+            }
+            // the camera stops where the player died: keep their wreck in front of it
+            if (isPlayer) velocity.multiplyScalar(PLAYER_MOMENTUM);
+            breakApart(ship, velocity, ship.faction);
         } catch (error) {
             // only an effect: never let it stop the ship from being destroyed
             console.error('ship breakup failed', error);
@@ -212,6 +271,7 @@ export default (scene, audio, camera) => {
         lastTime = elapsedTime;
         now += dt;
         watchShips(dt);
+        if (spinning) updateSpin(dt);
 
         for (let i = pending.length - 1; i >= 0; i--) {
             if (now < pending[i].at) continue;

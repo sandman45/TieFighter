@@ -93,6 +93,16 @@ EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
 	if (!inMission || destroyedSequence || !player || designation !== player.designation) return;
 	// a mission that had already failed keeps its original reason
 	destroyedSequence = { elapsed: 0, failure: pendingFailureReason };
+	// no ship left to aim: take away the crosshair and target brackets
+	document.getElementById('reticle-overlay').style.visibility = 'hidden';
+});
+
+// ShipBreakup may have the ship spin out of control first: the sequence is
+// timed from the explosion, so hold it back by that long
+EventBus.subscribe(events.SHIP_SPINNING, ({ designation, seconds }) => {
+	const player = activeCampaignConfig && activeCampaignConfig.player;
+	if (!destroyedSequence || !player || designation !== player.designation) return;
+	destroyedSequence.elapsed -= seconds;
 });
 
 function updateDestroyedSequence(seconds) {
@@ -110,6 +120,7 @@ function updateDestroyedSequence(seconds) {
 function endDestroyedSequence() {
 	destroyedSequence = null;
 	document.getElementById('destroyed-message').classList.remove('visible');
+	document.getElementById('reticle-overlay').style.visibility = '';
 }
 
 EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {

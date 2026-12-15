@@ -7,6 +7,7 @@ export default {
     TARGET_IDENTIFIED: "TARGET_IDENTIFIED",
     SHUTTLE_DOCKED: "SHUTTLE_DOCKED",
     SHIP_DESTROYED: "SHIP_DESTROYED",  // add
+    SHIP_SPINNING: "SHIP_SPINNING",    // the destroyed player ship spins for `seconds` before it explodes
     SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated) — leaves the mission
     WEAPON_ENERGY_CHANGED: "WEAPON_ENERGY_CHANGED",
     WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD

@@ -87,7 +87,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     sceneSubjects.push(inspectionManager);
 
     const explosion = Explosion(scene, "EXPLOSION", audio, camera);
-    const shipBreakup = ShipBreakup(scene, audio, camera);
+    const shipBreakup = ShipBreakup(scene, audio, camera, { playerSpins: true });
 
     if(campaignConfiguration.objectives) {
         MissionObjectives({
