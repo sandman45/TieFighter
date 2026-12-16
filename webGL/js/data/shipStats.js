@@ -124,6 +124,21 @@ export function shieldRecharge(name) {
     return SHIELD_RECHARGE_PER_SECOND;
 }
 
+// Ramming another craft, from the original's collision code: each ship takes
+// four times the other's size, up to 32766, divided by its own size class. The
+// sizes are the original's own collision sizes.
+const COLLISION_SIZE = {
+    TIE_FIGHTER: 325, TIE_INTERCEPTOR: 391, TIE_BOMBER: 356, TIE_ADVANCED: 450, TIE_DEFENDER: 400,
+    X_WING: 508, Y_WING: 651, A_WING: 391, B_WING: 680, SHUTTLE: 930, TRANSPORT: 600, ISD: 64000,
+};
+const MAX_RAM = 32766;
+
+// most damage that being hit by rammerName does to targetName, in game units
+export function ramDamage(rammerName, targetName) {
+    const size = COLLISION_SIZE[rammerName] || COLLISION_SIZE.TIE_FIGHTER;
+    return Math.min(MAX_RAM, size * 4) * DURABILITY_SCALE / sizeClassDivisor(targetName);
+}
+
 export function applyShipStats(configs = []) {
     configs.forEach(withShipStats);
     return configs;

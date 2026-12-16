@@ -207,7 +207,7 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
         }
     }
 
-    eventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation } = {}) => {
+    eventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, crashed = false } = {}) => {
         if (runId !== latestRunId) return;
         const ship = scene.children.find(child => child.userId && child.visible
             && (userId !== undefined ? child.userId === userId : child.designation === designation));
@@ -215,12 +215,14 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
         try {
             const velocity = (velocities.get(ship.uuid) || new THREE.Vector3()).clone();
             const isPlayer = ship.powerManaged;
-            if (isPlayer && playerSpins && Math.random() < SPIN.chance) {
+            // (a ship that flew into another has nowhere to spin to)
+            if (isPlayer && playerSpins && !crashed && Math.random() < SPIN.chance) {
                 startSpin(ship, velocity.multiplyScalar(SPIN.momentum));
                 return;
             }
             // the camera stops where the player died: keep their wreck in front of it
-            if (isPlayer) velocity.multiplyScalar(PLAYER_MOMENTUM);
+            // (thrown back, not on into the hull, if they crashed)
+            if (isPlayer) velocity.multiplyScalar(crashed ? -PLAYER_MOMENTUM : PLAYER_MOMENTUM);
             breakApart(ship, velocity, ship.faction);
         } catch (error) {
             // only an effect: never let it stop the ship from being destroyed

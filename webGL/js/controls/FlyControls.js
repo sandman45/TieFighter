@@ -13,6 +13,10 @@ import { WARHEADS } from "../data/warheadStats.js";
 // launcher reload time is not established)
 const WARHEAD_RELOAD_MS = 500;
 
+// being knocked aside by a collision, counted in frames like the rest of flight
+const KNOCK_FADE = 0.94;
+const TUMBLE_FRAMES = 70;
+
 function bind( scope, fn ) {
     return function () {
         fn.apply( scope, arguments );
@@ -87,6 +91,8 @@ export default class FlyControls {
         };
         this.moveVector = new THREE.Vector3(0, 0, 0);
         this.rotationVector = new THREE.Vector3(0, 0, 0);
+        this.knockback = new THREE.Vector3(0, 0, 0);
+        this.tumble = { frame: TUMBLE_FRAMES, way: 1 };
 
         // stop the targeting computer from tracking ships after they're destroyed —
         // `this.ships` is a snapshot built once at scene load, so without this it keeps
@@ -166,6 +172,28 @@ export default class FlyControls {
     // top speed after the power settings: moving power into lasers or shields
     // costs speed, taking it away adds speed
     topSpeed = () => this.config.speed * (this.power ? this.power.speedFactor() : 1);
+
+    // thrown off course by a collision (ShipCollisionManager): push is in units
+    // per frame and dies away; a tumble is one full roll, so it ends upright
+    knock = (push, { tumble = false } = {}) => {
+        this.knockback.copy(push);
+        if(tumble) this.tumble = { frame: 0, way: Math.random() < 0.5 ? -1 : 1 };
+    };
+
+    updateKnock = () => {
+        if(this.knockback.lengthSq() > 1e-4) {
+            const position = this.object.position.clone().add(this.knockback);
+            if(!this.collisionManager.checkCollision({ position, name: 'Player' })) this.object.position.copy(position);
+            this.knockback.multiplyScalar(KNOCK_FADE);
+        }
+        if(this.tumble.frame < TUMBLE_FRAMES) {
+            // fast at first, slowing to a stop
+            const turned = frame => 1 - (1 - frame / TUMBLE_FRAMES) ** 2;
+            const step = turned(this.tumble.frame + 1) - turned(this.tumble.frame);
+            this.tumble.frame++;
+            this.object.rotateZ(this.tumble.way * step * Math.PI * 2);
+        }
+    };
 
     postLaserEnergy = () => {
         eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
@@ -518,6 +546,7 @@ export default class FlyControls {
 
         this.tmpQuaternion.set( this.rotationVector.x * rotMult, this.rotationVector.y * rotMult, this.rotationVector.z * rotMult, 1 ).normalize();
         this.object.quaternion.multiply( this.tmpQuaternion );
+        this.updateKnock();
 
         // expose the rotation vector for convenience
         this.object.rotation.setFromQuaternion( this.object.quaternion, this.object.rotation.order );

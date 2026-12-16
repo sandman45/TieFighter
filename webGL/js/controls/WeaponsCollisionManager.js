@@ -17,7 +17,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                         const damage = collisionCheck.damage !== undefined
                             ? collisionCheck.damage
                             : hitDamage(collisionCheck.shooterName, obj.mesh.name);
-                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage, collisionCheck.name === 'Warhead-hit');
+                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage, { warhead: collisionCheck.name === 'Warhead-hit' });
                         return true;
                     }
                 }
@@ -40,7 +40,7 @@ export default (weapons, userId, scene, sceneConstants) => {
         mesh.shields = Math.max(0, mesh.shields);
     }
 
-    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, warhead) {
+    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, { warhead = false, crashed = false } = {}) {
         for(let i=0; i<sceneObjects.length; i++){
             if(event === eventType.EXPLOSION && sceneObjects[i].name === event){
                 const isPlayer = obj.mesh.userId === userId;
@@ -78,6 +78,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                         designation: obj.mesh.designation,
                         name: obj.mesh.name,
                         faction: obj.mesh.faction,
+                        ...(crashed ? { crashed } : {}),
                     });
 
                     if(sceneConstants.multiPlayer.active){
@@ -120,7 +121,12 @@ export default (weapons, userId, scene, sceneConstants) => {
         }
     }
 
+    // damage from something other than a weapon: obj is the ship's scene subject
+    const applyHit = (sceneObjects, obj, hitPosition, damage, options) =>
+        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage, options);
+
     return {
-        checkCollision
+        checkCollision,
+        applyHit
     }
 }
