@@ -45,6 +45,21 @@ test('the campaign leads to the mission briefing, its topics, and back', async (
     expect(errors).toEqual([]);
 });
 
+test('the scene behind the menus keeps running from one menu screen to the next', async ({ page }) => {
+    const models = [];
+    page.on('request', request => { if (request.url().endsWith('.glb')) models.push(request.url()); });
+    await openMainMenu(page);
+    await page.locator('.menu-item[name="settings"]').click();
+    await clickById(page, 'settingsBackBtn');
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignMainMenuBtn');
+    await page.locator('.menu-item[name="pilot"]').click();
+    await clickById(page, 'pilotBackBtn');
+    await expect(page.locator('#menu')).toBeVisible();
+    await expect(page.locator('#loading')).toBeHidden();
+    expect(models).toHaveLength(new Set(models).size);   // nothing loaded again
+});
+
 test('sound settings are still there after a reload', async ({ page }) => {
     await openMainMenu(page);
     await page.locator('.menu-item[name="settings"]').click();

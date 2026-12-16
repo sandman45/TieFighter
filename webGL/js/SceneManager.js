@@ -76,6 +76,9 @@ export default (views, screen) => {
             scene = menu.scene;
             views[0].renderer = menu.renderer;
             views[0].camera = menu.camera;
+            // the last mission's target computer has nothing to show here
+            views[1].camera = null;
+            views[1].renderer = null;
 
             sceneReady = true;
             menu.getWeaponsCollision = () => {
@@ -121,25 +124,6 @@ export default (views, screen) => {
         sceneReady = true;
     }
     /**
-     * Campaign Screen!
-     */
-    else if(screen === "campaign") {
-        // TODO: campaign screen with some cool animations ships flying by
-        // TODO: relative to campaign story etc
-        // const campaignConfig = campaign.missionOne;
-        // Manager(campaignConfig, (message, models) => {
-        //     const missionOne = MissionOne(canvas, screenDimensions, models, campaignConfig);
-        //     sceneSubjects = missionOne.sceneSubjects;
-        //     controls = missionOne.controls;
-        //     weaponsCollision = missionOne.weaponsCollision;
-        //
-        //     // mapConfigurationToGUI(sceneConstants, sceneConfiguration, controls, datGui, sceneConfiguration);
-        //     scene = missionOne.scene;
-        //     renderer = missionOne.renderer;
-        //     camera = missionOne.camera;
-        //     sceneReady = true;
-        // });
-    } /**
      * Mission ONE!
      */
     else if(mission > -1) {
@@ -289,6 +273,7 @@ export default (views, screen) => {
     }
 
     return {
+        screen,
         update,
         onWindowResize,
         onKeyDown,
