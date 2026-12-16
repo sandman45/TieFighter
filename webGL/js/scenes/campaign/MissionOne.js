@@ -12,6 +12,7 @@ import ShipBreakup from "../../sceneSubjects/ShipBreakup.js";
 import Hyperspace from "../../sceneSubjects/Hyperspace.js";
 import GeneralLights from "../../sceneSubjects/GeneralLights.js";
 import WeaponsCollisionManager from "../../controls/WeaponsCollisionManager.js";
+import ShipCollisionManager from "../../controls/ShipCollisionManager.js";
 import ModelLoader, { Model } from "../../utils/ModelLoader.js";
 import FlyControls from "../../controls/FlyControls.js";
 import MissionObjectives from "./MissionObjectives.js";
@@ -145,6 +146,16 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     ];
 
     const weaponsCollision = WeaponsCollisionManager([laser, warheads], playerShip.mesh.userId, scene, sceneGlobalConstants);
+    // (only the full flight controls can be knocked off course)
+    const shipCollision = controls.knock
+        ? ShipCollisionManager({ scene, player: playerShip.mesh, controls, weaponsCollision, audio })
+        : null;
+    const collisions = {
+        checkCollision: (subjects) => {
+            weaponsCollision.checkCollision(subjects);
+            if(shipCollision) shipCollision.checkCollision(subjects);
+        }
+    };
 
     function createFlightControls(mesh, camera, renderer, collisionManager, laser, audio, config) {
         const flightControls = new FlyControls( mesh, camera, renderer.domElement, collisionManager, laser, audio, config, hudShips, hud );
@@ -247,7 +258,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         targetRenderer,
         controls,
         sceneSubjects: sc,
-        weaponsCollision,
+        weaponsCollision: collisions,
         updateSkyBox: (cam) => { if(skyBox) skyBox.update(cam); }
     };
 }

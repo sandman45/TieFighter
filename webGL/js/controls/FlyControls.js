@@ -13,6 +13,10 @@ import { WARHEADS } from "../data/warheadStats.js";
 // launcher reload time is not established)
 const WARHEAD_RELOAD_MS = 500;
 
+// being knocked aside by a collision, counted in frames like the rest of flight
+const KNOCK_FADE = 0.94;
+const TUMBLE_FRAMES = 70;
+
 function bind( scope, fn ) {
     return function () {
         fn.apply( scope, arguments );
@@ -87,6 +91,8 @@ export default class FlyControls {
         };
         this.moveVector = new THREE.Vector3(0, 0, 0);
         this.rotationVector = new THREE.Vector3(0, 0, 0);
+        this.knockback = new THREE.Vector3(0, 0, 0);
+        this.tumble = { frame: TUMBLE_FRAMES, way: 1 };
 
         // stop the targeting computer from tracking ships after they're destroyed —
         // `this.ships` is a snapshot built once at scene load, so without this it keeps
@@ -167,6 +173,28 @@ export default class FlyControls {
     // costs speed, taking it away adds speed
     topSpeed = () => this.config.speed * (this.power ? this.power.speedFactor() : 1);
 
+    // thrown off course by a collision (ShipCollisionManager): push is in units
+    // per frame and dies away; a tumble is one full roll, so it ends upright
+    knock = (push, { tumble = false } = {}) => {
+        this.knockback.copy(push);
+        if(tumble) this.tumble = { frame: 0, way: Math.random() < 0.5 ? -1 : 1 };
+    };
+
+    updateKnock = () => {
+        if(this.knockback.lengthSq() > 1e-4) {
+            const position = this.object.position.clone().add(this.knockback);
+            if(!this.collisionManager.checkCollision({ position, name: 'Player' })) this.object.position.copy(position);
+            this.knockback.multiplyScalar(KNOCK_FADE);
+        }
+        if(this.tumble.frame < TUMBLE_FRAMES) {
+            // fast at first, slowing to a stop
+            const turned = frame => 1 - (1 - frame / TUMBLE_FRAMES) ** 2;
+            const step = turned(this.tumble.frame + 1) - turned(this.tumble.frame);
+            this.tumble.frame++;
+            this.object.rotateZ(this.tumble.way * step * Math.PI * 2);
+        }
+    };
+
     postLaserEnergy = () => {
         eventBus.post(eventBusEvents.WEAPON_ENERGY_CHANGED, {
             energy: this.power.getLaserCharge(),
@@ -184,14 +212,13 @@ export default class FlyControls {
     // a setting change keeps the same throttle percentage of the new top speed
     changePower = (cycle, label) => {
         const before = this.topSpeed();
-        const fraction = before > 0 ? parseFloat(this.throttle) / before : 0;
+        const fraction = before > 0 ? this.throttle / before : 0;
         const setting = cycle();
         if(setting === null) {
             logMessage('NO SHIELD GENERATOR');
             return;
         }
-        this.throttle = Math.min(this.topSpeed(), fraction * this.topSpeed()).toFixed(2);
-        this.updateThrottleReadout();
+        this.setThrottle(fraction * this.topSpeed());
         this.updatePowerReadout();
         logMessage(`${label} RECHARGE ${setting} OF 4`);
     };
@@ -201,27 +228,26 @@ export default class FlyControls {
         const speedEl = document.getElementById('speed-readout');
         if(throttleEl) {
             const top = this.topSpeed();
-            const pct = top > 0 ? (parseFloat(this.throttle) / top) * 100 : 0;
+            const pct = top > 0 ? (this.throttle / top) * 100 : 0;
             throttleEl.textContent = `${Math.round(pct)}%`;
         }
-        if(speedEl) speedEl.textContent = parseFloat(this.throttle).toFixed(1);
+        if(speedEl) speedEl.textContent = this.throttle.toFixed(1);
     };
 
-    throttleDown = () => {
-        if(parseFloat(this.throttle) > 0){
-            this.throttle = Math.max(0, parseFloat(this.throttle) - 0.1).toFixed(2);
-        }
+    // never past the craft's top speed, which need not be a round number (see
+    // js/data/shipStats.js and the power settings): the limit itself is not
+    // rounded, or the readout could say 101%
+    setThrottle = (value) => {
+        this.throttle = Math.max(0, Math.min(this.topSpeed(), value));
         this.updateThrottleReadout();
     };
 
-    // steps of 0.1, clamped to the craft's top speed (which need not be a
-    // multiple of 0.1 — see js/data/shipStats.js)
-    throttleUp = () => {
-        if(parseFloat(this.throttle) < this.topSpeed()){
-            this.throttle = Math.min(this.topSpeed(), parseFloat(this.throttle) + 0.1).toFixed(2);
-        }
-        this.updateThrottleReadout();
-    };
+    // steps of 0.1, rounded so that repeated steps don't drift
+    stepThrottle = (step) => this.setThrottle(Number((this.throttle + step).toFixed(2)));
+
+    throttleDown = () => this.stepThrottle(-0.1);
+
+    throttleUp = () => this.stepThrottle(0.1);
 
     onKeyDown = function( keyCode ) {
         switch ( keyCode ) {
@@ -520,6 +546,7 @@ export default class FlyControls {
 
         this.tmpQuaternion.set( this.rotationVector.x * rotMult, this.rotationVector.y * rotMult, this.rotationVector.z * rotMult, 1 ).normalize();
         this.object.quaternion.multiply( this.tmpQuaternion );
+        this.updateKnock();
 
         // expose the rotation vector for convenience
         this.object.rotation.setFromQuaternion( this.object.quaternion, this.object.rotation.order );

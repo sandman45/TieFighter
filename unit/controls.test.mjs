@@ -108,8 +108,11 @@ test('the throttle runs from nothing to top speed, and keeps its percentage when
     assert.equal(element('throttle-readout').textContent, '100%');
     close(parseFloat(controls.throttle), 0.6);
     controls.onKeyDown(KEY.F9);   // an eighth slower
-    close(parseInt(element('throttle-readout').textContent), 100, 1);   // (the speed is rounded, so it can read 101%)
-    assert.ok(parseFloat(controls.throttle) < 0.6);
+    assert.equal(element('throttle-readout').textContent, '100%');
+    close(controls.throttle, 0.525);
+    controls.onKeyDown(KEY.W);   // already at the top
+    assert.equal(element('throttle-readout').textContent, '100%');
+    close(controls.throttle, 0.525);
 });
 
 test('the ship flies along its nose and rolls on Q; a wreck does neither', () => {

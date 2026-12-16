@@ -3,7 +3,7 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 
 const DOCK_RANGE = 150;
-const DOCK_THROTTLE_THRESHOLD = 0.15;
+export const DOCK_THROTTLE_THRESHOLD = 0.15;
 
 function getBoxCenter(mesh) {
     const box = new THREE.Box3().setFromObject(mesh);

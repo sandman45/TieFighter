@@ -79,6 +79,26 @@ test('losing the Star Destroyer drains the player\'s hull until their ship is de
     assert.equal(scene.children.includes(player), false);
 });
 
+test('HUD bars flash for a hit, not for recharging, and only once however many missions were played', () => {
+    const shields = bar('target-shield-bar');
+    bar('target-hull-bar');
+    for (let mission = 0; mission < 3; mission++) initHUD({ shields: 0, hull: 100 });
+    // reading offsetWidth restarts the flash, and makes a browser lay out the page
+    let flashes = 0;
+    Object.defineProperty(shields, 'offsetWidth', { configurable: true, get: () => { flashes++; return 0; } });
+    const target = { userId: 'F1', designation: 'FLASH_ONE', maxShields: 100, hull: 100, maxHull: 100 };
+    bus.post('TARGET_CHANGED', { ...target, shields: 50 });
+    for (let charge = 50; charge < 60; charge += 0.1) bus.post('TARGET_DAMAGED', { ...target, shields: charge });
+    for (let charge = 60; charge > 55; charge -= 0.1) bus.post('TARGET_DAMAGED', { ...target, shields: charge });
+    assert.equal(flashes, 0);
+    bus.post('TARGET_DAMAGED', { ...target, shields: 35 });
+    assert.equal(flashes, 1);
+    assert.equal(shields.classList.contains('hit'), true);
+    assert.equal(litSegments('target-shield-bar'), 4);
+    bus.post('TARGET_CHANGED', { ...target, shields: 10 });   // another ship, not a hit
+    assert.equal(flashes, 1);
+});
+
 test('HUD bars light one segment per tenth and warn as the hull goes', () => {
     ['shield-bar', 'hull-bar', 'laser-bar', 'target-shield-bar', 'target-hull-bar'].forEach(bar);
     initHUD({ shields: 0, hull: 100 });

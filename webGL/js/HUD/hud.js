@@ -3,6 +3,10 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 
 const SEGMENT_COUNT = 10;
+// a fall smaller than this is power draining away, not a hit (the weakest hit,
+// a TIE's bolt on the ISD, takes 1.25)
+const HIT_DROP = 0.5;
+const lastValues = {};   // what each bar showed last, by id
 
 export function updateBar(barId, current, max, flash = true) {
     const bar = document.getElementById(barId);
@@ -12,9 +16,12 @@ export function updateBar(barId, current, max, flash = true) {
     const activePct = max > 0 ? current / max : 0;
     const activeCount = Math.ceil(activePct * SEGMENT_COUNT);
 
-    // skip the flash-on-hit animation for bars that update continuously
-    // (like the recharging weapon bar) — it would just strobe otherwise
-    if (flash) {
+    // Flash only for a hit. Shields recharge every frame, and restarting the
+    // animation makes the browser lay out the whole page (offsetWidth), which
+    // is far too slow to do per frame.
+    const dropped = lastValues[barId] - current;
+    lastValues[barId] = current;
+    if (flash && dropped >= HIT_DROP) {
         bar.classList.remove('hit');
         void bar.offsetWidth;
         bar.classList.add('hit');
@@ -25,12 +32,8 @@ export function updateBar(barId, current, max, flash = true) {
         seg.classList.toggle('active', isActive);
 
         if (barId === 'hull-bar' && isActive) {
-            seg.classList.remove('warning', 'critical');
-            if (activePct <= 0.25) {
-                seg.classList.add('critical');
-            } else if (activePct <= 0.5) {
-                seg.classList.add('warning');
-            }
+            seg.classList.toggle('critical', activePct <= 0.25);
+            seg.classList.toggle('warning', activePct > 0.25 && activePct <= 0.5);
         }
     });
 }
@@ -69,13 +72,20 @@ export function showToast(message, durationMs = 8000) {
     logMessage(message);
 }
 
+let subscribed = false;
+
 export function initHUD(playerConfig) {
     const entriesEl = document.getElementById('message-log-entries');
     if(entriesEl) entriesEl.innerHTML = '';
 
-    updateBar('shield-bar', playerConfig.shields, playerConfig.shields);
-    updateBar('hull-bar', playerConfig.hull, playerConfig.hull);
+    updateBar('shield-bar', playerConfig.shields, playerConfig.shields, false);
+    updateBar('hull-bar', playerConfig.hull, playerConfig.hull, false);
     updateBar('laser-bar', 1, 1, false);
+
+    // this runs for every mission, and EventBus has no unsubscribe: listening
+    // again would do all of the below once more per mission played
+    if(subscribed) return;
+    subscribed = true;
 
     // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
@@ -138,8 +148,8 @@ export function initHUD(playerConfig) {
                 if(cargoEl) cargoEl.textContent = label ? 'UNKNOWN' : '--';
             }
         }
-        updateBar('target-shield-bar', shields || 0, maxShields || 1);
-        updateBar('target-hull-bar', hull || 0, maxHull || 1);
+        updateBar('target-shield-bar', shields || 0, maxShields || 1, false);
+        updateBar('target-hull-bar', hull || 0, maxHull || 1, false);
 
         const speedEl = document.getElementById('target-speed-readout');
         if(speedEl) speedEl.textContent = (label && speed !== undefined) ? speed.toFixed(1) : '--';

@@ -137,6 +137,8 @@ function hitTriangle(c, i, o, d, facing) {
     return t >= 0 ? t : Infinity;
 }
 
+let nearestTriangle = -1;   // where nearestInTree's last answer is in tree.corners
+
 function nearestInTree(tree, o, d, far, facing) {
     if (!tree.root) return Infinity;
     const inverse = [1 / d[0], 1 / d[1], 1 / d[2]];
@@ -156,7 +158,7 @@ function nearestInTree(tree, o, d, far, facing) {
         }
         for (let i = node.start; i < node.end; i++) {
             const t = hitTriangle(tree.corners, tree.order[i] * 9, o, d, facing);
-            if (t < best && t <= far) best = t;
+            if (t < best && t <= far) { best = t; nearestTriangle = tree.order[i] * 9; }
         }
     }
     return best;
@@ -167,12 +169,23 @@ const isPlain = mesh => !mesh.isSkinnedMesh && !Array.isArray(mesh.material)
     && !mesh.geometry.morphAttributes.position && mesh.geometry.attributes.position
     && mesh.geometry.drawRange.start === 0 && mesh.geometry.drawRange.count === Infinity;
 
+// the way a triangle's surface points, on the side the ray came from
+function surfaceNormal(corners, matrixWorld, direction) {
+    const [a, b, c] = corners.map(corner => corner.applyMatrix4(matrixWorld));
+    const normal = b.sub(a).cross(c.sub(a)).normalize();
+    return normal.dot(direction) > 0 ? normal.negate() : normal;
+}
+const treeCorners = (tree, i) => [0, 3, 6].map(k => new THREE.Vector3().fromArray(tree.corners, i + k));
+const faceCorners = ({ object, face }) => [face.a, face.b, face.c].map(v =>
+    new THREE.Vector3().fromBufferAttribute(object.geometry.attributes.position, v));
+
 const inverseMatrix = new THREE.Matrix4();
 const localRay = new THREE.Ray();
 const sphere = new THREE.Sphere();
 
 // The nearest hit on object or its descendants, { distance, point, object },
-// or null: the same as raycaster.intersectObject(object, true)[0].
+// or null: the same as raycaster.intersectObject(object, true)[0]. Its normal
+// is the direction the surface faces, in the world, toward the ray.
 export function firstHit(object, raycaster) {
     const { ray, far, near } = raycaster;
     let best = null;
@@ -180,7 +193,10 @@ export function firstHit(object, raycaster) {
         if (!mesh.isMesh || !mesh.material || !mesh.layers.test(raycaster.layers)) return;
         if (!isPlain(mesh) || near > 0) {
             const hit = raycaster.intersectObject(mesh, false)[0];
-            if (hit && (!best || hit.distance < best.distance)) best = hit;
+            if (hit && (!best || hit.distance < best.distance)) {
+                best = hit;
+                best.normal = surfaceNormal(faceCorners(hit), mesh.matrixWorld, ray.direction);
+            }
             return;
         }
         const geometry = mesh.geometry;
@@ -196,9 +212,15 @@ export function firstHit(object, raycaster) {
         const d = [e[0] * x + e[4] * y + e[8] * z, e[1] * x + e[5] * y + e[9] * z, e[2] * x + e[6] * y + e[10] * z];
         const side = mesh.material.side;
         const facing = side === THREE.DoubleSide ? 0 : side === THREE.BackSide ? -1 : 1;
-        const distance = nearestInTree(treeOf(geometry), o, d, best ? Math.min(far, best.distance) : far, facing);
+        const tree = treeOf(geometry);
+        const distance = nearestInTree(tree, o, d, best ? Math.min(far, best.distance) : far, facing);
         if (distance < Infinity && (!best || distance < best.distance)) {
-            best = { distance, point: ray.origin.clone().addScaledVector(ray.direction, distance), object: mesh };
+            best = {
+                distance,
+                point: ray.origin.clone().addScaledVector(ray.direction, distance),
+                object: mesh,
+                normal: surfaceNormal(treeCorners(tree, nearestTriangle), mesh.matrixWorld, ray.direction),
+            };
         }
     });
     return best;
