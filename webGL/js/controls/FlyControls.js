@@ -184,14 +184,13 @@ export default class FlyControls {
     // a setting change keeps the same throttle percentage of the new top speed
     changePower = (cycle, label) => {
         const before = this.topSpeed();
-        const fraction = before > 0 ? parseFloat(this.throttle) / before : 0;
+        const fraction = before > 0 ? this.throttle / before : 0;
         const setting = cycle();
         if(setting === null) {
             logMessage('NO SHIELD GENERATOR');
             return;
         }
-        this.throttle = Math.min(this.topSpeed(), fraction * this.topSpeed()).toFixed(2);
-        this.updateThrottleReadout();
+        this.setThrottle(fraction * this.topSpeed());
         this.updatePowerReadout();
         logMessage(`${label} RECHARGE ${setting} OF 4`);
     };
@@ -201,27 +200,26 @@ export default class FlyControls {
         const speedEl = document.getElementById('speed-readout');
         if(throttleEl) {
             const top = this.topSpeed();
-            const pct = top > 0 ? (parseFloat(this.throttle) / top) * 100 : 0;
+            const pct = top > 0 ? (this.throttle / top) * 100 : 0;
             throttleEl.textContent = `${Math.round(pct)}%`;
         }
-        if(speedEl) speedEl.textContent = parseFloat(this.throttle).toFixed(1);
+        if(speedEl) speedEl.textContent = this.throttle.toFixed(1);
     };
 
-    throttleDown = () => {
-        if(parseFloat(this.throttle) > 0){
-            this.throttle = Math.max(0, parseFloat(this.throttle) - 0.1).toFixed(2);
-        }
+    // never past the craft's top speed, which need not be a round number (see
+    // js/data/shipStats.js and the power settings): the limit itself is not
+    // rounded, or the readout could say 101%
+    setThrottle = (value) => {
+        this.throttle = Math.max(0, Math.min(this.topSpeed(), value));
         this.updateThrottleReadout();
     };
 
-    // steps of 0.1, clamped to the craft's top speed (which need not be a
-    // multiple of 0.1 — see js/data/shipStats.js)
-    throttleUp = () => {
-        if(parseFloat(this.throttle) < this.topSpeed()){
-            this.throttle = Math.min(this.topSpeed(), parseFloat(this.throttle) + 0.1).toFixed(2);
-        }
-        this.updateThrottleReadout();
-    };
+    // steps of 0.1, rounded so that repeated steps don't drift
+    stepThrottle = (step) => this.setThrottle(Number((this.throttle + step).toFixed(2)));
+
+    throttleDown = () => this.stepThrottle(-0.1);
+
+    throttleUp = () => this.stepThrottle(0.1);
 
     onKeyDown = function( keyCode ) {
         switch ( keyCode ) {
