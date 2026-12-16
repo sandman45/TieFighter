@@ -1,132 +1,13 @@
 import { applyShipStats } from "./js/data/shipStats.js";
 
 const config = {
-    // working need to make it a real menu etc
+    // the TIEs that fly past behind the menus (sceneSubjects/MenuFlybys.js)
     menu: {
         imperials: [
-            // {
-            //     name: 'TIE_ADVANCED',
-            //     position: { x: 10, y: 1, z: -10 },
-            //     rotation: { y: 3.15, x:0, z:0 },
-            //     speed: .9,
-            //     scale: 3,
-            //     hull: 100,
-            //     shields: 100,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
-            {
-                designation: "ALPHA_ONE",
-                name: 'TIE_FIGHTER',
-                position: { x: 10, y: 1, z: 1 },
-                rotation: { y: 3.15, x:0, z:0 },
-                speed: .7,
-                hull: 100,
-                shields: 0,
-                rollSpeed: .009,
-                autoForward: false
-            },
-            // {
-            //     name: 'TIE_BOMBER',
-            //     position: { x: 15, y: 1, z: 1 },
-            //     rotation: { y: 3.15, x:0, z:0 },
-            //     speed: .5,
-            //     scale: 3,
-            //     hull: 200,
-            //     shields: 0,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
-            // {
-            //     name: 'ISD',
-            //     position: { x: 20, y: 40, z: 10 },
-            //     rotation: { y: 0, x:0, z:0 },
-            //     speed: .2,
-            //     scale: 20,
-            //     hull: 10000,
-            //     shields: 1000,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
-            // {
-            //     name: 'TIE_INTERCEPTOR',
-            //     position: { x: 5, y: 1, z: -5 },
-            //     rotation: { y: 3.15, x:0, z:0 },
-            //     speed: .8,
-            //     scale: 3,
-            //     hull: 150,
-            //     shields: 0,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
-            // {
-            //     name: 'SHUTTLE',
-            //     position: { x: 20, y: 15, z: -20 },
-            //     rotation: { y: 3.15, x:0, z:0 },
-            //     speed: .4,
-            //     scale: 3,
-            //     hull: 100,
-            //     shields: 100,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
-            // {
-            //     name: 'TIE_DEFENDER',
-            //     position: { x: 10, y: 1, z: 20 },
-            //     rotation: { y: 3.15, x:0, z:0 },
-            //     speed: .8,
-            //     scale: 3,
-            //     hull: 150,
-            //     shields: 150,
-            //     rollSpeed: .009,
-            //     autoForward: false
-            // },
+            { name: 'TIE_FIGHTER', rotation: { x: 0, y: 3.15, z: 0 } },
+            { name: 'TIE_INTERCEPTOR', rotation: { x: 0, y: 3.15, z: 0 } },
         ],
-        rebels: [
-            {   designation: "GOLD_LEADER",
-                name: 'A_WING',
-                position: { x: -20, y: 1, z: -20 },
-                rotation: { y: 3.15, x:0, z:0 },
-                speed: .9,
-                hull: 100,
-                shields: 100,
-                rollSpeed: .009,
-                autoForward: false
-            },
-            {
-                designation: "GOLD_TWO",
-                name: 'B_WING',
-                position: { x: -25, y: 1, z: -25 },
-                rotation: { y: 3.15, x:0, z:0 },
-                speed: .7,
-                hull: 150,
-                shields: 150,
-                rollSpeed: .009,
-                autoForward: false
-            },
-            {
-                designation: "GOLD_THREE",
-                name: 'X_WING',
-                position: { x: -30, y: 1, z: -30 },
-                rotation: { y: 3.15, x:0, z:0 },
-                speed: .6,
-                hull: 125,
-                shields: 100,
-                rollSpeed: .009,
-                autoForward: false
-            },
-            {
-                designation: "GOLD_FOUR",
-                name: 'Y_WING',
-                position: { x: -35, y: 1, z: -35 },
-                rotation: { y: 3.15, x:0, z:0 },
-                speed: .5,
-                hull: 150,
-                shields: 125,
-                rollSpeed: .009,
-                autoForward: false
-            },
-        ],
+        rebels: [],
     },
     shipSelect: {
         type: "SHIP_SELECT",
@@ -360,7 +241,6 @@ const config = {
 // the multiplayer craft (the other scenes set their own), come from
 // the per-craft table in js/data/shipStats.js
 applyShipStats(config.menu.imperials);
-applyShipStats(config.menu.rebels);
 applyShipStats(config.shipSelect.imperials);
 applyShipStats(config.shipSelect.rebels);
 applyShipStats(config.multiPlayer.imperials);

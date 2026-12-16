@@ -1,4 +1,5 @@
 import SceneManager from './SceneManager.js';
+import { startMenuMusic } from './scenes/menu/MainMenu.js';
 import initSocketIO from './SocketIO.js';
 import handler from './menuHandler.js';
 import CampaignMenu from "./campaignMenu/CampaignMenu.js";
@@ -340,6 +341,9 @@ function onMenuItemClick(event) {
 		const subMenu = document.getElementById("campaign-menu");
 		subMenu.style.visibility = "visible";
 		CampaignMenu.buildMenu();
+		// the menu's scene stays as it is behind this screen too
+		bindEventListeners();
+		return;
 	}
 	// load scene
 	sceneManager = SceneManager(views, menuItem);
@@ -492,7 +496,9 @@ function onSubMenuItemClick(event) {
 
 		document.getElementById('ship-select-arrows').style.display = 'none';
 
-		sceneManager = SceneManager(views, "menu");
+		// coming from the pilot, settings or campaign screen, it is still running
+		if (sceneManager.screen !== "menu") sceneManager = SceneManager(views, "menu");
+		startMenuMusic();
 		bindEventListeners();
 	} else if (mission > -1) {
 		// hide all except menu

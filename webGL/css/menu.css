@@ -30,7 +30,8 @@
     justify-content: center;
     gap: 10px;
     visibility: hidden;
-    background: radial-gradient(ellipse at center, rgba(0,20,5,0.97) 0%, rgba(0,5,2,0.99) 100%);
+    /* dark enough to read over, clear enough to see the TIEs fly past */
+    --shade: radial-gradient(ellipse at center, rgba(0,14,4,0.15) 0%, rgba(0,5,2,0.45) 100%);
     /* scanlines */
     background-image:
             repeating-linear-gradient(
@@ -40,7 +41,7 @@
                     rgba(0,0,0,0.08) 2px,
                     rgba(0,0,0,0.08) 4px
             ),
-            radial-gradient(ellipse at center, rgba(0,20,5,0.97) 0%, rgba(0,5,2,0.99) 100%);
+            var(--shade);
 }
 
 /* pilot selection gates the main menu on first load (like the original
