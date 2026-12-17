@@ -6,7 +6,7 @@
 // The original runs on a 250 Hz clock and treats 236 ticks as one second,
 // so its "seconds" are 0.944 real seconds. Every time below is converted.
 
-import { DURABILITY_SCALE, SPEED_SCALE, sizeClassDivisor } from './shipStats.js';
+import { DURABILITY_SCALE, SPEED_SCALE, sizeClass, sizeClassDivisor } from './shipStats.js';
 
 export const GAME_SECOND = 236 / 250;   // real seconds in one of the original's seconds
 const FRAME_RATE = 60;                  // ships and bolts move per frame, tuned at 60 fps
@@ -91,6 +91,19 @@ export const LOCK_RANGE_LARGE = Math.round(244332 * TIE_LENGTH_RATIO);
 
 export function lockRange(targetName) {
     return sizeClassDivisor(targetName) > 1 ? LOCK_RANGE_LARGE : LOCK_RANGE_SMALL;
+}
+
+// Too close to launch: nobody fires a warhead at a target nearer than this,
+// measured to the nearest side of its bounds. The original's AI breaks off a
+// warhead run inside 0x1400-0x2800 of a fighter and 0x2000-0x4000 of a
+// capital ship (0x3A364), and its player has no limit. These distances are
+// this game's own, longer than those (about 18-57 here), because its ships
+// are scaled differently, and they hold for the player as well.
+export const MIN_LAUNCH_RANGE_SMALL = 100;
+export const MIN_LAUNCH_RANGE_LARGE = 150;   // transports and capital ships
+
+export function minLaunchRange(targetName) {
+    return sizeClass(targetName) >= 1 ? MIN_LAUNCH_RANGE_LARGE : MIN_LAUNCH_RANGE_SMALL;
 }
 
 // In the sights (0x60080): ahead, and the target's centre within three times

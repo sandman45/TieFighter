@@ -1,4 +1,4 @@
-import { createWarheadLock } from "../sceneSubjects/weapons/WarheadLock.js";
+import { createWarheadLock, tooCloseToLaunch } from "../sceneSubjects/weapons/WarheadLock.js";
 
 // AI warhead use: the same lock-on as the player (see WarheadLock) — the
 // target has to stay in the ship's sights for the full lock time — then one
@@ -6,7 +6,8 @@ import { createWarheadLock } from "../sceneSubjects/weapons/WarheadLock.js";
 //
 // The pause is a design choice: the original's AI launch timing is not
 // established, and without one a locked ship would empty its launchers in
-// a second.
+// a second. Nor does it launch inside minLaunchRange: it keeps the lock and
+// waits until it is far enough out.
 const LAUNCH_INTERVAL_MS = 4000;
 // an AI that has not tracked its target for this long starts its lock over
 const STALE_MS = 500;
@@ -25,7 +26,7 @@ export default function createWarheadAttack({ modelGroup, warheads }) {
         lastTick = now;
 
         const state = lock.update(dt, modelGroup, target);
-        if (state !== 'locked' || now < nextLaunch) return null;
+        if (state !== 'locked' || now < nextLaunch || tooCloseToLaunch(modelGroup, target)) return null;
         nextLaunch = now + LAUNCH_INTERVAL_MS;
         return warheads.launch(modelGroup, target, lock.quality());
     }

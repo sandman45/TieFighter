@@ -97,7 +97,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     if(campaignConfiguration.objectives) {
         MissionObjectives({
             config: campaignConfiguration.objectives,
-            playerDesignation: campaignConfiguration.player.designation
+            playerDesignation: campaignConfiguration.player.designation,
+            playerUserId: playerShip.mesh.userId,
+            playerFaction: campaignConfiguration.player.faction,
         });
 
         const dockTarget = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.dockDesignation);

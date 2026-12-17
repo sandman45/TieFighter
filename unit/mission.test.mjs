@@ -9,7 +9,7 @@ import MissionObjectives, { getMissionScore } from '../webGL/js/scenes/campaign/
 import MissionFailureManager from '../webGL/js/controls/MissionFailureManager.js';
 import ShipBreakup from '../webGL/js/sceneSubjects/ShipBreakup.js';
 import { buildChunks } from '../webGL/js/utils/shatterModel.js';
-import { initHUD, showToast } from '../webGL/js/HUD/hud.js';
+import { initHUD, logMessage, showToast } from '../webGL/js/HUD/hud.js';
 import { initDebrief } from '../webGL/js/missionBriefing/missionDebrief.js';
 
 const mission = campaign.missionOne;
@@ -55,10 +55,43 @@ for (const [designation, reason] of [['ALPHA_ONE', 'Your TIE Fighter was destroy
         lose('TRANSPORT_B');
         assert.equal(failed.length, 0);
         lose(designation);
-        lose('VICTORIOUS');
+        lose('TRANSPORT_A');
         assert.deepEqual(failed, [{ reason, designation }]);
     });
 }
+
+test('destroying a craft on your own side is called out, as in the original', () => {
+    start();
+    const last = () => logLines().at(-1);
+    bus.post('SHIP_DESTROYED', { designation: 'ALPHA_TWO', faction: 'IMPERIAL', killedBy: 'ALPHA_ONE' });
+    assert.equal(last(), 'YOU HAVE DESTROYED A CRAFT ON YOUR OWN SIDE');
+    assert.equal(element('mission-toast').textContent, 'YOU HAVE DESTROYED A CRAFT ON YOUR OWN SIDE');
+    showToast('');
+    logMessage('MARK');
+    bus.post('SHIP_DESTROYED', { designation: 'GOLD_LEADER', faction: 'REBELLION', killedBy: 'ALPHA_ONE' });   // an enemy
+    bus.post('SHIP_DESTROYED', { designation: 'ALPHA_THREE', faction: 'IMPERIAL', killedBy: 'GOLD_TWO' });     // not by the player
+    bus.post('SHIP_DESTROYED', { designation: 'ALPHA_FOUR', faction: 'IMPERIAL' });                            // nobody's doing
+    assert.equal(last(), 'MARK');
+    assert.equal(element('mission-toast').textContent, '');
+});
+
+test('losing the Star Destroyer after the mission has failed still ends it: there is nowhere left to dock', () => {
+    start();
+    lose('TYDERIAN');
+    lose('VICTORIOUS');
+    lose('VICTORIOUS');
+    assert.deepEqual(failed.map(post => post.designation), ['TYDERIAN', 'VICTORIOUS']);
+    failed.length = 0;
+    start();
+    lose('ALPHA_ONE');   // the player already gone: nothing more to end
+    lose('VICTORIOUS');
+    assert.deepEqual(failed.map(post => post.designation), ['ALPHA_ONE']);
+    failed.length = 0;
+    start();
+    bus.post('MISSION_COMPLETE');   // docked and home
+    lose('VICTORIOUS');
+    assert.equal(failed.length, 0);
+});
 
 test('losing the Star Destroyer drains the player\'s hull until their ship is destroyed', t => {
     const clock = controlClock(t);

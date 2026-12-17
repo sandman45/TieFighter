@@ -1,6 +1,9 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import FiniteStateMachine from "./FiniteStateMachine.js";
 import NpcControls from "../controls/NpcControls.js";
+import { flightOf, steerClear } from "../controls/pilot.js";
+import { easing, noseOf } from "../controls/flight.js";
+import { shipContact } from "./shipContact.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 
@@ -9,6 +12,8 @@ import events from "../eventBus/events.js";
 // closures, each capable of firing an old scene's fsm.transition (see the
 // identical guard in MissionObjectives.js)
 let latestRunId = 0;
+const UP = new THREE.Vector3(0, 1, 0);
+const DOCKED_FACING = new THREE.Quaternion();   // level, nose to -Z, as it starts in the hangar
 
 export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown }) => {
     const runId = ++latestRunId;
@@ -149,16 +154,59 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         waypointB = null;
     }
 
-    function seedVelocityToward(target) {
-        if(!target) { modelConfiguration.flight = null; return; }
-        if(!modelConfiguration.flight) {
-            const targetPos = target.isVector3 ? target : target.position;
-            const toTarget = new THREE.Vector3()
-                .subVectors(targetPos, modelGroup.position)
-                .normalize()
-                .multiplyScalar(modelConfiguration.speed);
-            modelConfiguration.flight = { velocity: toTarget, currentBank: 0 };
+    // In flight the shuttle flies the player's flight model with the computer
+    // pilot (pilot.js), like the fighters; its speed and stick are in
+    // modelGroup.userData.flight. On and off a dock it hovers.
+    const top = () => modelConfiguration.speed;
+    const flight = () => flightOf(modelGroup, top());
+
+    // one step toward a point at a share of top speed. Touching another ship
+    // pushes it off and turns it away for a moment, as the fighters do; not
+    // the Star Destroyer it flies from, whose hangar it climbs into. (On and
+    // off a dock it hovers alongside and is not tested.) Bumping the floor
+    // turns it up and away.
+    function fly(point, throttle = 1) {
+        modelConfiguration.throttle = throttle;
+        const away = shipContact(scene, modelGroup, [getHomeShip(), getISDByName()]);
+        if(away) {
+            modelGroup.position.addScaledVector(away, top() * 2);
+            steerClear(modelGroup, away, top());
         }
+        if(NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, point)) {
+            steerClear(modelGroup, UP, top());
+        }
+    }
+
+    // the original's docking approach: full speed, half within SLOW_RANGE of
+    // the approach point, a quarter within CREEP_RANGE, then it stops
+    const SLOW_RANGE = 150;
+    const CREEP_RANGE = 60;
+    const STOPPED = 0.05;   // share of top speed: slow enough to start the climb to the dock
+    const approachThrottle = distance => distance > SLOW_RANGE ? 1 : distance > CREEP_RANGE ? 0.5 : 0.25;
+
+    // stopped: no speed, and no stick left over for when it flies again
+    function hover() {
+        const f = flight();
+        f.speed = 0;
+        f.stick.set(0, 0, 0);
+        f.steering.set(0, 0, 0);
+        f.clear = null;
+    }
+
+    // facing along `direction` with the wings level
+    function levelFacing(direction) {
+        const flat = new THREE.Vector3(direction.x, 0, direction.z);
+        if(flat.lengthSq() < 1e-6) return modelGroup.quaternion.clone();
+        // the nose is -Z, and lookAt points +Z from the eye away from the target
+        const facing = new THREE.Matrix4().lookAt(new THREE.Vector3(), flat.normalize(), UP);
+        return new THREE.Quaternion().setFromRotationMatrix(facing);
+    }
+
+    // turns smoothly toward an orientation, most of the way in `seconds`;
+    // gives the angle still to go
+    function turnTo(facing, seconds) {
+        modelGroup.quaternion.slerp(facing, easing(seconds));
+        return modelGroup.quaternion.angleTo(facing);
     }
 
     fsm = new FiniteStateMachine({
@@ -169,7 +217,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         holding: {
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering HOLDING — awaiting inspection clearance`);
-                modelConfiguration.flight = null;
+                hover();
             },
             update: () => {}
         },
@@ -178,23 +226,13 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering DEPART`);
                 initWaypoints(headingTo);
-                if(!modelConfiguration.flight) {
-                    seedVelocityToward(waypointA);
-                }
             },
             update: () => {
                 initWaypoints(headingTo);
                 if(!waypointA) return;
 
-                const collision = NpcControls(
-                    scene, modelGroup, modelConfiguration,
-                    "flightUpdate", -1, cm, audio, laser, waypointA
-                );
-
-                if(collision) {
-                    modelConfiguration.flight = null;
-                    seedVelocityToward(waypointA);
-                }
+                // slowing by the way still to go to the approach point, past this leg
+                fly(waypointA, approachThrottle(distanceTo(modelGroup, waypointA) + waypointA.distanceTo(waypointB)));
 
                 if(distanceTo(modelGroup, waypointA) < ARRIVE_THRESHOLD) {
                     fsm.transition("return");
@@ -206,20 +244,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering RETURN`);
                 initWaypoints(headingTo);
-                seedVelocityToward(waypointB);
             },
             update: () => {
                 if(!waypointB) return;
 
-                const collision = NpcControls(
-                    scene, modelGroup, modelConfiguration,
-                    "flightUpdate", -1, cm, audio, laser, waypointB
-                );
-
-                if(collision) {
-                    modelConfiguration.flight = null;
-                    seedVelocityToward(waypointB);
-                }
+                fly(waypointB, approachThrottle(distanceTo(modelGroup, waypointB)));
 
                 if(distanceTo(modelGroup, waypointB) < ARRIVE_THRESHOLD) {
                     fsm.transition("slowDown");
@@ -231,28 +260,16 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering SLOW_DOWN`);
             },
+            // throttle off, coasting to a stop straight ahead with the wings
+            // coming level
             update: () => {
-                if(!modelConfiguration.flight) {
-                    fsm.transition("rise");
-                    return;
-                }
+                const ahead = noseOf(modelGroup);
+                ahead.y = 0;
+                if(ahead.lengthSq() < 1e-6) ahead.copy(noseOf(modelGroup));
+                fly(modelGroup.position.clone().addScaledVector(ahead.normalize(), 100), 0);
 
-                const f = modelConfiguration.flight;
-                const currentSpeed = f.velocity.length();
-                const newSpeed = THREE.MathUtils.lerp(currentSpeed, 0, 0.03);
-
-                if(newSpeed > 0.01) {
-                    f.velocity.setLength(newSpeed);
-
-                    const targetYaw = Math.atan2(f.velocity.x, f.velocity.z) + Math.PI;
-                    let yawDiff = targetYaw - modelGroup.rotation.y;
-                    while(yawDiff >  Math.PI) yawDiff -= Math.PI * 2;
-                    while(yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-                    modelGroup.rotation.y += yawDiff * 0.04;
-
-                    modelGroup.position.add(f.velocity);
-                } else {
-                    f.velocity.set(0, 0, 0);
+                if(flight().speed < top() * STOPPED) {
+                    hover();
                     fsm.transition("rise");
                 }
             }
@@ -262,10 +279,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering RISE`);
                 wingsUp();
-                if(!modelConfiguration.flight) {
-                    modelConfiguration.flight = { velocity: new THREE.Vector3(0,0,0), currentBank: 0 };
-                }
-                modelConfiguration.flight.velocity.set(0, 0, 0);
+                hover();
             },
             update: () => {
                 const anchor = ANCHOR[headingTo];
@@ -288,12 +302,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     modelGroup.position.add(step);
                 }
 
-                let yawDiff = 0 - modelGroup.rotation.y;
-                while(yawDiff >  Math.PI) yawDiff -= Math.PI * 2;
-                while(yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-                modelGroup.rotation.y += yawDiff * 0.015;
-                modelGroup.rotation.z  = THREE.MathUtils.lerp(modelGroup.rotation.z, 0, 0.03);
-                modelGroup.rotation.x  = THREE.MathUtils.lerp(modelGroup.rotation.x, 0, 0.03);
+                // settles into the dock's orientation: level, nose to -Z
+                turnTo(DOCKED_FACING, 2);
 
                 if(dist < 2) {
                     fsm.transition("docked");
@@ -305,10 +315,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering DOCKED at ${headingTo}`);
                 dockedAt = headingTo;
-
-                if(modelConfiguration.flight) {
-                    modelConfiguration.flight.velocity.set(0, 0, 0);
-                }
+                hover();
 
                 if(!scriptedDocking) {
                     // legacy ambient loop: always heads back to the same anchor
@@ -346,6 +353,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 }
             },
             update: () => {
+                turnTo(DOCKED_FACING, 2);
                 if(dockTimerActive && Date.now() > dockTimer) {
                     fsm.transition("lower");
                 }
@@ -355,10 +363,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         lower: {
             enter: () => {
                 console.log(`${modelGroup.designation} SHUTTLE entering LOWER`);
-                if(!modelConfiguration.flight) {
-                    modelConfiguration.flight = { velocity: new THREE.Vector3(0,0,0), currentBank: 0 };
-                }
-                modelConfiguration.flight.velocity.set(0, 0, 0);
+                hover();
                 wingsDown();
                 // precompute the next leg's waypoints so LOWER can start
                 // turning toward them while still descending off the dock
@@ -395,27 +400,10 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 // rotate toward the next waypoint while lowering
                 if(waypointA) {
-                    const toWaypoint = new THREE.Vector3()
-                        .subVectors(waypointA, modelGroup.position)
-                        .normalize();
-                    // nose is local -Z (see facingDir below / NpcControls.flightUpdate),
-                    // so the target heading needs the same +PI flip those use —
-                    // without it the shuttle turns to face directly away from
-                    // the waypoint and flies off backwards
-                    const targetYaw = Math.atan2(toWaypoint.x, toWaypoint.z) + Math.PI;
-                    let yawDiff = targetYaw - modelGroup.rotation.y;
-                    while(yawDiff >  Math.PI) yawDiff -= Math.PI * 2;
-                    while(yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-                    modelGroup.rotation.y += yawDiff * 0.012;
+                    turnTo(levelFacing(waypointA.clone().sub(modelGroup.position)), 4);
                 }
 
                 if(dist < 2) {
-                    const facingMatrix = new THREE.Matrix4().extractRotation(modelGroup.matrix);
-                    const facingDir = new THREE.Vector3(0, 0, -1).applyMatrix4(facingMatrix);
-                    modelConfiguration.flight = {
-                        velocity: facingDir.multiplyScalar(modelConfiguration.speed * 0.3),
-                        currentBank: 0
-                    };
                     fsm.transition("turnToDepart");
                 }
             }
@@ -430,25 +418,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 initWaypoints(headingTo);
                 if(!waypointA) return;
 
-                const toWaypoint = new THREE.Vector3()
-                    .subVectors(waypointA, modelGroup.position)
-                    .normalize();
-                // see the identical +PI note in LOWER above
-                const targetYaw = Math.atan2(toWaypoint.x, toWaypoint.z) + Math.PI;
+                const left = turnTo(levelFacing(waypointA.clone().sub(modelGroup.position)), 2);
 
-                let yawDiff = targetYaw - modelGroup.rotation.y;
-                while(yawDiff >  Math.PI) yawDiff -= Math.PI * 2;
-                while(yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-
-                modelGroup.rotation.y += yawDiff * 0.02;
-
-                if(Math.abs(yawDiff) < 0.05) {
-                    const facingMatrix = new THREE.Matrix4().extractRotation(modelGroup.matrix);
-                    const facingDir = new THREE.Vector3(0, 0, -1).applyMatrix4(facingMatrix);
-                    modelConfiguration.flight = {
-                        velocity: facingDir.multiplyScalar(modelConfiguration.speed * 0.3),
-                        currentBank: 0
-                    };
+                if(left < 0.05) {
+                    // pulls away at 30% and the engines take it up from there
+                    flight().speed = top() * 0.3;
                     fsm.transition("depart");
                     // clear of the transport and under way: the convoy may go
                     // (see TransportArrivalManager)

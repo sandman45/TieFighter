@@ -10,7 +10,7 @@ import FlyControls from '../webGL/js/controls/FlyControls.js';
 
 const close = (actual, expected, within = 1e-6) =>
     assert.ok(Math.abs(actual - expected) <= within, `${actual} is not ${expected}`);
-const PLAIN = { pace: 1, speed: 1, turn: 90, climb: 60, roll: 120, accelerate: 0, brake: 0, ease: 0, bank: 0, lean: 0, viewRolls: 0 };
+const PLAIN = { pace: 1, speed: 1, turn: 90, climb: 60, roll: 120, accelerate: 0, brake: 0, ease: 0, bank: 0, lean: 0, viewRolls: 0, enemySkill: 1 };
 const TOP = 0.6;
 
 beforeEach(() => Object.assign(handling, PLAIN));

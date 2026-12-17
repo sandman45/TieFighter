@@ -164,6 +164,25 @@ test('right mouse launches a warhead, half a second apart, if the ship has any',
     assert.equal(element('mission-toast').textContent, 'NO WARHEADS FITTED');
 });
 
+test('the player cannot launch at a target too close, and is told so', t => {
+    const clock = controlClock(t);
+    const launched = [];
+    const system = { launch: ship => { ship.warheads--; launched.push(ship); return { type: 'MISSILE', quality: 0 }; } };
+    const { controls, click, hud, ships, fly, scene } = cockpit({ name: 'TIE_ADVANCED', warheads: 4, warheadType: 'MISSILE',
+        others: [{ designation: 'NEAR', z: -50 }] });
+    controls.setWarheadSystem(system);
+    hud.acquireNewTarget(ships[1]);
+    fly(1);
+    element('mission-toast').textContent = '';
+    click(2);
+    assert.equal(launched.length, 0);
+    assert.equal(element('mission-toast').textContent, 'TOO CLOSE TO LAUNCH');
+    ships[1].position.z = -300;
+    scene.updateMatrixWorld(true);
+    clock.advance(0.1); fly(1); click(2);
+    assert.equal(launched.length, 1);
+});
+
 test('T cycles through ships on the scope, and a lost target is replaced', t => {
     t.mock.method(console, 'log', () => {});
     const { controls, hud, ships } = cockpit({ others: [

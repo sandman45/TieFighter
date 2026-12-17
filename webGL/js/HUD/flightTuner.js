@@ -18,6 +18,7 @@ const SLIDERS = [
     ['lean', 'Ship leans into turns (looks only)', 0, 60, 5, value => `${value}°`],
     ['bank', 'Ship really rolls as it turns', 0, 1, 0.1, value => `${Math.round(value * 100)}%`],
     ['viewRolls', 'View rolls with the ship', 0, 1, 1, value => (value ? 'yes' : 'no')],
+    ['enemySkill', 'Enemy turning, against yours', 0.2, 1.2, 0.05, value => `${Math.round(value * 100)}%`],
 ];
 const BUTTONS = [['MIX', 'MIX'], ['ORIGINAL', 'ORIGINAL'], ['ARCADE', 'ARCADE']];
 

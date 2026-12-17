@@ -325,7 +325,7 @@ const campaign = {
             // Keep well inside +/-1500 (floor.size is 3000x3000 — see Floor.js's
             // checkCollision): a spawn past that border is flagged as a
             // permanent "floor-border" collision, which silently blocks
-            // flightUpdate from ever moving the ship, exactly like
+            // the ship from ever moving, exactly like
             // RED_TWO/RED_THREE did at x:1580 before.
             {
                 designation: "RED_LEADER",
