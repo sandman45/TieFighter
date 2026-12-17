@@ -3,7 +3,7 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 
 const DOCK_RANGE = 150;
-export const DOCK_THROTTLE_THRESHOLD = 0.15;
+export const DOCK_THROTTLE_THRESHOLD = 0.15;   // the ship's speed, which may lag behind its throttle
 
 function getBoxCenter(mesh) {
     const box = new THREE.Box3().setFromObject(mesh);
@@ -35,7 +35,7 @@ export default ({ playerMesh, targetMesh, flyControls, isdDesignation }) => {
     function isEligible() {
         if((!objectivesMet && !failed) || docked || !targetMesh || playerMesh.hull <= 0 || targetMesh.hull <= 0) return false;
         const distance = playerMesh.position.distanceTo(getBoxCenter(targetMesh));
-        return distance < DOCK_RANGE && parseFloat(flyControls.throttle) <= DOCK_THROTTLE_THRESHOLD;
+        return distance < DOCK_RANGE && flyControls.speed <= DOCK_THROTTLE_THRESHOLD;
     }
 
     function update() {

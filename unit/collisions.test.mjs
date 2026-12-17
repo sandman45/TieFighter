@@ -9,6 +9,10 @@ import ShipBreakup from '../webGL/js/sceneSubjects/ShipBreakup.js';
 import ShipCollisionManager from '../webGL/js/controls/ShipCollisionManager.js';
 import WeaponsCollisionManager from '../webGL/js/controls/WeaponsCollisionManager.js';
 import { ramDamage } from '../webGL/js/data/shipStats.js';
+import { handling, PRESETS } from '../webGL/js/data/handling.js';
+
+// these test what happens, not how the ship handles: speed and turns at once
+Object.assign(handling, PRESETS.ARCADE);
 
 // the player at the middle, nose along -z, and one other ship; each frame runs
 // in the game's order: collisions, then movement, then drawing

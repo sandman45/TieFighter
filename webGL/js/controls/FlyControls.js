@@ -8,6 +8,8 @@ import PowerSystem from "./PowerSystem.js";
 import { logMessage, showToast } from "../HUD/hud.js";
 import { createWarheadLock } from "../sceneSubjects/weapons/WarheadLock.js";
 import { WARHEADS } from "../data/warheadStats.js";
+import { handling, stepSeconds } from "../data/handling.js";
+import { BASE_ROLL_SPEED } from "../data/shipStats.js";
 
 // shortest gap between two warhead launches (a design choice: the original's
 // launcher reload time is not established)
@@ -16,6 +18,10 @@ const WARHEAD_RELOAD_MS = 500;
 // being knocked aside by a collision, counted in frames like the rest of flight
 const KNOCK_FADE = 0.94;
 const TUMBLE_FRAMES = 70;
+const LEAN_SECONDS = 0.35;     // for the model to lean into a turn, or come level
+
+// the share of the way to go in one step to be nearly (95%) there in `seconds`
+const easing = seconds => (seconds > 0 ? 1 - Math.exp(-3 * stepSeconds() / seconds) : 1);
 
 function bind( scope, fn ) {
     return function () {
@@ -37,14 +43,15 @@ export default class FlyControls {
         this.camera = camera;
         this.laser = laser;
         this.audio = audio;
-        this.throttle = 0;
-        this.updateThrottleReadout();
+        this.throttle = 0;   // the speed asked for
+        this.speed = 0;      // the speed it is doing, both in units per step
         this.collisionManager = collisionManager;
         this.dockingManager = null;
         // laser and shield power settings (F9 / F10), as in the original
         this.power = PowerSystem({ cannons: 2, hasShields: object.maxShields > 0, name: object.name });
         // ModelLoader leaves shield recharge to the power system for this ship
         object.powerManaged = true;
+        this.updateThrottleReadout();
         this._lastEnergyTick = null;
         this._laserSegment = null;
         this._shieldSegment = null;
@@ -91,6 +98,8 @@ export default class FlyControls {
         };
         this.moveVector = new THREE.Vector3(0, 0, 0);
         this.rotationVector = new THREE.Vector3(0, 0, 0);
+        this.steering = new THREE.Vector3(0, 0, 0);   // rotationVector, as the ship has answered it so far
+        this.leaning = 0;
         this.knockback = new THREE.Vector3(0, 0, 0);
         this.tumble = { frame: TUMBLE_FRAMES, way: 1 };
 
@@ -156,6 +165,9 @@ export default class FlyControls {
         const temp = new THREE.Vector3();
         temp.setFromMatrixPosition(this.goal.matrixWorld);
         camera.position.lerp(temp, .2);
+        const up = new THREE.Vector3(0, 1, 0);
+        if(handling.viewRolls) up.applyQuaternion(mesh.quaternion).lerp(camera.up, .8).normalize();
+        camera.up.copy(up);
         camera.lookAt( mesh.position );
     };
 
@@ -171,7 +183,7 @@ export default class FlyControls {
 
     // top speed after the power settings: moving power into lasers or shields
     // costs speed, taking it away adds speed
-    topSpeed = () => this.config.speed * (this.power ? this.power.speedFactor() : 1);
+    topSpeed = () => this.config.speed * handling.speed * (this.power ? this.power.speedFactor() : 1);
 
     // thrown off course by a collision (ShipCollisionManager): push is in units
     // per frame and dies away; a tumble is one full roll, so it ends upright
@@ -231,7 +243,45 @@ export default class FlyControls {
             const pct = top > 0 ? (this.throttle / top) * 100 : 0;
             throttleEl.textContent = `${Math.round(pct)}%`;
         }
-        if(speedEl) speedEl.textContent = this.throttle.toFixed(1);
+        if(speedEl) speedEl.textContent = this.speed.toFixed(1);
+    };
+
+    // the ship gathers and loses speed toward the throttle, as in the original:
+    // it pulls harder the further the throttle is open
+    updateSpeed = () => {
+        const top = this.topSpeed(), before = this.speed.toFixed(1);
+        if(this.throttle > top) this.setThrottle(top);
+        if(this.speed < this.throttle) {
+            const pull = handling.accelerate > 0
+                ? top * stepSeconds() / handling.accelerate * (0.25 + 0.75 * this.throttle / top) : Infinity;
+            this.speed = Math.min(this.throttle, this.speed + pull);
+        } else if(this.speed > this.throttle) {
+            const slower = handling.brake > 0 ? this.speed * 0.5 ** (stepSeconds() / handling.brake) : 0;
+            this.speed = Math.max(this.throttle, slower < top * 0.01 ? 0 : slower);
+        }
+        if(this.speed.toFixed(1) !== before) this.updateThrottleReadout();
+    };
+
+    // the angles to turn through this step, about the ship's own axes
+    updateSteering = () => {
+        this.steering.lerp(this.rotationVector, easing(handling.ease));
+        // the craft's agility, against the TIE/ln's
+        const step = THREE.MathUtils.degToRad(stepSeconds() * this.rollSpeed / BASE_ROLL_SPEED);
+        const left = this.steering.y * handling.turn * step;
+        return {
+            pitch: this.steering.x * handling.climb * step,
+            yaw: left,
+            roll: this.steering.z * handling.roll * step + left * handling.bank,
+        };
+    };
+
+    // tips the model, not the ship: the way it flies and shoots is unchanged
+    updateLean = () => {
+        const model = this.object.children.find(child => child !== this.goal && child.name === this.object.name);
+        if(!model) return;
+        if(!model.userData.level) model.userData.level = model.quaternion.clone();
+        this.leaning += (this.steering.y * THREE.MathUtils.degToRad(handling.lean) - this.leaning) * easing(LEAN_SECONDS);
+        model.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), this.leaning).multiply(model.userData.level);
     };
 
     // never past the craft's top speed, which need not be a round number (see
@@ -517,13 +567,9 @@ export default class FlyControls {
 
         const directionVector = new THREE.Vector3( 0, 0, 1 );
         directionVector.applyMatrix4(matrix);
-        // console.log(`delta: ${delta}`);
-        const moveMult = this.throttle;
-        const rotMult = this.rollSpeed;
-
-        // console.log(`rotMult: ${rotMult}`);
+        this.updateSpeed();
         const direction = this.moveState.back ? 1 : -1;
-        const stepVector = directionVector.multiplyScalar( this.throttle * direction );
+        const stepVector = directionVector.multiplyScalar( this.speed * direction );
         const tPosition = this.object.position.clone().add(stepVector);
         const collision = this.collisionManager.checkCollision({
             position: tPosition,
@@ -531,7 +577,7 @@ export default class FlyControls {
         });
         if(!collision){
             this.autoForward = true;
-            this.object.translateZ( this.moveVector.z * moveMult );
+            this.object.translateZ( this.moveVector.z * this.speed );
             if(this.moveState.forward === 1) {
                 let flyType = "FLYBY";
                 if(this.object.faction === "REBELLION"){
@@ -544,9 +590,11 @@ export default class FlyControls {
             this.autoForward = false;
         }
 
-        this.tmpQuaternion.set( this.rotationVector.x * rotMult, this.rotationVector.y * rotMult, this.rotationVector.z * rotMult, 1 ).normalize();
+        const { pitch, yaw, roll } = this.updateSteering();
+        this.tmpQuaternion.set( pitch / 2, yaw / 2, roll / 2, 1 ).normalize();
         this.object.quaternion.multiply( this.tmpQuaternion );
         this.updateKnock();
+        this.updateLean();
 
         // expose the rotation vector for convenience
         this.object.rotation.setFromQuaternion( this.object.quaternion, this.object.rotation.order );

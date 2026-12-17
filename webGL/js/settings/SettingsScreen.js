@@ -1,5 +1,6 @@
 import SettingsStore from "./SettingsStore.js";
 import { updateVolumes, playSound } from "../utils/Audio.js";
+import { useTuning } from "../HUD/flightTuner.js";
 
 // short, punchy SFX sample used to preview the current sound-effects volume —
 // music doesn't need this since the already-playing track is its own live
@@ -42,6 +43,15 @@ export function buildScreen() {
                         <span class="settings-volume-readout" id="sfxVolumeReadout"></span>
                     </div>
                 </div>
+
+                <div class="panel settings-panel" id="flightSettingsPanel">
+                    <div class="panel-title">FLIGHT</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">FLIGHT TUNING</span>
+                        <button id="flightTuningToggleBtn" class="settings-toggle-btn"></button>
+                    </div>
+                    <div class="settings-row settings-hint">F8 IN FLIGHT OPENS THE SLIDERS. OFF: STANDARD HANDLING</div>
+                </div>
             </div>
 
             <div class="settings-actions">
@@ -59,6 +69,12 @@ export function buildScreen() {
         SettingsStore.setSfxEnabled(nowEnabled);
         applySettings();
         if (nowEnabled) playSound(SFX_PREVIEW_SOUND, null);
+    });
+    document.getElementById('flightTuningToggleBtn').addEventListener('click', () => {
+        const nowEnabled = !SettingsStore.getSettings().flightTuning;
+        SettingsStore.setFlightTuning(nowEnabled);
+        useTuning(nowEnabled);
+        renderSettings();
     });
     document.getElementById('musicVolumeSlider').addEventListener('input', (e) => {
         SettingsStore.setMusicVolumePct(Number(e.target.value));
@@ -85,6 +101,7 @@ export function renderSettings() {
 
     setToggle('musicToggleBtn', settings.musicEnabled);
     setToggle('sfxToggleBtn', settings.sfxEnabled);
+    setToggle('flightTuningToggleBtn', settings.flightTuning);
 
     document.getElementById('musicVolumeSlider').value = settings.musicVolumePct;
     document.getElementById('musicVolumeReadout').textContent = `${settings.musicVolumePct}%`;
@@ -93,6 +110,7 @@ export function renderSettings() {
 
     document.getElementById('musicSettingsPanel').setAttribute('data-enabled', settings.musicEnabled);
     document.getElementById('sfxSettingsPanel').setAttribute('data-enabled', settings.sfxEnabled);
+    document.getElementById('flightSettingsPanel').setAttribute('data-enabled', settings.flightTuning);
 }
 
 function setToggle(id, enabled) {

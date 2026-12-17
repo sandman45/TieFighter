@@ -8,6 +8,10 @@ import WeaponsEnergy from '../webGL/js/controls/WeaponsEnergy.js';
 import FlyControls from '../webGL/js/controls/FlyControls.js';
 import InspectionManager from '../webGL/js/controls/InspectionManager.js';
 import DockingManager from '../webGL/js/controls/DockingManager.js';
+import { handling, PRESETS } from '../webGL/js/data/handling.js';
+
+// these test what happens, not how the ship handles: speed and turns at once
+Object.assign(handling, PRESETS.ARCADE);
 
 const close = (actual, expected, within = 1e-6) =>
     assert.ok(Math.abs(actual - expected) <= within, `${actual} is not ${expected}`);
@@ -206,7 +210,7 @@ test('docking needs the objectives met, the ship close and slow, and happens onc
     const scene = new THREE.Scene();
     const player = makeShip(scene, { z: 300 });
     const isd = makeShip(scene, { name: 'ISD' });
-    const flyControls = { throttle: '0.00' };
+    const flyControls = { speed: 0 };
     const complete = record('MISSION_COMPLETE');
     const { update, attemptDock } = DockingManager({ playerMesh: player, targetMesh: isd, flyControls, isdDesignation: 'VICTORIOUS' });
     const prompted = () => { update(); attemptDock(); return element('dock-prompt').style.visibility; };
@@ -216,10 +220,10 @@ test('docking needs the objectives met, the ship close and slow, and happens onc
     player.position.z = 300;
     prompted();                           // too far
     player.position.z = 100;
-    flyControls.throttle = '0.50';
+    flyControls.speed = 0.5;
     prompted();                           // too fast
     assert.equal(complete.length, 0);
-    flyControls.throttle = '0.10';
+    flyControls.speed = 0.1;
     update();
     assert.equal(element('dock-prompt').style.visibility, 'visible');
     attemptDock(); attemptDock();
@@ -229,7 +233,7 @@ test('docking needs the objectives met, the ship close and slow, and happens onc
 test('after a failure the player docks to a failed mission, unless the Star Destroyer is what was lost', () => {
     const setup = () => {
         const scene = new THREE.Scene();
-        return DockingManager({ playerMesh: makeShip(scene), targetMesh: makeShip(scene, { name: 'ISD' }), flyControls: { throttle: 0 }, isdDesignation: 'VICTORIOUS' });
+        return DockingManager({ playerMesh: makeShip(scene), targetMesh: makeShip(scene, { name: 'ISD' }), flyControls: { speed: 0 }, isdDesignation: 'VICTORIOUS' });
     };
     const returned = record('MISSION_FAILED_RETURNED');
     const docking = setup();

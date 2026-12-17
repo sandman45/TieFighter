@@ -75,3 +75,17 @@ test('sound settings are still there after a reload', async ({ page }) => {
     await page.locator('.menu-item[name="settings"]').click();
     await expect(page.locator('#musicToggleBtn')).toHaveText(after);
 });
+
+test('flight tuning is off until switched on in Settings, and F8 opens its sliders only then', async ({ page }) => {
+    await openMainMenu(page);
+    await page.keyboard.press('F8');
+    await expect(page.locator('#flight-tuner')).toBeHidden();
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#flightTuningToggleBtn')).toHaveText('OFF');
+    await page.locator('#flightTuningToggleBtn').click();
+    await expect(page.locator('#flightTuningToggleBtn')).toHaveText('ON');
+    await page.keyboard.press('F8');
+    await expect(page.locator('#flight-tuner')).toBeVisible();
+    await page.locator('#flightTuningToggleBtn').click();
+    await expect(page.locator('#flight-tuner')).toBeHidden();
+});

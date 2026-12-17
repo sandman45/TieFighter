@@ -130,9 +130,14 @@ export class AimReticle {
         });
     }
 
-    // draws on the shared overlay; call after TargetingReticle.update (which
-    // clears the canvas each frame)
     update(scene, shooter, boltSpeed, selected = null) {
+        this.aim(scene, shooter, boltSpeed, selected);
+        this.show(shooter);
+    }
+
+    // works out what a bolt fired now would hit; once per step of the game,
+    // which is what ships' and bolts' speeds are counted in
+    aim(scene, shooter, boltSpeed, selected = null) {
         if (!scene || !shooter || !boltSpeed || shooter.hull <= 0) {
             if (scene) this.rememberPositions(scene);
             this.state = 'idle';
@@ -148,6 +153,12 @@ export class AimReticle {
 
         // ease between ranges; screen position follows 1 / distance, so ease that
         this.range = 1 / THREE.MathUtils.lerp(1 / this.range, 1 / Math.max(1, distance), RANGE_SMOOTHING);
+    }
+
+    // draws on the shared overlay; call after TargetingReticle.update (which
+    // clears the canvas each frame)
+    show(shooter) {
+        if (!shooter || shooter.hull <= 0) return;
         const aimPoint = shooter.position.clone()
             .addScaledVector(AimReticle.boltDirection(shooter), this.range);
 
