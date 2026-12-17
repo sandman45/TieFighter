@@ -268,7 +268,7 @@ const campaign = {
                 warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -775, y: 1, z: -850 },  // tip of the V, leading TWO/THREE toward the ISD
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
-                speed: .25,
+                speed: .3,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -285,7 +285,7 @@ const campaign = {
                 warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -855, y: 1, z: -875 },  // trailing left of leader
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
-                speed: .25,
+                speed: .3,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -302,7 +302,7 @@ const campaign = {
                 warhead: 'TORPEDO',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -800, y: 1, z: -930 },  // trailing right of leader
                 rotation: { y: 3.15, x:0, z:0, rotating: false },
-                speed: .25,
+                speed: .3,
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
@@ -333,7 +333,7 @@ const campaign = {
                 warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -100, y: 150, z: 1150 },
                 rotation: { y: 3.15, x:0, z:0 },
-                speed: .3,
+                speed: .55,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -350,7 +350,7 @@ const campaign = {
                 warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: -220, y: 130, z: 1230 },
                 rotation: { y: 3.15, x:0, z:0 },
-                speed: .3,
+                speed: .55,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,
@@ -367,7 +367,7 @@ const campaign = {
                 warhead: 'MISSILE',   // flight-group loadout, as a mission sets it in the original
                 position: { x: 20, y: 130, z: 1230 },
                 rotation: { y: 3.15, x:0, z:0 },
-                speed: .3,
+                speed: .55,
                 rollSpeed: .012,
                 turnRate: 0.008,
                 autoForward: false,

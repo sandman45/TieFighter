@@ -230,7 +230,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         const height = document.getElementById('targetComputer').offsetHeight;
         const aspectRatio = width / height;
         const fieldOfView = 60;
-        const nearPlane = 1;
+        const nearPlane = 0.1;   // close in on a fighter without cutting its nose off
         const farPlane = 3000;
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 

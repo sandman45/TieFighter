@@ -180,45 +180,50 @@ export function initHUD(playerConfig) {
     });
 }
 
+// The target computer's view. Its camera sits behind and a little above the
+// target, in the target's own frame, far enough off for the whole ship to
+// fit the view. It is placed once per drawn frame, after SceneManager has
+// smoothed the ships between steps, so it is where the ship is drawn: placed
+// per step it was a step out every other frame, and the target shook. It
+// follows the ship's movement exactly and its turns with a lag, so a turn
+// shows (TURN_FOLLOW: share of the lag made up per second, as a rate).
+const VIEW_FROM = new THREE.Vector3(0, 0.2, 1).normalize();
+const FIT = 0.85;          // its bounding sphere a little over the view: the ship itself fills it
+const TURN_FOLLOW = 20;
+
+// the target's bounds in its own space: unlike a world box, they don't
+// change as it turns
+function localBounds(target) {
+    target.updateMatrixWorld(true);
+    const toLocal = new THREE.Matrix4().getInverse(target.matrixWorld);
+    const box = new THREE.Box3(), part = new THREE.Box3(), matrix = new THREE.Matrix4();
+    target.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
+        matrix.multiplyMatrices(toLocal, child.matrixWorld);
+        box.union(part.copy(child.geometry.boundingBox).applyMatrix4(matrix));
+    });
+    return box;
+}
+
 export default class HUD {
     constructor(target, camera){
         this.camera = camera;
-        if(target){
-            this.target = target;
-            this.goal = new THREE.Object3D();
-            target.add( this.goal );
-            this.goal.position.set(0, 5, 20);
-            this.setCameraPositionRelativeToMeshAndFollow(this.camera, target);
-        }
+        this.target = null;
+        if(target) this.acquireNewTarget(target);
     }
 
     acquireNewTarget = (target) => {
         this.target = target;
-
-        // compute bounding box to get visual center and size
-        const box = new THREE.Box3().setFromObject(target);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const center = new THREE.Vector3();
-        box.getCenter(center);
-
-        // position goal relative to the visual center
-        // distance scales with the largest dimension of the ship
-        const maxDim = Math.max(size.x, size.y, size.z);
-        const distance = maxDim * 0.8;
-
-        this.goal = new THREE.Object3D();
-        target.add(this.goal);
-
-        // offset goal from the visual center in local space
-        const localCenter = center.clone().sub(target.position);
-        this.goal.position.set(
-            localCenter.x,
-            localCenter.y + size.y * 0.1,
-            localCenter.z + distance
-        );
-
-        this.setCameraPositionRelativeToMeshAndFollow(this.camera, target);
+        const box = localBounds(target);
+        if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
+        this.center = box.getCenter(new THREE.Vector3());
+        const radius = box.getSize(new THREE.Vector3()).length() / 2;
+        const halfView = THREE.MathUtils.degToRad((this.camera && this.camera.fov || 60) / 2);
+        // in the target's own units, which its scale turns into the world's
+        const distance = FIT * radius / Math.sin(halfView);
+        this.goal = this.center.clone().addScaledVector(VIEW_FROM, distance);
+        this.snap = true;   // a new target: straight to it
     };
 
     getCurrentTarget = () => {
@@ -229,23 +234,23 @@ export default class HUD {
         this.target = null;
     }
 
-    setCameraPositionRelativeToMeshAndFollow = (camera, mesh) => {
-        const temp = new THREE.Vector3();
-        temp.setFromMatrixPosition(this.goal.matrixWorld);
-        camera.position.lerp(temp, .2);
-
-        // use Box3 center for large models like the ISD
-        // so the camera looks at the visual center not the group pivot
-        const box = new THREE.Box3().setFromObject(mesh);
-        const center = new THREE.Vector3();
-        box.getCenter(center);
-
-        camera.lookAt(center);
+    // the view for this frame (SceneManager calls it after smoothing, before drawing)
+    beforeDraw = (seconds = 0) => {
+        const { camera, target } = this;
+        if(!camera || !target || !this.goal) return;
+        target.updateMatrixWorld(true);
+        const centre = target.localToWorld(this.center.clone());
+        const wanted = target.localToWorld(this.goal.clone()).sub(centre);
+        // the camera's offset from the ship is kept from frame to frame and
+        // turned toward where it should be: the ship's turns lag, its
+        // movement doesn't, and the distance never changes
+        if(this.snap || !this.offset) this.offset = wanted.clone();
+        else this.offset.lerp(wanted, 1 - Math.exp(-TURN_FOLLOW * seconds)).setLength(wanted.length());
+        this.snap = false;
+        camera.position.copy(centre).add(this.offset);
+        camera.lookAt(centre);
     };
 
-    update = () => {
-        if(this.camera && this.target){
-            this.setCameraPositionRelativeToMeshAndFollow(this.camera, this.target);
-        }
-    };
+    // the view is placed per drawn frame (beforeDraw), not per step
+    update = () => {};
 }

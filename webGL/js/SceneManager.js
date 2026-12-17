@@ -221,6 +221,8 @@ export default (views, screen) => {
             if (inFlight) {
                 runSteps(dt);
                 smoothing.show(movers(), stepper.share(stepSeconds()));
+                // views placed where things are drawn (the target computer's)
+                sceneSubjects.forEach(subject => subject && subject.beforeDraw && subject.beforeDraw(Math.min(0.1, dt)));
             } else {
                 runSubjects(elapsedTime);
             }

@@ -395,8 +395,9 @@ export default class FlyControls {
         // ships flagged arrived:false (e.g. interceptors waiting to "hyperspace
         // in" — see InterceptorFSM/ModelLoader) aren't on the targeting scope
         // yet. Every existing ship type defaults to arrived:true, so this is a
-        // no-op filter for anything that doesn't opt into the flag.
-        const targetable = this.ships.filter(ship => ship.arrived !== false);
+        // no-op filter for anything that doesn't opt into the flag. Never the
+        // player's own ship.
+        const targetable = this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
         if(targetable.length > -1){
             const currentTargetIndex = targetable.indexOf(this.hud.getCurrentTarget());
             let nextTargetIndex = targetable.indexOf(targetable[currentTargetIndex-1]);
