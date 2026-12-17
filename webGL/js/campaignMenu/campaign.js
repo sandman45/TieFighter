@@ -35,9 +35,30 @@ const campaign = {
                 { id: 'reb2',      x: 0.22, y: 0.70, label: 'GOLD TWO',        type: 'enemy'                  },
                 { id: 'reb3',      x: 0.15, y: 0.63, label: 'GOLD THREE',      type: 'enemy'                  },
                 { id: 'atkwp',     x: 0.42, y: 0.43, label: 'ATTACK VECTOR',   type: 'target'                 },
+                // where the X-wing escort would come from (only on its path, not marked)
+                { id: 'escort',    x: 0.90, y: 0.66, label: '',                type: 'enemy',   hidden: true  },
             ],
             flightPath: ['start', 'nav1', 'shuttle', 'nav2', 'transport', 'nav3', 'isd'],
             enemyFlightPath: ['reb1', 'atkwp', 'isd'],
+            // the craft shown in 3D (craftViewer.js), the pilot's own first
+            craft: [
+                { name: 'TIE_FIGHTER', label: 'ALPHA ONE', side: 'player', status: 'YOUR CRAFT' },
+                { name: 'Y_WING', label: 'GOLD SQUADRON', count: 3, side: 'enemy', status: 'CONFIRMED', threat: 'MEDIUM' },
+                { name: 'X_WING', label: 'REBEL ESCORT', count: 3, side: 'enemy', status: 'POSSIBLE', threat: 'MEDIUM' },
+                { name: 'ISD', label: 'ISD VICTORIOUS', side: 'friendly', status: 'PROTECT' },
+                { name: 'SHUTTLE', label: 'TYDERIAN', side: 'friendly', status: 'PROTECT' },
+                { name: 'TRANSPORT', label: 'FREIGHTER TRAFFIC', count: 5, side: 'neutral', status: 'INSPECT' },
+            ],
+            // the plan, played on the map (tacticalMap.js): Gold Squadron runs
+            // at the ISD and Alpha One cuts it off at the attack vector; Tyderian
+            // flies out to the freighters and home; an X-wing escort may
+            // jump in by the freighters once a transport is confirmed
+            timeline: [
+                { label: 'GOLD SQUADRON', craft: 'Y_WING', side: 'enemy', path: ['reb1', 'atkwp'], start: 0, duration: 7 },
+                { label: 'ALPHA ONE', craft: 'TIE_FIGHTER', side: 'player', path: ['start', 'nav1', 'atkwp'], start: 1, duration: 6 },
+                { label: 'TYDERIAN', craft: 'SHUTTLE', side: 'friendly', path: ['isd', 'shuttle', 'nav2', 'transport', 'nav3', 'isd'], start: 6, duration: 12 },
+                { label: 'REBEL ESCORT', craft: 'X_WING', side: 'enemy', path: ['escort', 'transport', 'nav2'], start: 11, duration: 5, possible: true },
+            ],
             topics: {
                 situation: {
                     header: 'SITUATION REPORT',

@@ -139,7 +139,8 @@ export function sternToward(ship, camera) {
     ship.getWorldQuaternion(turn);
     stern.set(0, 0, 1).applyQuaternion(turn);
     toCamera.copy(camera.position).sub(place).normalize();
-    return THREE.MathUtils.clamp((stern.dot(toCamera) - 0.05) / 0.35, 0, 1);
+    // gone well before the camera is abeam, where the hull would hide the nozzles
+    return THREE.MathUtils.clamp((stern.dot(toCamera) - 0.3) / 0.35, 0, 1);
 }
 
 // the engines' light wavers a little; with a camera, the halos show only
