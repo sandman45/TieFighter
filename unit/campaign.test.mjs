@@ -1,0 +1,190 @@
+// The campaign: its battles, what a pilot may fly, the galaxy map and the campaign screen.
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { element } from './support/page.mjs';
+import { THREE } from './support/world.mjs';
+import battles, { battleOfMission } from '../webGL/js/campaignMenu/battles.js';
+import campaign from '../webGL/js/campaignMenu/campaign.js';
+import { STATE, battleState, missionState, currentBattleIndex } from '../webGL/js/campaignMenu/campaignProgress.js';
+import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
+import GalaxyFleet, { fleetSlots, sail, settle, fitModel, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
+import CampaignMenu from '../webGL/js/campaignMenu/CampaignMenu.js';
+import pilots from '../webGL/js/pilot/PilotStore.js';
+import storage from '../webGL/js/localStorage/localStorage.js';
+
+beforeEach(() => localStorage.clear());
+
+test('the campaign is the original\'s 13 battles, in order, each with its missions', () => {
+    assert.equal(battles.length, 13);
+    assert.deepEqual(battles.map(battle => battle.number), battles.map((battle, i) => i + 1));
+    assert.equal(new Set(battles.map(battle => battle.id)).size, 13);
+    battles.forEach(battle => {
+        assert.ok(battle.title && battle.summary, battle.id);
+        assert.ok(battle.missions.length >= 4, battle.id);
+        battle.missions.forEach(mission => assert.ok(mission.title && mission.craft, `${battle.id} ${mission.title}`));
+    });
+    assert.equal(battles[0].title, 'AFTERMATH OF HOTH');
+    // every playable mission is a mission that exists, and is switched on
+    const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key).map(mission => mission.key));
+    assert.deepEqual(keys, ['missionOne']);
+    keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
+    assert.equal(battleOfMission('missionOne'), battles[0]);
+    assert.equal(battleOfMission('nothing'), null);
+    // the systems are spread out on the map, not on top of each other
+    const positions = battles.map(systemPosition);
+    positions.forEach((a, i) => positions.slice(i + 1).forEach(b => assert.ok(a.distanceTo(b) > 8)));
+});
+
+test('missions open in order, and a battle opens once the one before it is done', () => {
+    const made = [
+        { missions: [{ title: 'a', key: 'a' }, { title: 'b', key: 'b' }, { title: 'later' }] },
+        { missions: [{ title: 'c', key: 'c' }] },
+        { missions: [{ title: 'not yet' }] },
+    ];
+    const missions = (battle, done) => made[battle].missions.map((mission, i) => missionState(made, battle, i, done));
+    const all = done => made.map((battle, i) => battleState(made, i, done));
+
+    assert.deepEqual(all([]), [STATE.AVAILABLE, STATE.LOCKED, STATE.COMING_SOON]);
+    assert.deepEqual(missions(0, []), [STATE.AVAILABLE, STATE.LOCKED, STATE.COMING_SOON]);
+    assert.deepEqual(missions(1, []), [STATE.LOCKED]);
+    assert.deepEqual(missions(0, ['a']), [STATE.COMPLETED, STATE.AVAILABLE, STATE.COMING_SOON]);
+    assert.equal(currentBattleIndex(made, ['a']), 0);
+    // the missions not made yet don't hold the next battle back
+    assert.deepEqual(all(['a', 'b']), [STATE.COMPLETED, STATE.AVAILABLE, STATE.COMING_SOON]);
+    assert.deepEqual(missions(1, ['a', 'b']), [STATE.AVAILABLE]);
+    assert.equal(currentBattleIndex(made, ['a', 'b']), 1);
+
+    // the real campaign, for a new pilot: Battle 1's first mission, the rest to come
+    assert.equal(battleState(battles, 0, []), STATE.AVAILABLE);
+    assert.equal(missionState(battles, 0, 0, []), STATE.AVAILABLE);
+    assert.equal(missionState(battles, 0, 1, []), STATE.COMING_SOON);
+    battles.slice(1).forEach((battle, i) => assert.equal(battleState(battles, i + 1, []), STATE.COMING_SOON));
+});
+
+test('each pilot keeps the missions they have completed, once each', () => {
+    const first = pilots.getActivePilot();
+    assert.deepEqual(pilots.getCompletedMissions(), []);
+    pilots.completeMission('missionOne');
+    pilots.completeMission('missionOne');
+    pilots.completeMission(null);
+    assert.deepEqual(pilots.getCompletedMissions(), ['missionOne']);
+    pilots.createPilot();   // and becomes active
+    assert.deepEqual(pilots.getCompletedMissions(), []);
+    pilots.setActivePilotId(first.id);
+    assert.deepEqual(pilots.getCompletedMissions(), ['missionOne']);
+
+    // a pilot saved before completions were kept
+    storage.setItem('PILOTS', [{ id: 'old', name: 'OLD', score: 0, missionsFlown: 3 }]);
+    pilots.setActivePilotId('old');
+    assert.deepEqual(pilots.getCompletedMissions(), []);
+});
+
+test('the galaxy map has a system for each battle, joined in order, lit by how far the pilot has got', () => {
+    const states = battles.map((battle, i) => battleState(battles, i, []));
+    const { group, disc, markers, route } = buildGalaxy(battles, states);
+    assert.equal(markers.length, 13);
+    assert.ok(group.children.includes(disc) && group.children.includes(route));
+    assert.ok(disc.geometry.attributes.position.count > 3000);
+    assert.equal(route.geometry.attributes.position.count, 13);
+    markers.forEach((marker, i) => {
+        assert.ok(marker.sprite.position.equals(systemPosition(battles[i])));
+        assert.equal(marker.sprite.userData.index, i);
+    });
+    // open in its own colour; done in gold; not yet open, dim and small
+    assert.equal(markers[0].sprite.material.color.getHex(), battles[0].system.color);
+    assert.ok(markers[1].sprite.material.opacity < markers[0].sprite.material.opacity);
+    assert.ok(markerLook(battles[1], STATE.COMING_SOON).size < markerLook(battles[1], STATE.AVAILABLE).size);
+    assert.equal(markerLook(battles[0], STATE.COMPLETED).color, 0xffd27a);
+
+    const { position, target } = viewOf(new THREE.Vector3(10, 0, 20));
+    assert.ok(target.equals(new THREE.Vector3(10, 0, 20)));
+    assert.ok(position.y > target.y && position.distanceTo(target) > 20);
+});
+
+test('the campaign screen: the galaxy, a battle\'s missions, the briefing button and back', t => {
+    t.mock.method(console, 'warn', () => {});   // no WebGL here: the screen works without its map
+    CampaignMenu.open();
+    assert.equal(element('campaign-menu').style.visibility, 'visible');
+    assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
+    assert.equal(element('galaxyBattleTitle').textContent, 'AFTERMATH OF HOTH');
+    assert.equal(element('galaxyBattleState').textContent, 'AVAILABLE');
+    assert.equal(element('campaignEnterBtn').disabled, false);
+
+    // the next battle isn't made yet
+    CampaignMenu.onKeyDown(39);
+    assert.equal(element('galaxyBattleTitle').textContent, 'THE SEPAN CIVIL WAR');
+    assert.equal(element('galaxyBattleState').textContent, 'COMING SOON');
+    assert.equal(element('campaignEnterBtn').disabled, true);
+    CampaignMenu.onKeyDown(13);
+    assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
+
+    // Battle 1: its missions, the first ready for its briefing
+    CampaignMenu.onKeyDown(37);
+    CampaignMenu.onKeyDown(13);
+    assert.equal(element('campaign-menu').dataset.mode, 'battle');
+    const rows = element('campaignMissionList').children;
+    assert.equal(rows.length, 6);
+    assert.match(rows[0].innerHTML, /Patrol Jump Point D-34/);
+    assert.ok(rows[0].className.includes('state-available') && rows[0].className.includes('selected'));
+    assert.ok(rows[1].className.includes('state-comingSoon'));
+    assert.equal(element('campaignJoinBtn').disabled, false);
+    let named = null;
+    element('campaignJoinBtn').setAttribute = (name, value) => { named = value; };
+    CampaignMenu.onKeyDown(40);   // down to a mission not made yet: no briefing
+    assert.equal(element('campaignJoinBtn').disabled, true);
+    CampaignMenu.onKeyDown(38);
+    assert.equal(named, 'missionOne');
+
+    CampaignMenu.onKeyDown(8);   // back to the galaxy
+    assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
+    CampaignMenu.openBattle(0);   // back from a briefing
+    assert.equal(element('campaign-menu').dataset.mode, 'battle');
+    CampaignMenu.close();
+    assert.equal(CampaignMenu.isOpen(), false);
+});
+
+test('the galaxy\'s Star Destroyers: a wedge, sized to the map, that sails to a battle bow first and settles facing the core', async () => {
+    const slots = fleetSlots(5);
+    assert.equal(slots.length, 5);
+    assert.ok(slots[0].equals(new THREE.Vector3()));
+    slots.slice(1).forEach(slot => assert.ok(slot.z > 0));                    // behind the flagship (nose is -Z)
+    assert.ok(slots[1].x * slots[2].x < 0);                                    // on either side
+    slots.forEach((a, i) => slots.slice(i + 1).forEach(b => assert.ok(a.distanceTo(b) > SHIP_LENGTH * 0.8)));
+
+    // a model of any size comes out SHIP_LENGTH long, centred
+    const fitted = fitModel(new THREE.Mesh(new THREE.BoxGeometry(10, 20, 400).translate(50, 0, 0)));
+    const box = new THREE.Box3().setFromObject(fitted);
+    assert.ok(Math.abs(box.getSize(new THREE.Vector3()).z - SHIP_LENGTH) < 1e-6);
+    assert.ok(box.getCenter(new THREE.Vector3()).length() < 1e-6);
+
+    // sailing along +X: gets there, and on the way its nose turns to +X
+    const group = new THREE.Group();
+    const goal = new THREE.Vector3(100, 0, 0);
+    let steps = 0;
+    while (!sail(group, goal, 1 / 60) && steps < 60 * 20) steps++;
+    assert.ok(group.position.equals(goal));
+    assert.ok(steps > 60, 'it takes its time');
+    group.position.set(0, 0, 0);
+    group.quaternion.identity();
+    for (let i = 0; i < 90; i++) sail(group, goal, 1 / 60);
+    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion);
+    assert.ok(nose.x > 0.9, `nose ${nose.toArray()}`);
+    // and at rest turns to face the core, the origin
+    group.position.set(100, 0, 0);
+    for (let i = 0; i < 60 * 10; i++) settle(group, 1 / 60);
+    assert.ok(new THREE.Vector3(0, 0, -1).applyQuaternion(group.quaternion).x < -0.9);
+
+    // the fleet itself, from a stand-in model: hidden until a battle is picked, then by that battle
+    const scene = new THREE.Scene();
+    const fleet = GalaxyFleet(scene, { count: 4, load: async () => ({ scene: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 8)) }) });
+    await fleet.ready;
+    assert.equal(fleet.group.children.length, 4);
+    assert.equal(fleet.group.visible, false);
+    const system = new THREE.Vector3(30, 0, 40);
+    fleet.moveTo(system);
+    assert.equal(fleet.group.visible, true);
+    assert.ok(fleet.group.position.equals(stationOf(system)));
+    fleet.moveTo(new THREE.Vector3(-60, 0, 0));
+    fleet.update(1 / 60);
+    assert.ok(fleet.group.position.distanceTo(stationOf(system)) > 0);
+});

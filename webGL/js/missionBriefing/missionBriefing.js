@@ -186,7 +186,7 @@ function renderMap() {
 // ── LAUNCH ────────────────────────────────────────────────────────────────────
 let mapAnimationId = null;
 
-export function initBriefing(campaignConfig, onLaunch) {
+export function initBriefing(campaignConfig, onLaunch, onBack) {
     // set mission data from campaign config
     MISSION = campaignConfig.briefing;
     MISSION.flightPath  = campaignConfig.briefing.flightPath;
@@ -237,7 +237,8 @@ export function initBriefing(campaignConfig, onLaunch) {
         mapAnimationId = null;
         document.getElementById('mission-briefing').style.display    = 'none';
         document.getElementById('mission-briefing').style.visibility = 'hidden';
-        document.getElementById('campaign-menu').style.visibility    = 'visible';
+        if (typeof onBack === 'function') onBack();
+        else document.getElementById('campaign-menu').style.visibility = 'visible';
     });
 
     document.getElementById('launchBtn').addEventListener('click', () => {

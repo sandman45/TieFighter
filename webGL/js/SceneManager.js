@@ -15,7 +15,9 @@ import { stepSeconds } from './data/handling.js';
 import eventBus from './eventBus/EventBus.js';
 import eventBusEvents from './eventBus/events.js';
 
-export default (views, screen) => {
+// options.showMenu: false keeps the main menu's buttons hidden once the menu's
+// scene has loaded (back from a debrief to the campaign screen)
+export default (views, screen, { showMenu = true } = {}) => {
     const sceneConstants = parseConfiguration(sceneConfiguration);
     const clock = new THREE.Clock();
 
@@ -90,8 +92,7 @@ export default (views, screen) => {
                 return null;
             };
             // show btn container
-            const element = document.getElementById("menu");
-            element.style.visibility = "visible";
+            if (showMenu) document.getElementById("menu").style.visibility = "visible";
         });
     }
     /**

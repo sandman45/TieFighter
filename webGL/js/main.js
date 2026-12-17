@@ -9,7 +9,8 @@ import LocalStorage from "./localStorage/localStorage.js";
 import { initBriefing } from './missionBriefing/missionBriefing.js';
 import { initDebrief } from './missionBriefing/missionDebrief.js';
 import { showToast } from './HUD/hud.js';
-import campaign from "./campaignMenu/campaign.js"; // add this import
+import campaign from "./campaignMenu/campaign.js";
+import battles, { battleOfMission } from "./campaignMenu/battles.js";
 import PilotStore from "./pilot/PilotStore.js";
 import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
@@ -31,6 +32,7 @@ views.push(new View(canvas));
 views.push(new View(canvas2));
 
 let activeCampaignConfig = null;
+let activeMissionKey = null;   // campaign.js key of the mission being briefed or flown
 let inMission = false;
 let paused = false;
 // tracks whether the settings screen was opened from the pause menu, so its
@@ -72,6 +74,7 @@ document.getElementById('abortMissionCancelBtn').addEventListener('click', hideA
 document.getElementById('abortMissionConfirmBtn').addEventListener('click', abortMissionFromPause);
 
 EventBus.subscribe(events.MISSION_COMPLETE, () => {
+	PilotStore.completeMission(activeMissionKey);   // opens the next mission (campaignProgress)
 	const bonus = PilotStore.awardMissionCompleteBonus();
 	showDebrief('success', null, getMissionScore() + bonus);
 });
@@ -184,7 +187,10 @@ function showDebrief(result, reason, scoreEarned) {
 		debriefEl.style.display    = 'none';
 		debriefEl.style.visibility = 'hidden';
 
-		sceneManager = SceneManager(views, "menu");
+		// back to the battle's missions, the next one open if this one was won;
+		// the menu's scene loads behind them for when the player goes back out
+		sceneManager = SceneManager(views, "menu", { showMenu: false });
+		openBattleOf(activeMissionKey);
 		bindEventListeners();
 	});
 }
@@ -340,11 +346,8 @@ function onMenuItemClick(event) {
 		const hudElem = document.getElementById('heads-up-display');
 		hudElem.style.visibility = 'hidden';
 
-		// show campaign-menu
-		const subMenu = document.getElementById("campaign-menu");
-		subMenu.style.visibility = "visible";
-		CampaignMenu.buildMenu();
-		// the menu's scene stays as it is behind this screen too
+		// the galaxy map; the menu's scene stays loaded behind it, paused
+		CampaignMenu.open();
 		bindEventListeners();
 		return;
 	}
@@ -485,8 +488,7 @@ function onSubMenuItemClick(event) {
 		const element5 = document.getElementById("shipInfoLeft");
 		element5.style.visibility = "hidden";
 
-		const element6 = document.getElementById("campaign-menu");
-		element6.style.visibility = "hidden";
+		CampaignMenu.close();
 
 		document.getElementById("pilot-screen").style.visibility = "hidden";
 		document.getElementById("settings-screen").style.visibility = "hidden";
@@ -519,6 +521,7 @@ function onSubMenuItemClick(event) {
 		element4.style.visibility = "hidden";
 		element5.style.visibility = "hidden";
 		element6.style.visibility = "hidden";
+		CampaignMenu.close();
 		loadingElem.style.visibility = "hidden";
 
 		showMissionBriefing(subMenuItem);
@@ -534,6 +537,7 @@ function showMissionBriefing(missionKey) {
 	// pass campaign config for this mission to initBriefing
 	const campaignConfig = campaign[missionKey];
 	activeCampaignConfig = campaignConfig;
+	activeMissionKey = missionKey;
 
 	initBriefing(campaignConfig, () => {
 		briefingEl.style.display    = 'none';
@@ -548,7 +552,14 @@ function showMissionBriefing(missionKey) {
 
 		sceneManager = SceneManager(views, missionKey);
 		bindEventListeners();
-	});
+	}, () => openBattleOf(missionKey));   // BACK: the battle's missions
+}
+
+// the campaign screen on the battle a mission belongs to
+function openBattleOf(missionKey) {
+	const battle = battleOfMission(missionKey);
+	CampaignMenu.openBattle(battle ? battles.indexOf(battle) : 0);
+	updateActivePilotBadge();
 }
 
 function togglePauseMenu() {
@@ -618,6 +629,7 @@ function onKeyDown(event, duration) {
 		if(inMission && (event.keyCode === 120 || event.keyCode === 121) && event.preventDefault) {
 			event.preventDefault();
 		}
+		if (!inMission && CampaignMenu.isOpen()) CampaignMenu.onKeyDown(event.keyCode);
 		sceneManager.onKeyDown(event.keyCode, duration);
 	}
 }
@@ -630,7 +642,8 @@ function startRenderLoop(time) {
     requestAnimationFrame(startRenderLoop);
 	const seconds = time && lastFrameTime ? Math.min(0.1, (time - lastFrameTime) / 1000) : 0;
 	lastFrameTime = time;
-	if(!paused) {
+	// the campaign screen covers the menu's scene: no need to draw it
+	if(!paused && !CampaignMenu.isOpen()) {
 		sceneManager.update();
 		updateDestroyedSequence(seconds);
 	}

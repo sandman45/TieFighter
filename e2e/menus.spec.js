@@ -28,12 +28,27 @@ test('Esc does nothing on the ship-select and campaign screens', async ({ page }
     await expect(page.locator('#pause-menu')).toBeHidden();
 });
 
-test('the campaign leads to the mission briefing, its topics, and back', async ({ page }) => {
+test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back', async ({ page }) => {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await openMainMenu(page);
     await page.locator('.menu-item[name="campaign"]').click();
-    await expect(page.locator('#campaignMissionTitle')).toHaveText(/Skirmish at Outpost D-34/i);
+
+    // the galaxy: every battle named on the map, Battle 1 open, Battle 2 still to come
+    await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'galaxy');
+    await expect(page.locator('.galaxy-label')).toHaveCount(13);
+    await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
+    await clickById(page, 'campaignNextBtn');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('COMING SOON');
+    await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
+    await clickById(page, 'campaignPrevBtn');
+    await clickById(page, 'campaignEnterBtn');
+
+    // Battle 1's missions: the first open, the next to come
+    await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
+    await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
+    await expect(page.locator('.campaign-mission-row').first()).toHaveClass(/state-available/);
+    await expect(page.locator('.campaign-mission-row').nth(1)).toHaveClass(/state-comingSoon/);
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingHeader')).toHaveText('SITUATION REPORT');
@@ -42,6 +57,10 @@ test('the campaign leads to the mission briefing, its topics, and back', async (
     await expect(page.locator('#briefingText')).toContainText('GOLD SQUADRON');
     await clickById(page, 'briefingBackBtn');
     await expect(page.locator('#mission-briefing')).toBeHidden();
+    // back to the battle's missions, then out to the galaxy
+    await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
+    await clickById(page, 'campaignBackBtn');
+    await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'galaxy');
     expect(errors).toEqual([]);
 });
 

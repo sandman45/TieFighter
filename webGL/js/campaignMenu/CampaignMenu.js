@@ -1,92 +1,195 @@
-import campaign from "./campaign.js";
-import { startHero, stopHero, resizeHero, setHeroSeed } from "./campaignHero.js";
+import battles from "./battles.js";
+import { STATE, battleState, missionState, currentBattleIndex } from "./campaignProgress.js";
+import PilotStore from "../pilot/PilotStore.js";
+import GalaxyMap from "./galaxyMap.js";
 
-let missionKeys = [];
-let currentIndex = 0;
+// The campaign screen (#campaign-menu), in two modes over the galaxy map:
+//   galaxy: pick a battle (its system on the map, ◄ ► or the arrow keys)
+//   battle: the battle's missions, in order; BRIEFING ► opens the one picked
+// BRIEFING ► is #campaignJoinBtn, a .sub-menu-item named after the mission's
+// campaign.js key: main.js's onSubMenuItemClick takes it to the briefing.
 
-function hashSeed(str) {
-    let h = 0;
-    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-    return h;
+const STATE_TEXT = {
+    [STATE.COMPLETED]: 'COMPLETED',
+    [STATE.AVAILABLE]: 'AVAILABLE',
+    [STATE.LOCKED]: 'LOCKED',
+    [STATE.COMING_SOON]: 'COMING SOON',
+};
+const OPEN = [STATE.AVAILABLE, STATE.COMPLETED];
+
+let map = null;
+let wired = false;
+let mode = 'galaxy';
+let battleIndex = 0;
+let missionIndex = 0;
+
+const $ = id => document.getElementById(id);
+const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const completed = () => PilotStore.getCompletedMissions();
+const battleStates = () => battles.map((battle, index) => battleState(battles, index, completed()));
+const missionStates = index => battles[index].missions.map((mission, i) => missionState(battles, index, i, completed()));
+
+function ensureMap() {
+    if (map) return;
+    try {
+        map = GalaxyMap($('galaxyCanvas'), $('galaxy-labels'), {
+            battles, states: battleStates(), onPick: index => mode === 'galaxy' ? selectBattle(index) : null,
+        });
+    } catch (error) {
+        // no WebGL: the lists still work without the map
+        console.warn('galaxy map unavailable', error);
+        map = null;
+    }
 }
 
-function renderCurrent() {
-    const emptyEl = document.getElementById('campaignEmptyState');
-    const headerEl = document.querySelector('.campaign-header');
-    const heroEl = document.querySelector('.campaign-hero-panel');
-    const browseRow = document.querySelector('.campaign-browse-row');
-    const joinBtn = document.getElementById('campaignJoinBtn');
+function selectBattle(index) {
+    battleIndex = Math.max(0, Math.min(battles.length - 1, index));
+    if (map) map.select(battleIndex);
+    render();
+}
 
-    if (missionKeys.length === 0) {
-        emptyEl.style.display = 'block';
-        headerEl.style.display = 'none';
-        heroEl.style.display = 'none';
-        browseRow.style.display = 'none';
-        joinBtn.style.display = 'none';
+function selectMission(index) {
+    const count = battles[battleIndex].missions.length;
+    missionIndex = Math.max(0, Math.min(count - 1, index));
+    render();
+}
+
+function enterBattle(index = battleIndex) {
+    if (!OPEN.includes(battleStates()[index])) return;
+    battleIndex = index;
+    mode = 'battle';
+    // start on the first mission still to fly, else the first
+    const states = missionStates(battleIndex);
+    const next = states.indexOf(STATE.AVAILABLE);
+    missionIndex = next >= 0 ? next : 0;
+    if (map) map.select(battleIndex, { close: true });
+    render();
+}
+
+function backToGalaxy() {
+    mode = 'galaxy';
+    if (map) map.select(battleIndex);
+    render();
+}
+
+function render() {
+    const battle = battles[battleIndex];
+    const state = battleStates()[battleIndex];
+    const galaxy = mode === 'galaxy';
+
+    $('campaign-menu').dataset.mode = mode;
+    $('campaignBattleLabel').textContent = galaxy ? 'GALAXY MAP' : `BATTLE ${battle.number}`;
+    $('galaxyPanel').style.display = galaxy ? '' : 'none';
+    $('battlePanel').style.display = galaxy ? 'none' : '';
+    $('campaignBackBtn').style.display = galaxy ? 'none' : '';
+    $('campaignMainMenuBtn').style.display = galaxy ? '' : 'none';
+    $('campaignBrowseRow').style.display = galaxy ? '' : 'none';
+    $('campaignEnterBtn').style.display = galaxy ? '' : 'none';
+    $('campaignJoinBtn').style.display = galaxy ? 'none' : '';
+
+    if (galaxy) {
+        $('galaxyBattleNumber').textContent = `BATTLE ${battle.number} OF ${battles.length}`;
+        $('galaxyBattleTitle').textContent = battle.title;
+        $('galaxyBattlePlace').textContent = battle.place || '';
+        $('galaxyBattleSummary').textContent = battle.summary;
+        $('galaxyBattleMissions').textContent = `${battle.missions.length} MISSIONS`;
+        const status = $('galaxyBattleState');
+        status.textContent = STATE_TEXT[state];
+        status.className = `campaign-state state-${state}`;
+        $('campaignPageIndicator').textContent = `${battle.number} / ${battles.length}`;
+        $('campaignPrevBtn').disabled = battleIndex === 0;
+        $('campaignNextBtn').disabled = battleIndex === battles.length - 1;
+        $('campaignEnterBtn').disabled = !OPEN.includes(state);
         return;
     }
 
-    emptyEl.style.display = 'none';
-    headerEl.style.display = '';
-    heroEl.style.display = '';
-    browseRow.style.display = '';
-    joinBtn.style.display = '';
-
-    const key = missionKeys[currentIndex];
-    const config = campaign[key];
-
-    document.getElementById('campaignBattleLabel').textContent  = `BATTLE ${currentIndex + 1}`;
-    document.getElementById('campaignMissionTitle').textContent = (config.title || config.menuName || '').toUpperCase();
-    document.getElementById('campaignTagline').textContent      = config.tagline || '';
-    document.getElementById('campaignHeroSector').textContent   = (config.briefing && config.briefing.sector) || '';
-    document.getElementById('campaignPageIndicator').textContent = `${currentIndex + 1} / ${missionKeys.length}`;
-
-    document.getElementById('campaignPrevBtn').disabled = currentIndex === 0;
-    document.getElementById('campaignNextBtn').disabled = currentIndex === missionKeys.length - 1;
-
-    joinBtn.setAttribute('name', key);
-
-    setHeroSeed(hashSeed(key));
-    resizeHero();
+    $('battlePanelTitle').textContent = battle.title;
+    $('battlePanelSummary').textContent = [battle.place, battle.summary].filter(Boolean).join(' · ');
+    const states = missionStates(battleIndex);
+    const list = $('campaignMissionList');
+    list.innerHTML = '';
+    battle.missions.forEach((mission, index) => {
+        const row = document.createElement('div');
+        row.className = `campaign-mission-row state-${states[index]}${index === missionIndex ? ' selected' : ''}`;
+        row.dataset.index = index;
+        row.innerHTML = `
+            <span class="campaign-mission-number">${index + 1}</span>
+            <span class="campaign-mission-name">${escapeHtml(mission.title)}</span>
+            <span class="campaign-mission-craft">${mission.craft}</span>
+            <span class="campaign-state state-${states[index]}">${STATE_TEXT[states[index]]}</span>`;
+        row.addEventListener('click', () => selectMission(index));
+        row.addEventListener('dblclick', () => { if (OPEN.includes(states[index])) $('campaignJoinBtn').click(); });
+        list.appendChild(row);
+    });
+    const mission = battle.missions[missionIndex];
+    const join = $('campaignJoinBtn');
+    join.disabled = !OPEN.includes(states[missionIndex]);
+    join.setAttribute('name', mission.key || 'none');
 }
 
-function buildMenu() {
-    missionKeys = Object.keys(campaign).filter(key => campaign[key].active);
-    currentIndex = 0;
+function wire() {
+    if (wired) return;
+    wired = true;
+    $('campaignPrevBtn').addEventListener('click', () => selectBattle(battleIndex - 1));
+    $('campaignNextBtn').addEventListener('click', () => selectBattle(battleIndex + 1));
+    $('campaignEnterBtn').addEventListener('click', () => enterBattle());
+    $('campaignBackBtn').addEventListener('click', backToGalaxy);
+}
 
-    // clone-and-replace to strip stale listeners from prior visits (matches missionBriefing.js pattern)
-    const prevBtn = document.getElementById('campaignPrevBtn');
-    const nextBtn = document.getElementById('campaignNextBtn');
-    const freshPrev = prevBtn.cloneNode(true);
-    const freshNext = nextBtn.cloneNode(true);
-    prevBtn.replaceWith(freshPrev);
-    nextBtn.replaceWith(freshNext);
-    freshPrev.addEventListener('click', () => {
-        if (currentIndex > 0) { currentIndex--; renderCurrent(); }
-    });
-    freshNext.addEventListener('click', () => {
-        if (currentIndex < missionKeys.length - 1) { currentIndex++; renderCurrent(); }
-    });
+function show() {
+    wire();
+    ensureMap();
+    if (map) {
+        map.setStates(battleStates());
+        map.start();
+    }
+    $('campaign-menu').style.visibility = 'visible';
+}
 
-    const mainMenuBtn = document.getElementById('campaignMainMenuBtn');
-    const joinBtn = document.getElementById('campaignJoinBtn');
-    const freshMainMenuBtn = mainMenuBtn.cloneNode(true);
-    const freshJoinBtn = joinBtn.cloneNode(true);
-    mainMenuBtn.replaceWith(freshMainMenuBtn);
-    joinBtn.replaceWith(freshJoinBtn);
-    // these two also get onclick = onSubMenuItemClick from main.js's bindEventListeners()
-    // (called right after CampaignMenu.buildMenu() in onMenuItemClick) — both listener
-    // mechanisms coexist without conflict
-    freshMainMenuBtn.addEventListener('click', stopHero);
-    freshJoinBtn.addEventListener('click', stopHero);
+// from the main menu: the galaxy, on the furthest battle the pilot can fly
+function open() {
+    mode = 'galaxy';
+    battleIndex = currentBattleIndex(battles, completed());
+    show();
+    selectBattle(battleIndex);
+}
 
-    startHero(document.getElementById('campaignHeroCanvas'));
-    window.removeEventListener('resize', resizeHero);
-    window.addEventListener('resize', resizeHero);
+// straight to a battle's missions (back from a briefing or a debrief)
+function openBattle(index) {
+    show();
+    battleIndex = index;
+    if (OPEN.includes(battleStates()[index])) enterBattle(index);
+    else selectBattle(index);
+}
 
-    renderCurrent();
+function close() {
+    if (map) map.stop();
+    $('campaign-menu').style.visibility = 'hidden';
+}
+
+const isOpen = () => $('campaign-menu').style.visibility === 'visible';
+
+const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACKSPACE: 8 };
+
+function onKeyDown(keyCode) {
+    if (!isOpen()) return;
+    if (mode === 'galaxy') {
+        if (keyCode === KEY.LEFT) selectBattle(battleIndex - 1);
+        if (keyCode === KEY.RIGHT) selectBattle(battleIndex + 1);
+        if (keyCode === KEY.ENTER) enterBattle();
+    } else {
+        if (keyCode === KEY.UP) selectMission(missionIndex - 1);
+        if (keyCode === KEY.DOWN) selectMission(missionIndex + 1);
+        if (keyCode === KEY.BACKSPACE) backToGalaxy();
+        if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
+    }
 }
 
 export default {
-    buildMenu,
-}
+    open,
+    openBattle,
+    close,
+    isOpen,
+    onKeyDown,
+    getBattleIndex: () => battleIndex,
+};
