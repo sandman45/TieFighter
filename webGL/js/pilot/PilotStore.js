@@ -141,6 +141,23 @@ function deletePilot(id) {
     }
 }
 
+// the campaign missions this pilot has completed (campaign.js keys, each once);
+// pilots saved before this was kept have none
+function getCompletedMissions() {
+    return [...(getActivePilot().completedMissions || [])];
+}
+
+function completeMission(key) {
+    if (!key) return;
+    const pilots = getPilots();
+    const activeId = LocalStorage.getItem(ACTIVE_PILOT_ID_KEY);
+    const pilot = pilots.find(p => p.id === activeId) || pilots[0];
+    const completed = pilot.completedMissions || [];
+    if (completed.includes(key)) return;
+    pilot.completedMissions = [...completed, key];
+    writePilots(pilots);
+}
+
 function incrementMissionsFlown() {
     const pilots = getPilots();
     const activeId = LocalStorage.getItem(ACTIVE_PILOT_ID_KEY);
@@ -163,4 +180,6 @@ export default {
     awardKillScore,
     awardMissionCompleteBonus,
     incrementMissionsFlown,
+    getCompletedMissions,
+    completeMission,
 };

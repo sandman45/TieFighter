@@ -261,34 +261,47 @@
 				</div>
 			</div>
 		</div>
-		<div id="campaign-menu">
-			<div class="briefing-screen">
+		<div id="campaign-menu" data-mode="galaxy">
+			<canvas id="galaxyCanvas"></canvas>
+			<div id="galaxy-labels"></div>
+			<div class="briefing-screen campaign-overlay">
 				<div class="top-bar">
 					<div class="empire-logo">GALACTIC EMPIRE · IMPERIAL NAVY</div>
-					<div class="mission-title" id="campaignBattleLabel">BATTLE 1</div>
+					<div class="mission-title" id="campaignBattleLabel">GALAXY MAP</div>
 					<div class="classification">CAMPAIGN</div>
 				</div>
 				<div class="main-content campaign-main-content">
-					<div class="campaign-header">
-						<div class="campaign-mission-title" id="campaignMissionTitle">MISSION TITLE</div>
-						<div class="campaign-tagline" id="campaignTagline">Tagline text.</div>
+					<div class="briefing-panel campaign-panel" id="galaxyPanel">
+						<div class="briefing-header" id="galaxyBattleNumber">BATTLE 1</div>
+						<div class="campaign-panel-body">
+							<div class="campaign-battle-title" id="galaxyBattleTitle"></div>
+							<div class="campaign-battle-place" id="galaxyBattlePlace"></div>
+							<div class="campaign-battle-summary" id="galaxyBattleSummary"></div>
+							<div class="campaign-battle-facts">
+								<span id="galaxyBattleMissions"></span>
+								<span class="campaign-state" id="galaxyBattleState"></span>
+							</div>
+						</div>
 					</div>
-					<div class="campaign-hero-panel">
-						<canvas id="campaignHeroCanvas"></canvas>
-						<div class="campaign-hero-sector" id="campaignHeroSector">SECTOR</div>
-					</div>
-					<div class="campaign-empty" id="campaignEmptyState" style="display:none;">
-						NO ACTIVE CAMPAIGNS AVAILABLE.
+					<div class="briefing-panel campaign-panel" id="battlePanel" style="display:none;">
+						<div class="briefing-header">MISSIONS</div>
+						<div class="campaign-panel-body">
+							<div class="campaign-battle-title" id="battlePanelTitle"></div>
+							<div class="campaign-battle-summary" id="battlePanelSummary"></div>
+							<div class="campaign-mission-list" id="campaignMissionList"></div>
+						</div>
 					</div>
 				</div>
 				<div class="bottom-bar">
 					<button class="nav-btn sub-menu-item" id="campaignMainMenuBtn" name="back">◄ MAIN MENU</button>
-					<div class="campaign-browse-row">
+					<button class="nav-btn" id="campaignBackBtn" style="display:none;">◄ GALAXY MAP</button>
+					<div class="campaign-browse-row" id="campaignBrowseRow">
 						<button class="ship-arrow-btn" id="campaignPrevBtn">◄</button>
-						<div class="campaign-page-indicator" id="campaignPageIndicator">1 / 1</div>
+						<div class="campaign-page-indicator" id="campaignPageIndicator">1 / 13</div>
 						<button class="ship-arrow-btn" id="campaignNextBtn">►</button>
 					</div>
-					<button class="nav-btn launch sub-menu-item" id="campaignJoinBtn" name="missionOne">JOIN BATTLE ►</button>
+					<button class="nav-btn launch" id="campaignEnterBtn">ENTER BATTLE ►</button>
+					<button class="nav-btn launch sub-menu-item" id="campaignJoinBtn" name="missionOne" style="display:none;">BRIEFING ►</button>
 				</div>
 			</div>
 		</div>

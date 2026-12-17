@@ -1,0 +1,49 @@
+// Which battles and missions a pilot can fly, from the missions they have
+// completed (campaign.js keys, PilotStore#getCompletedMissions).
+//
+// Missions are flown in order: a mission opens once the one before it is
+// done. A battle opens once every playable mission of the one before it is
+// done (the first is always open). Missions not made yet (no key) are coming
+// soon, and so is a battle with none made.
+
+export const STATE = {
+    COMPLETED: 'completed',
+    AVAILABLE: 'available',
+    LOCKED: 'locked',
+    COMING_SOON: 'comingSoon',
+};
+
+const playable = mission => !!mission.key;
+const done = (mission, completed) => playable(mission) && completed.includes(mission.key);
+
+export function battleComplete(battle, completed = []) {
+    const made = battle.missions.filter(playable);
+    return made.length > 0 && made.every(mission => done(mission, completed));
+}
+
+export function battleState(battles, index, completed = []) {
+    const battle = battles[index];
+    if (!battle.missions.some(playable)) return STATE.COMING_SOON;
+    if (index > 0 && !battleComplete(battles[index - 1], completed)) return STATE.LOCKED;
+    return battleComplete(battle, completed) ? STATE.COMPLETED : STATE.AVAILABLE;
+}
+
+export function missionState(battles, battleIndex, missionIndex, completed = []) {
+    const battle = battles[battleIndex];
+    const mission = battle.missions[missionIndex];
+    if (!playable(mission)) return STATE.COMING_SOON;
+    if (done(mission, completed)) return STATE.COMPLETED;
+    const battleOpen = [STATE.AVAILABLE, STATE.COMPLETED].includes(battleState(battles, battleIndex, completed));
+    const previous = battle.missions[missionIndex - 1];
+    const previousDone = !previous || done(previous, completed);
+    return battleOpen && previousDone ? STATE.AVAILABLE : STATE.LOCKED;
+}
+
+// the battle to show first: the furthest one the pilot can fly
+export function currentBattleIndex(battles, completed = []) {
+    let current = 0;
+    battles.forEach((battle, index) => {
+        if (battleState(battles, index, completed) === STATE.AVAILABLE) current = index;
+    });
+    return current;
+}

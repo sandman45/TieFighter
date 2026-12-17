@@ -1,67 +1,136 @@
+/* The campaign screen: the galaxy map (its own canvas) with the battle or
+   mission panel laid over it. See js/campaignMenu/CampaignMenu.js. */
+
 #campaign-menu {
     position: fixed;
     inset: 0;
     z-index: 999;
     background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
     visibility: hidden;
+    overflow: hidden;
+}
+
+#galaxyCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* the panels sit over the map; the rest of the overlay lets the pointer through to it */
+.campaign-overlay {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+}
+.campaign-overlay .top-bar,
+.campaign-overlay .bottom-bar,
+.campaign-overlay .briefing-panel {
+    pointer-events: auto;
+    background: rgba(2, 10, 3, 0.72);
 }
 
 .campaign-main-content {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding-top: 10px;
 }
 
-.campaign-header {
+.campaign-panel {
+    flex: 0 0 380px;
+    max-height: 100%;
+}
+#battlePanel { flex-basis: 520px; }
+
+.campaign-panel-body {
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    text-align: center;
-}
-.campaign-mission-title {
-    font-family: var(--font-title);
-    font-size: 24px;
-    letter-spacing: 4px;
-    color: var(--green);
-    text-shadow: 0 0 16px var(--green);
-}
-.campaign-tagline {
-    font-size: 13px;
-    color: var(--text-dim);
-    letter-spacing: 1px;
-    font-style: italic;
+    gap: 10px;
+    overflow-y: auto;
+    min-height: 0;
 }
 
-.campaign-hero-panel {
-    width: 100%;
-    max-width: 640px;
-    height: 260px;
-    background: #010801;
-    border: 1px solid var(--border-bright);
-    position: relative;
-    overflow: hidden;
-    clip-path: polygon(14px 0%, 100% 0%, calc(100% - 14px) 100%, 0% 100%);
+.campaign-battle-title {
+    font-family: var(--font-title);
+    font-size: 20px;
+    letter-spacing: 3px;
+    color: var(--green);
+    text-shadow: 0 0 14px var(--green);
 }
-#campaignHeroCanvas { width: 100%; height: 100%; display: block; }
-.campaign-hero-sector {
-    position: absolute;
-    left: 14px; bottom: 10px;
-    font-size: 10px;
+.campaign-battle-place {
+    font-size: 11px;
     letter-spacing: 3px;
     color: var(--amber);
-    text-shadow: 0 0 8px var(--amber);
-    background: rgba(2,10,3,0.55);
-    padding: 4px 10px;
-    border: 1px solid var(--amber);
+    text-shadow: 0 0 6px var(--amber);
 }
-
-.campaign-empty {
+.campaign-battle-place:empty { display: none; }
+.campaign-battle-summary {
     font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+}
+.campaign-battle-facts {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
     letter-spacing: 2px;
     color: var(--text-dim);
-    padding: 60px 0;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+}
+
+/* battle and mission states */
+.campaign-state {
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 2px 8px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+}
+.campaign-state.state-available  { color: var(--green); text-shadow: 0 0 6px var(--green); }
+.campaign-state.state-completed  { color: #ffd27a; }
+.campaign-state.state-locked     { color: var(--text-dim); }
+.campaign-state.state-comingSoon { color: #5a6a78; border-style: dashed; }
+
+/* the mission list */
+.campaign-mission-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+}
+.campaign-mission-row {
+    display: grid;
+    grid-template-columns: 26px 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+}
+.campaign-mission-row:hover { border-color: var(--green-dim); }
+.campaign-mission-row.selected {
+    border-color: var(--green);
+    background: rgba(0, 204, 68, 0.08);
+    box-shadow: 0 0 10px rgba(0, 204, 68, 0.25) inset;
+}
+.campaign-mission-row.state-locked,
+.campaign-mission-row.state-comingSoon { color: var(--text-dim); }
+.campaign-mission-number {
+    font-family: var(--font-title);
+    color: var(--amber);
+    text-align: center;
+}
+.campaign-mission-craft {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
 }
 
 .campaign-browse-row {
@@ -73,6 +142,52 @@
     font-size: 12px;
     letter-spacing: 2px;
     color: var(--text-dim);
-    min-width: 50px;
+    min-width: 60px;
     text-align: center;
 }
+.nav-btn:disabled,
+.nav-btn.launch:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    animation: none;
+}
+
+/* system names on the galaxy map, placed each frame by galaxyMap.js */
+#galaxy-labels {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+}
+.galaxy-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: -8px 0 0 14px;   /* beside the system, not on it */
+    font-size: 10px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    color: var(--text-dim);
+    pointer-events: auto;
+    cursor: pointer;
+    text-shadow: 0 0 4px #000;
+}
+.galaxy-label-number {
+    font-family: var(--font-title);
+    color: var(--amber);
+    margin-right: 6px;
+}
+.galaxy-label.state-available { color: var(--green); }
+.galaxy-label.state-completed { color: #ffd27a; }
+.galaxy-label.state-locked,
+.galaxy-label.state-comingSoon { opacity: 0.55; }
+.galaxy-label.hovered { opacity: 1; color: #ffffff; }
+.galaxy-label.selected {
+    opacity: 1;
+    color: #ffffff;
+    font-size: 12px;
+    text-shadow: 0 0 8px var(--green);
+}
+/* inside a battle only its own name stays up */
+#campaign-menu[data-mode="battle"] .galaxy-label:not(.selected) { display: none !important; }
