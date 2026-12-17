@@ -1,0 +1,153 @@
+import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { GLTFLoader } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/loaders/GLTFLoader.js';
+import { glowTexture } from '../utils/glow.js';
+
+// Ship models for the campaign's backdrops (the galaxy map's fleet, each
+// battle's setting): each file is fetched once and shared, and every craft
+// comes out at the length asked for, centred, nose to -Z like the game's ships.
+
+export const URLS = {
+    TIE_FIGHTER: 'models/tie-fighter/tie.glb',
+    TIE_BOMBER: 'models/tie-bomber/tie-bomber.glb',
+    TIE_INTERCEPTOR: 'models/tie-interceptor/tie-interceptor.glb',
+    TIE_ADVANCED: 'models/tie-advanced/tie-advanced.glb',
+    TIE_DEFENDER: 'models/tie-defender/tie-defender.glb',
+    GUN_BOAT: 'models/gun-boat/star_wars_alpha-class_xg-1_star_wing.glb',
+    SHUTTLE: 'models/shuttle/shuttle.glb',
+    ISD: 'models/destroyer/isd.glb',
+    A_WING: 'models/a-wing.glb',
+    B_WING: 'models/b-wing.glb',
+    X_WING: 'models/x-wing.glb',
+    Y_WING: 'models/y-wing.glb',
+    TRANSPORT: 'models/transport/star_wars_gr-75_medium_transport.glb',
+    FREIGHTER: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
+    LITE_FREIGHTER: 'models/lite-freighter/star_wars_yt-2400_light_freighter.glb',
+    FRIGATE: 'models/frigate/star_wars_nebulon_b_frigate.glb',
+    CORVETTE: 'models/corvette/star_wars_cr-90.glb',
+    PLATFORM: 'models/platform-space-station/star_wars_xq6_platform.glb',
+};
+
+// the files' own noses: the Star Destroyer's is -Z already, the rest +Z (the
+// missions turn them with rotation.y 3.15)
+const FACING = { ISD: 0, PLATFORM: 0 };
+const facing = name => (name in FACING ? FACING[name] : Math.PI);
+
+let load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail));
+const files = new Map();
+
+// tests hand in their own (no network, no WebGL)
+export function setModelLoader(loader) {
+    load = loader;
+    files.clear();
+}
+
+function file(name) {
+    if (!URLS[name]) return Promise.reject(new Error(`no model ${name}`));
+    if (!files.has(name)) files.set(name, load(URLS[name]).then(gltf => gltf.scene));
+    return files.get(name);
+}
+
+// a model scaled so its longest side is `length`, centred on its own origin
+export function fitModel(model, length) {
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = length / Math.max(size.x, size.y, size.z, 1e-6);
+    model.scale.multiplyScalar(scale);
+    const centre = box.getCenter(new THREE.Vector3()).multiplyScalar(scale);
+    model.position.sub(centre);
+    const fitted = new THREE.Group();
+    fitted.add(model);
+    return fitted;
+}
+
+// a craft of its own (its own position and turn; the model's meshes are shared)
+export async function craft(name, length) {
+    const model = (await file(name)).clone();
+    model.position.set(0, 0, 0);
+    model.rotation.set(0, 0, 0);
+    model.scale.set(1, 1, 1);
+    const fitted = fitModel(model, length);
+    fitted.rotation.y = facing(name);
+    const ship = new THREE.Group();
+    ship.name = name;
+    ship.add(fitted);
+    return ship;
+}
+
+// Engine nozzles on a craft's stern, as fractions of its hull's width (u,
+// from the centre, + to starboard) and height (v, + up), with each nozzle's
+// radius as a share of the width, and how deep it is set into the stern (d, a
+// share of the length: a glow on the box's end would hang behind it and,
+// seen from an angle, beside it); measured from the models. A craft not
+// listed gets one glow in the middle of its stern.
+const ENGINES = {
+    ISD: [
+        { u: -0.206, v: -0.233, r: 0.043, d: 0.079 }, { u: 0, v: -0.233, r: 0.043, d: 0.079 }, { u: 0.206, v: -0.233, r: 0.043, d: 0.079 },
+        { u: -0.103, v: -0.14, r: 0.025, d: 0.054 }, { u: 0.103, v: -0.14, r: 0.025, d: 0.054 },
+        { u: -0.103, v: -0.317, r: 0.025, d: 0.054 }, { u: 0.103, v: -0.317, r: 0.025, d: 0.054 },
+    ],
+};
+const DEFAULT_ENGINE = [{ u: 0, v: 0, r: 0.06 }];
+
+let engineGlow = null;
+function engineTexture() {
+    // made on first use: tests that never light an engine need no texture
+    if (!engineGlow) engineGlow = glowTexture();
+    return engineGlow;
+}
+
+// glowing engines on a craft's stern (its +Z end), before it is placed or
+// turned; `scale` enlarges them (the galaxy map's tiny fleet)
+export function addEngines(ship, name, { scale = 1, color = 0x7fb0ff } = {}) {
+    const box = new THREE.Box3().setFromObject(ship);
+    const size = box.getSize(new THREE.Vector3());
+    const centre = box.getCenter(new THREE.Vector3());
+    const width = Math.max(size.x, size.z * 0.25);
+    const sprite = (tint, diameter, opacity, depthTest = true) => {
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: engineTexture(), color: tint, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity, depthTest,
+        }));
+        glow.scale.setScalar(diameter);
+        glow.userData.opacity = opacity;
+        return glow;
+    };
+    const engines = [];
+    (ENGINES[name] || DEFAULT_ENGINE).forEach(({ u, v, r, d = 0 }) => {
+        // just behind the nozzle's face
+        const at = new THREE.Vector3(centre.x + u * size.x, centre.y + v * size.y, box.max.z - (d - 0.006) * size.z);
+        const radius = r * width * scale;
+        const core = sprite(0xe8f2ff, radius * 2.6, 0.95);
+        // the halo blooms over the bell's rim (no depth test), so it is faded
+        // out by flickerEngines when the stern turns away from the camera
+        const halo = sprite(color, radius * 8, 0.9, false);
+        halo.userData.halo = true;
+        halo.renderOrder = 1;
+        core.position.copy(at);
+        halo.position.copy(at);
+        core.name = halo.name = 'ENGINE';
+        ship.add(halo, core);
+        engines.push(core, halo);
+    });
+    ship.userData.engines = engines;
+    return engines;
+}
+
+// how much of a ship's stern faces the camera: 1 from straight behind, 0 from abeam or ahead
+const stern = new THREE.Vector3(), toCamera = new THREE.Vector3(), place = new THREE.Vector3(), turn = new THREE.Quaternion();
+export function sternToward(ship, camera) {
+    ship.getWorldPosition(place);
+    ship.getWorldQuaternion(turn);
+    stern.set(0, 0, 1).applyQuaternion(turn);
+    toCamera.copy(camera.position).sub(place).normalize();
+    return THREE.MathUtils.clamp((stern.dot(toCamera) - 0.05) / 0.35, 0, 1);
+}
+
+// the engines' light wavers a little; with a camera, the halos show only
+// while it can see into the nozzles
+export function flickerEngines(ship, time, phase = 0, camera = null) {
+    const seen = camera ? sternToward(ship, camera) : 1;
+    (ship.userData.engines || []).forEach((glow, i) => {
+        const waver = 0.85 + Math.sin(time * 11 + phase + i * 1.9) * 0.1 + Math.sin(time * 23 + i) * 0.05;
+        glow.material.opacity = glow.userData.opacity * waver * (glow.userData.halo ? seen : 1);
+    });
+}
