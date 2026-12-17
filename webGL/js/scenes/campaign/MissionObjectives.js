@@ -22,7 +22,9 @@ export function getMissionScore() {
     return missionScore;
 }
 
-export default ({ config, playerDesignation }) => {
+export const OWN_SIDE_MESSAGE = 'YOU HAVE DESTROYED A CRAFT ON YOUR OWN SIDE';
+
+export default ({ config, playerDesignation, playerUserId = playerDesignation, playerFaction = 'IMPERIAL' }) => {
     const runId = ++latestRunId;
     missionScore = 0;
     const remainingEnemies = new Set(config.destroyDesignations);
@@ -33,6 +35,9 @@ export default ({ config, playerDesignation }) => {
     // they've made it back to dock at the ISD yet
     const remainingEscorts = new Set(config.escortDesignations);
     let missionEnded = false;
+    // what failed the mission, if anything did: the player still has to fly
+    // home and dock, and the ship they dock at can still be lost meanwhile
+    let failedBy = null;
 
     function checkComplete() {
         if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0) {
@@ -73,11 +78,28 @@ export default ({ config, playerDesignation }) => {
         }
     });
 
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation }) => {
-        if(runId !== latestRunId || missionEnded || !designation) return;
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, faction, killedBy }) => {
+        if(runId !== latestRunId || !designation) return;
+
+        // as the original tells the player (STRINGS.DAT 478)
+        if(killedBy === playerUserId && faction === playerFaction && designation !== playerDesignation) {
+            logMessage(OWN_SIDE_MESSAGE);
+            showToast(OWN_SIDE_MESSAGE);
+        }
+
+        // losing the dock ship after another failure still has to end the
+        // mission (MissionFailureManager): there is nothing left to dock at
+        if(missionEnded) {
+            if(designation === config.dockDesignation && failedBy && failedBy !== playerDesignation && failedBy !== designation) {
+                failedBy = designation;
+                EventBus.post(events.MISSION_FAILED, { reason: `${toDisplayName(designation)} was destroyed.`, designation });
+            }
+            return;
+        }
 
         if(designation === playerDesignation || protectedDesignations.has(designation)) {
             missionEnded = true;
+            failedBy = designation;
             const reason = designation === playerDesignation
                 ? "Your TIE Fighter was destroyed."
                 : `${toDisplayName(designation)} was destroyed.`;

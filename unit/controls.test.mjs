@@ -9,6 +9,7 @@ import FlyControls from '../webGL/js/controls/FlyControls.js';
 import InspectionManager from '../webGL/js/controls/InspectionManager.js';
 import DockingManager from '../webGL/js/controls/DockingManager.js';
 import { handling, PRESETS } from '../webGL/js/data/handling.js';
+import HUD from '../webGL/js/HUD/hud.js';
 
 // these test what happens, not how the ship handles: speed and turns at once
 Object.assign(handling, PRESETS.ARCADE);
@@ -164,6 +165,56 @@ test('right mouse launches a warhead, half a second apart, if the ship has any',
     assert.equal(element('mission-toast').textContent, 'NO WARHEADS FITTED');
 });
 
+test('the player cannot launch at a target too close, and is told so', t => {
+    const clock = controlClock(t);
+    const launched = [];
+    const system = { launch: ship => { ship.warheads--; launched.push(ship); return { type: 'MISSILE', quality: 0 }; } };
+    const { controls, click, hud, ships, fly, scene } = cockpit({ name: 'TIE_ADVANCED', warheads: 4, warheadType: 'MISSILE',
+        others: [{ designation: 'NEAR', z: -50 }] });
+    controls.setWarheadSystem(system);
+    hud.acquireNewTarget(ships[1]);
+    fly(1);
+    element('mission-toast').textContent = '';
+    click(2);
+    assert.equal(launched.length, 0);
+    assert.equal(element('mission-toast').textContent, 'TOO CLOSE TO LAUNCH');
+    ships[1].position.z = -300;
+    scene.updateMatrixWorld(true);
+    clock.advance(0.1); fly(1); click(2);
+    assert.equal(launched.length, 1);
+});
+
+test('the target computer holds a moving target steady, whatever the frame times, and shows it turning', () => {
+    const scene = new THREE.Scene();
+    const target = makeShip(scene, { designation: 'GOLD_TWO', size: 3, z: -100 });
+    target.scale.setScalar(0.25);
+    const camera = new THREE.PerspectiveCamera(60, 1, 1, 3000);
+    const hud = new HUD(null, camera);
+    hud.acquireNewTarget(target);
+    const centre = () => target.localToWorld(new THREE.Vector3());
+    const offAxis = () => new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).angleTo(centre().sub(camera.position));
+    hud.beforeDraw(0);
+    const distance = camera.position.distanceTo(centre());
+    assert.ok(distance > 1 && distance < 5, `${distance} off`);   // the whole ship in view, past the near plane
+
+    // flying fast, frames short and long
+    [0.004, 0.016, 0.006, 0.03, 0.011, 0.004, 0.02].forEach((seconds, i) => {
+        target.position.z -= 0.9 + i * 0.2;
+        hud.beforeDraw(seconds);
+        assert.ok(Math.abs(camera.position.distanceTo(centre()) - distance) < 1e-6);
+        assert.ok(offAxis() < 1e-6);
+    });
+
+    // a hard turn: the camera trails it round, then settles behind it again
+    target.rotation.y += Math.PI / 2;
+    hud.beforeDraw(1 / 60);
+    const behind = () => target.localToWorld(new THREE.Vector3(0, 0, 1)).sub(centre()).angleTo(camera.position.clone().sub(centre()));
+    assert.ok(behind() > 0.5, 'shows the turn');
+    for (let i = 0; i < 60; i++) hud.beforeDraw(1 / 60);
+    assert.ok(behind() < 0.3);
+    assert.ok(offAxis() < 1e-6);
+});
+
 test('T cycles through ships on the scope, and a lost target is replaced', t => {
     t.mock.method(console, 'log', () => {});
     const { controls, hud, ships } = cockpit({ others: [
@@ -173,6 +224,9 @@ test('T cycles through ships on the scope, and a lost target is replaced', t => 
     assert.equal(hud.getCurrentTarget(), two);
     controls.onKeyDown(KEY.T);
     assert.equal(hud.getCurrentTarget(), one);
+    controls.onKeyDown(KEY.T);
+    assert.equal(hud.getCurrentTarget(), two);   // round again, never to the player's own ship
+    controls.onKeyDown(KEY.T);
     bus.post('SHIP_DESTROYED', { userId: 'RED_ONE', designation: 'RED_ONE' });
     assert.equal(hud.getCurrentTarget(), two);
     bus.post('SHIP_DEPARTED', { designation: 'RED_TWO' });

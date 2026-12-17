@@ -145,7 +145,8 @@ EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	// the SHIP_DESTROYED sequence above takes it from here
 	if (designation === playerDesignation) return;
 
-	pendingFailureReason = reason;
+	// a mission that had already failed keeps its first reason
+	if (!pendingFailureReason) pendingFailureReason = reason;
 
 	// losing the ISD gets its own "no chance of rescue" toast from
 	// MissionFailureManager instead — there's nothing left to dock at

@@ -1,11 +1,15 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import FiniteStateMachine from "./FiniteStateMachine.js";
 import NpcControls from "../controls/NpcControls.js";
+import { flightOf, steerClear } from "../controls/pilot.js";
+import { perSecond } from "../data/handling.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
 import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack from "./warheadAttack.js";
+import { findPlayer, shipContact } from "./shipContact.js";
+import { firstHit } from "../utils/meshRaycast.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -54,16 +58,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return found;
     }
 
-    // faction alone isn't enough to single out the player — every ship gets a
-    // truthy userId (falling back to its designation), so only playerName
-    // (set solely on the player's own mesh) reliably identifies it
-    function getPlayer() {
-        let player = null;
-        scene.children.forEach(child => {
-            if(child.playerName) player = child;
-        });
-        return player;
-    }
+    const getPlayer = () => findPlayer(scene);
 
     function isAlive(mesh) {
         return !!mesh && mesh.hull > 0;
@@ -74,58 +69,30 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return meshA.position.distanceTo(meshB.position);
     }
 
-    // generic ship-to-ship collision avoidance (the ISD included) — same
-    // approach as FighterFSM's checkShipCollision/handleShipCollision
-    function checkShipCollision() {
-        const myBox = new THREE.Box3().setFromObject(modelGroup);
-        myBox.expandByScalar(-2);
+    function handleShipCollision() {
+        // pushed off whatever it touched (the ISD by its hull) and turned away
+        const away = shipContact(scene, modelGroup);
+        if(!away) return false;
 
-        let collision = false;
-        let collisionNormal = null;
-
-        scene.children.forEach(child => {
-            if(child === modelGroup) return;
-            if(!child.userId && !child.designation) return;
-            if(child.hull <= 0) return;
-
-            const otherBox = new THREE.Box3().setFromObject(child);
-            otherBox.expandByScalar(-2);
-
-            if(myBox.intersectsBox(otherBox)) {
-                const myCenter = new THREE.Vector3();
-                const otherCenter = new THREE.Vector3();
-                myBox.getCenter(myCenter);
-                otherBox.getCenter(otherCenter);
-                collisionNormal = new THREE.Vector3().subVectors(myCenter, otherCenter).normalize();
-                collision = true;
-            }
-        });
-
-        return { collision, collisionNormal };
+        modelGroup.position.addScaledVector(away, modelConfiguration.speed * 2);
+        steerClear(modelGroup, away, modelConfiguration.speed);
+        // and flies on, turning away: without this a ship pinned in a
+        // corner of a hull is only ever pushed, never steered out
+        fly(modelGroup.position);
+        return true;
     }
 
-    function handleShipCollision() {
-        const { collision, collisionNormal } = checkShipCollision();
-        if(!collision || !collisionNormal) return false;
-
-        modelGroup.position.addScaledVector(collisionNormal, modelConfiguration.speed * 2);
-
-        if(modelConfiguration.flight && modelConfiguration.flight.velocity) {
-            const v = modelConfiguration.flight.velocity;
-            const dot = v.dot(collisionNormal);
-            v.addScaledVector(collisionNormal, -2 * dot);
-            v.x += (Math.random() - 0.5) * 0.1;
-            v.z += (Math.random() - 0.5) * 0.1;
-            v.setLength(modelConfiguration.speed);
-        }
-
-        return true;
+    // one step of the player's flight model toward a point or ship, at a share
+    // of top speed
+    function fly(target, throttle = 1) {
+        modelConfiguration.throttle = throttle;
+        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, target);
     }
 
     // the escorted shuttle is the fixed intercept target — that's the whole
     // point of the run — so keep flying at and firing on it as long as it's
-    // alive. Only fall back to the player once the shuttle's gone, so the
-    // flight doesn't just idle with no target.
+    // alive. Once it is gone the flight escapes (escortLost); the player is
+    // only a stopgap for the step in between.
     function pickTarget() {
         const escort = getShipByDesignation(modelConfiguration.escortTarget);
         if(isAlive(escort)) return escort;
@@ -144,27 +111,52 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(!target || distanceTo(modelGroup, target) > FIRE_RANGE) return false;
 
         const matrix = new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation);
-        // the nose is -Z: bolts fly that way (LaserCannons), and flightUpdate
-        // turns the model so -Z faces its velocity. +Z here tested the tail
+        // the nose is -Z: bolts fly that way (LaserCannons), and so does the
+        // ship (pilot.js). +Z here tested the tail
         const forward = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
         // aim at the ship itself (its bounding-box centre), not its model origin
         const centre = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
         const toTarget = new THREE.Vector3().subVectors(centre, modelGroup.position).normalize();
 
-        return forward.dot(toTarget) > FIRE_COS_ANGLE;
+        return forward.dot(toTarget) > FIRE_COS_ANGLE && lineOfFireClear(target, forward);
+    }
+
+    // nothing else in the way of the bolts before the target: the transport
+    // the shuttle is docked with, a wingman. The target's hull is the end of
+    // the line; other ships are tested by their own hulls
+    const fireRay = new THREE.Raycaster();
+    const sphere = new THREE.Sphere();
+    function lineOfFireClear(target, forward) {
+        fireRay.set(modelGroup.position, forward);
+        const targetHit = firstHit(target, fireRay);
+        fireRay.far = targetHit ? targetHit.distance : distanceTo(modelGroup, target);
+        const blocked = scene.children.some(other => other !== target && other !== modelGroup
+            && other.userId && other.visible && other.hull > 0 && !other.jumping
+            && fireRay.ray.intersectsSphere(new THREE.Box3().setFromObject(other).getBoundingSphere(sphere))
+            && firstHit(other, fireRay));
+        fireRay.far = Infinity;
+        return !blocked;
+    }
+
+    // its job is over once the shuttle it is after is gone: it breaks off
+    // and escapes, rather than going on to whatever else is about
+    function escortLost() {
+        if(isAlive(getShipByDesignation(modelConfiguration.escortTarget))) return false;
+        fsm.transition('withdraw');
+        return true;
     }
 
     // a point continuing straight through/past the target's CURRENT position,
-    // fixed at the moment the attack run starts — flying at a fixed point
+    // fixed once the run is within PASS_RANGE of it — flying at a fixed point
     // beyond the target, rather than re-aiming at its live position every
     // frame, is what turns this into an actual strafing run. Chasing the
     // live position every frame (the old approach) degenerates into pure
     // pursuit, which just orbits tightly around a target that's slow or
     // stationary (e.g. the shuttle sitting docked) instead of passing by it.
-    function getAttackWaypoint(target) {
+    function getAttackWaypoint(target, through = target && target.position) {
         if(!target) return null;
 
-        const toTarget = new THREE.Vector3().subVectors(target.position, modelGroup.position);
+        const toTarget = new THREE.Vector3().subVectors(through, modelGroup.position);
         const dist = toTarget.length();
         toTarget.normalize();
 
@@ -201,6 +193,19 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const WITHDRAW_ARRIVE_THRESHOLD = 150;
 
     let attackWaypoint = null;
+
+    // where the target will be when this ship gets there, from how it moved
+    // since the last step
+    const PASS_RANGE = 120;
+    let tracked = null;   // { target, position } at the last step
+    function leadPoint(target, range) {
+        const motion = tracked && tracked.target === target
+            ? target.position.clone().sub(tracked.position) : new THREE.Vector3();
+        tracked = { target, position: target.position.clone() };
+        const speed = Math.max(flightOf(modelGroup, modelConfiguration.speed).speed, 0.01);
+        const steps = Math.min(range / speed, 600);   // no further ahead than 600 steps
+        return target.position.clone().addScaledVector(motion, steps);
+    }
     let egressWaypoint = null;
 
     fsm = new FiniteStateMachine({
@@ -211,7 +216,6 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         holding: {
             enter: () => {
                 console.log(`${modelGroup.designation} X-WING entering HOLDING — awaiting intercept order`);
-                modelConfiguration.flight = null;
             },
             update: () => {}
         },
@@ -229,23 +233,16 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         approach: {
             enter: () => {
                 console.log(`${modelGroup.designation} X-WING entering APPROACH`);
-                const anchor = getShipByDesignation(modelConfiguration.spawnTrigger);
-                if(anchor) {
-                    const initialVelocity = new THREE.Vector3()
-                        .subVectors(anchor.position, modelGroup.position)
-                        .normalize()
-                        .multiplyScalar(modelConfiguration.speed);
-                    modelConfiguration.flight = { velocity: initialVelocity, currentBank: 0 };
-                }
             },
             update: () => {
+                if(escortLost()) return;
                 if(handleShipCollision()) return;
 
                 const anchor = getShipByDesignation(modelConfiguration.spawnTrigger);
                 // (the transport may be gone, or have jumped out, by now)
                 if(!anchor || anchor.arrived === false) { fsm.transition("attack"); return; }
 
-                NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, anchor);
+                fly(anchor);
 
                 if(modelGroup.position.distanceTo(anchor.position) < APPROACH_ARRIVE_THRESHOLD) {
                     fsm.transition("attack");
@@ -256,28 +253,27 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         attack: {
             enter: () => {
                 console.log(`${modelGroup.designation} X-WING entering ATTACK`);
-                attackWaypoint = getAttackWaypoint(pickTarget());
-
-                // align the heading immediately instead of leaving it to
-                // flightUpdate's slow turn-rate to catch up — starting the
-                // run already aimed gives it room to fire before passing
-                if(attackWaypoint) {
-                    const initialVelocity = new THREE.Vector3()
-                        .subVectors(attackWaypoint, modelGroup.position)
-                        .normalize()
-                        .multiplyScalar(modelConfiguration.speed);
-                    modelConfiguration.flight = { velocity: initialVelocity, currentBank: 0 };
-                }
+                attackWaypoint = null;
+                tracked = null;
             },
             update: () => {
+                if(escortLost()) return;
                 if(handleShipCollision()) return;
 
                 const target = pickTarget();
                 if(!target) return;
 
-                if(!attackWaypoint) attackWaypoint = getAttackWaypoint(target);
+                const range = distanceTo(modelGroup, target);
+                // close in on where the target is going, then fly on through
+                // past it: a point fixed only now, so a stopped target is
+                // passed rather than circled, and a moving one is still caught
+                const lead = attackWaypoint ? null : leadPoint(target, range);
+                if(lead && range < PASS_RANGE) attackWaypoint = getAttackWaypoint(target, lead);
+                const aim = attackWaypoint || lead;
 
-                NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, attackWaypoint);
+                // 75% within range with warheads to launch, as in the original;
+                // full speed to catch up
+                fly(aim, modelGroup.warheads > 0 && range < FIRE_RANGE ? 0.75 : 1);
 
                 if(warheadAttack.update(target)) {
                     console.log(`${modelGroup.designation} X-WING warhead away at ${target.designation || target.name} — ${modelGroup.warheads} left`);
@@ -302,6 +298,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 egressWaypoint = getEgressWaypoint(pickTarget());
             },
             update: () => {
+                if(escortLost()) return;
                 if(handleShipCollision()) return;
 
                 if(!egressWaypoint) {
@@ -309,9 +306,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     return;
                 }
 
-                NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, egressWaypoint);
+                fly(egressWaypoint);
 
-                if(modelGroup.position.distanceTo(egressWaypoint) < EGRESS_ARRIVE_THRESHOLD) {
+                // far enough from where the target is now to turn back in: a
+                // moving target has left the egress point behind
+                if(modelGroup.position.distanceTo(egressWaypoint) < EGRESS_ARRIVE_THRESHOLD
+                    || distanceTo(modelGroup, pickTarget()) > EGRESS_RADIUS) {
                     fsm.transition("attack");
                 }
             }
@@ -334,25 +334,18 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // S-foils closed for the cruise back to the hyperspace point
                 wingsUp();
 
-                const home = modelConfiguration.position;
-                const target = new THREE.Vector3(home.x, home.y, home.z);
-                const initialVelocity = new THREE.Vector3()
-                    .subVectors(target, modelGroup.position)
-                    .normalize()
-                    .multiplyScalar(modelConfiguration.speed);
-                modelConfiguration.flight = { velocity: initialVelocity, currentBank: 0 };
             },
             update: () => {
                 if(handleShipCollision()) return;
 
                 const home = modelConfiguration.position;
                 const target = new THREE.Vector3(home.x, home.y, home.z);
-                NpcControls(scene, modelGroup, modelConfiguration, "flightUpdate", -1, cm, audio, laser, target);
+                fly(target);
 
                 if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) {
                     console.log(`${modelGroup.designation} X-WING departed — jumping to hyperspace`);
                     fsm.transition("jumping");
-                    hyperspace.depart(modelGroup, { speed: modelConfiguration.speed * 60 }, () => {
+                    hyperspace.depart(modelGroup, { speed: perSecond(flightOf(modelGroup, modelConfiguration.speed).speed) }, () => {
                         fsm.transition("departed");
                         EventBus.post(events.SHIP_DEPARTED, {
                             designation: modelGroup.designation,
@@ -367,9 +360,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         // gone for good — left on the targeting scope's exclusion list and
         // out of the render, same as a ship that hasn't hyperspaced in yet
         departed: {
-            enter: () => {
-                modelConfiguration.flight = null;
-            },
+            enter: () => {},
             update: () => {}
         },
 
@@ -399,7 +390,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         if(anchor) faceToward(modelGroup, anchor.position);
         fsm.transition('jumping');
         hyperspace.arrive(modelGroup, {
-            speed: modelConfiguration.speed * 60,
+            speed: perSecond(modelConfiguration.speed),
             delay: modelGroup.designation === 'RED_LEADER' ? 0 : 0.2 + Math.random() * 0.5,
         }, () => {
             // S-foils into attack position — same play-half-of-"Take 01" trick

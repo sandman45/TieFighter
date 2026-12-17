@@ -7,6 +7,7 @@ import {
 } from '../../data/warheadStats.js';
 import { sizeClassDivisor } from '../../data/shipStats.js';
 import { firstHit } from '../../utils/meshRaycast.js';
+import { FX_LAYER, glowTexture } from '../../utils/glow.js';
 
 // Concussion missiles and proton torpedoes in flight, for every ship in the
 // scene. Like LaserCannons it is a scene subject (update(elapsedTime)) and a
@@ -19,10 +20,18 @@ import { firstHit } from '../../utils/meshRaycast.js';
 // speed. Quality 0 (fired without a lock) flies straight, and so does a
 // warhead whose target is destroyed.
 
-const COLORS = {
-    MISSILE: 0xffaa33, ADV_MISSILE: 0xffaa33,
-    TORPEDO: 0x66aaff, ADV_TORPEDO: 0x66aaff,
+// How each looks: missiles an orange flare, torpedoes a larger blue ball,
+// both glowing (sizes are across, in game units; the TIE is 2 long) with an
+// exhaust trail fading behind them for TRAIL_STEPS steps.
+const LOOKS = {
+    MISSILE:     { color: 0xffaa33, glow: 2.4, trail: 2.2 },
+    ADV_MISSILE: { color: 0xffaa33, glow: 2.4, trail: 2.2 },
+    TORPEDO:     { color: 0x66aaff, glow: 3.6, trail: 2.4 },
+    ADV_TORPEDO: { color: 0x66aaff, glow: 3.6, trail: 2.4 },
 };
+const TRAIL_STEPS = 28;
+let glowMap = null;   // one texture for every warhead
+const glow = () => glowMap || (glowMap = glowTexture());
 const LAUNCH_OFFSET_SIDE = 0.6;     // launchers sit either side of the nose
 const LAUNCH_OFFSET_AHEAD = 1.5;
 const OUT_OF_PLAY = 5000;           // distance from the origin past which a warhead is dropped
@@ -38,16 +47,63 @@ function rightOf(mesh) {
     return new THREE.Vector3(1, 0, 0).applyMatrix4(matrix).normalize();
 }
 
+function lookOf(type) {
+    return LOOKS[type] || { color: 0xffffff, glow: 2.4, trail: 2.2 };
+}
+
+// a white-hot core in a glow of the warhead's colour; the glow is drawn
+// on the effects layer, which the target computer does not show
 function makeMesh(type) {
-    const color = COLORS[type] || 0xffffff;
+    const look = lookOf(type);
     const torpedo = type === 'TORPEDO' || type === 'ADV_TORPEDO';
-    // torpedoes are glowing balls of energy, missiles small streaks
     const geometry = torpedo
         ? new THREE.SphereBufferGeometry(0.35, 12, 8)
-        : new THREE.CylinderBufferGeometry(0.08, 0.08, 0.9, 6).rotateX(Math.PI / 2);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
+        : new THREE.CylinderBufferGeometry(0.1, 0.1, 1.1, 6).rotateX(Math.PI / 2);
+    const core = new THREE.Color(look.color).lerp(new THREE.Color(0xffffff), 0.6);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: core }));
     mesh.name = 'WARHEAD';
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glow(), color: look.color, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false,
+    }));
+    halo.scale.setScalar(look.glow);
+    halo.layers.set(FX_LAYER);
+    mesh.add(halo);
     return mesh;
+}
+
+// the exhaust: the warhead's last TRAIL_STEPS positions, newest first, as
+// glowing points that fade to nothing (additive, so black is invisible)
+function makeTrail(type, position) {
+    const look = lookOf(type);
+    const color = new THREE.Color(look.color);
+    const positions = new Float32Array(TRAIL_STEPS * 3);
+    const colors = new Float32Array(TRAIL_STEPS * 3);
+    for (let i = 0; i < TRAIL_STEPS; i++) {
+        position.toArray(positions, i * 3);
+        const fade = (1 - i / TRAIL_STEPS) ** 1.5 * 0.8;
+        colors.set([color.r * fade, color.g * fade, color.b * fade], i * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const trail = new THREE.Points(geometry, new THREE.PointsMaterial({
+        map: glow(), size: look.trail, vertexColors: true, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false,
+    }));
+    trail.name = 'WARHEAD_TRAIL';
+    trail.frustumCulled = false;   // its points move every step; its bounds never do
+    trail.layers.set(FX_LAYER);
+    return trail;
+}
+
+// one step of exhaust: everything moves back a place and head is the newest
+function advanceTrail(trail, head) {
+    const attribute = trail.geometry.attributes.position;
+    attribute.array.copyWithin(3, 0, (TRAIL_STEPS - 1) * 3);
+    head.toArray(attribute.array, 0);
+    attribute.needsUpdate = true;
 }
 
 // The point on the target a warhead steers for, in the target's own space so
@@ -122,6 +178,7 @@ function alive(target) {
 
 export default (scene, audio) => {
     const active = [];
+    const fading = [];   // trails of warheads that are gone, burning out: { trail, at, steps }
     let lastTime = null;
 
     // launch one warhead from shooter. target and quality come from the lock:
@@ -145,10 +202,12 @@ export default (scene, audio) => {
         mesh.position.copy(position);
         mesh.lookAt(position.clone().add(direction));
         scene.add(mesh);
+        const trail = makeTrail(type, position);
+        scene.add(trail);
 
         const speed = warheadSpeed(type);
         const warhead = {
-            type, mesh, direction,
+            type, mesh, trail, direction,
             previous: position.clone(),
             speed, launchSpeed: speed,
             quality: target ? quality : 0,
@@ -195,18 +254,33 @@ export default (scene, audio) => {
         }
     }
 
+    // the warhead goes at once; its trail shrinks into where it ended
     function remove(warhead) {
         scene.remove(warhead.mesh);
         warhead.mesh.geometry.dispose();
         warhead.mesh.material.dispose();
+        warhead.mesh.children.forEach(child => child.material.dispose());
+        fading.push({ trail: warhead.trail, at: warhead.mesh.position.clone(), steps: TRAIL_STEPS });
         const index = active.indexOf(warhead);
         if (index !== -1) active.splice(index, 1);
+    }
+
+    function burnOut() {
+        fading.slice().forEach(left => {
+            advanceTrail(left.trail, left.at);
+            if (--left.steps > 0) return;
+            scene.remove(left.trail);
+            left.trail.geometry.dispose();
+            left.trail.material.dispose();
+            fading.splice(fading.indexOf(left), 1);
+        });
     }
 
     function update(elapsedTime) {
         const dt = lastTime === null ? 0 : Math.max(0, elapsedTime - lastTime);
         lastTime = elapsedTime;
 
+        burnOut();
         active.slice().forEach(warhead => {
             warhead.life -= dt;
             if (warhead.life <= 0 || warhead.mesh.position.length() > OUT_OF_PLAY) {
@@ -217,6 +291,7 @@ export default (scene, audio) => {
             warhead.previous.copy(warhead.mesh.position);
             warhead.mesh.position.addScaledVector(warhead.direction, warhead.speed);
             warhead.mesh.lookAt(warhead.mesh.position.clone().add(warhead.direction));
+            advanceTrail(warhead.trail, warhead.mesh.position);
         });
     }
 
@@ -225,7 +300,9 @@ export default (scene, audio) => {
     // cannot step through a fighter. Fighter-sized targets are hit when the
     // segment enters their bounding box (a proximity fuse); capital ships
     // need the segment to meet their actual hull, so a torpedo can fly past
-    // the ISD's wedge-shaped flanks.
+    // the ISD's wedge-shaped flanks. So does any ship that is not the
+    // warhead's target: a missile at the shuttle docked beside a transport
+    // must not go off in the empty corners of the transport's box.
     function checkCollision(mesh) {
         if (!mesh || !mesh.userId || !(mesh.hull > 0)) return { collision: false };
 
@@ -259,7 +336,7 @@ export default (scene, audio) => {
                 if (!entry || entry.distanceTo(start) > length) continue;
 
                 hitPoint = entry;
-                if (sizeClassDivisor(mesh.name) > 1) {
+                if (sizeClassDivisor(mesh.name) > 1 || warhead.target !== mesh) {
                     const raycaster = new THREE.Raycaster(start, direction, 0, length + 0.5);
                     const hit = firstHit(mesh, raycaster);
                     if (!hit) continue;
@@ -273,6 +350,7 @@ export default (scene, audio) => {
                 hitPoint,
                 damage: warheadDamage(warhead.type, mesh.name),
                 shooterName: warhead.shooterName,
+                shooterId: warhead.shooterId,
             };
             remove(warhead);
             return result;

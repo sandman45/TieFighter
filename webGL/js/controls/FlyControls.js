@@ -6,10 +6,10 @@ import eventBus from "../eventBus/EventBus.js";
 import eventBusEvents from "../eventBus/events.js";
 import PowerSystem from "./PowerSystem.js";
 import { logMessage, showToast } from "../HUD/hud.js";
-import { createWarheadLock } from "../sceneSubjects/weapons/WarheadLock.js";
+import { createWarheadLock, tooCloseToLaunch } from "../sceneSubjects/weapons/WarheadLock.js";
 import { WARHEADS } from "../data/warheadStats.js";
-import { handling, stepSeconds } from "../data/handling.js";
-import { BASE_ROLL_SPEED } from "../data/shipStats.js";
+import { handling } from "../data/handling.js";
+import { easing, gainSpeed, steer, turn } from "./flight.js";
 
 // shortest gap between two warhead launches (a design choice: the original's
 // launcher reload time is not established)
@@ -19,9 +19,6 @@ const WARHEAD_RELOAD_MS = 500;
 const KNOCK_FADE = 0.94;
 const TUMBLE_FRAMES = 70;
 const LEAN_SECONDS = 0.35;     // for the model to lean into a turn, or come level
-
-// the share of the way to go in one step to be nearly (95%) there in `seconds`
-const easing = seconds => (seconds > 0 ? 1 - Math.exp(-3 * stepSeconds() / seconds) : 1);
 
 function bind( scope, fn ) {
     return function () {
@@ -246,33 +243,20 @@ export default class FlyControls {
         if(speedEl) speedEl.textContent = this.speed.toFixed(1);
     };
 
-    // the ship gathers and loses speed toward the throttle, as in the original:
-    // it pulls harder the further the throttle is open
+    // the ship gathers and loses speed toward the throttle (flight.js)
     updateSpeed = () => {
         const top = this.topSpeed(), before = this.speed.toFixed(1);
         if(this.throttle > top) this.setThrottle(top);
-        if(this.speed < this.throttle) {
-            const pull = handling.accelerate > 0
-                ? top * stepSeconds() / handling.accelerate * (0.25 + 0.75 * this.throttle / top) : Infinity;
-            this.speed = Math.min(this.throttle, this.speed + pull);
-        } else if(this.speed > this.throttle) {
-            const slower = handling.brake > 0 ? this.speed * 0.5 ** (stepSeconds() / handling.brake) : 0;
-            this.speed = Math.max(this.throttle, slower < top * 0.01 ? 0 : slower);
-        }
+        this.speed = gainSpeed(this.speed, this.throttle, top);
         if(this.speed.toFixed(1) !== before) this.updateThrottleReadout();
     };
 
-    // the angles to turn through this step, about the ship's own axes
+    // the angles to turn through this step, about the ship's own axes; with
+    // bank, the player's ship also rolls as it turns
     updateSteering = () => {
-        this.steering.lerp(this.rotationVector, easing(handling.ease));
-        // the craft's agility, against the TIE/ln's
-        const step = THREE.MathUtils.degToRad(stepSeconds() * this.rollSpeed / BASE_ROLL_SPEED);
-        const left = this.steering.y * handling.turn * step;
-        return {
-            pitch: this.steering.x * handling.climb * step,
-            yaw: left,
-            roll: this.steering.z * handling.roll * step + left * handling.bank,
-        };
+        const angles = steer(this.steering, this.rotationVector, this.rollSpeed);
+        angles.roll += angles.yaw * handling.bank;
+        return angles;
     };
 
     // tips the model, not the ship: the way it flies and shoots is unchanged
@@ -411,8 +395,9 @@ export default class FlyControls {
         // ships flagged arrived:false (e.g. interceptors waiting to "hyperspace
         // in" — see InterceptorFSM/ModelLoader) aren't on the targeting scope
         // yet. Every existing ship type defaults to arrived:true, so this is a
-        // no-op filter for anything that doesn't opt into the flag.
-        const targetable = this.ships.filter(ship => ship.arrived !== false);
+        // no-op filter for anything that doesn't opt into the flag. Never the
+        // player's own ship.
+        const targetable = this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
         if(targetable.length > -1){
             const currentTargetIndex = targetable.indexOf(this.hud.getCurrentTarget());
             let nextTargetIndex = targetable.indexOf(targetable[currentTargetIndex-1]);
@@ -498,9 +483,18 @@ export default class FlyControls {
         }
         const now = performance.now();
         if(now - this._lastWarheadLaunch < WARHEAD_RELOAD_MS) return;
+
+        // no launching at a target this close (warheadStats minLaunchRange)
+        const target = this.warheadLock.getTarget();
+        if(tooCloseToLaunch(mesh, target)) {
+            if(now - this._noWarheadNotice > 2000) {
+                this._noWarheadNotice = now;
+                showToast('TOO CLOSE TO LAUNCH', 2000);
+            }
+            return;
+        }
         this._lastWarheadLaunch = now;
 
-        const target = this.warheadLock.getTarget();
         const quality = this.warheadLock.quality();
         const warhead = this.warheadSystem.launch(mesh, quality > 0 ? target : null, quality);
         if(!warhead) return;
@@ -590,9 +584,7 @@ export default class FlyControls {
             this.autoForward = false;
         }
 
-        const { pitch, yaw, roll } = this.updateSteering();
-        this.tmpQuaternion.set( pitch / 2, yaw / 2, roll / 2, 1 ).normalize();
-        this.object.quaternion.multiply( this.tmpQuaternion );
+        turn(this.object, this.updateSteering());
         this.updateKnock();
         this.updateLean();
 

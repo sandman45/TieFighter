@@ -12,6 +12,9 @@ import FlybySounds from '../webGL/js/sceneSubjects/FlybySounds.js';
 import FighterFSM from '../webGL/js/ai/FighterFSM.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import ShuttleFSM from '../webGL/js/ai/ShuttleFSM.js';
+import { findPlayer, shipContact } from '../webGL/js/ai/shipContact.js';
+import { flightOf } from '../webGL/js/controls/pilot.js';
+import { stepSeconds } from '../webGL/js/data/handling.js';
 
 const roster = [...campaign.missionOne.imperials, ...campaign.missionOne.rebels];
 const fromRoster = designation => JSON.parse(JSON.stringify(roster.find(ship => ship.designation === designation)));
@@ -61,20 +64,52 @@ test('ships move along their nose and stop where something is in the way', () =>
     assert.deepEqual(bumps, [{ target: 'floor-border', source: 'X_WING' }]);
 });
 
-test('AI flight turns the nose onto the flight path and reaches its target', () => {
+test('AI ships fly at the throttle asked for and reach their target', () => {
     const scene = new THREE.Scene();
-    const ship = makeShip(scene), config = { speed: 1, rollSpeed: 0.009 };
+    const ship = makeShip(scene), config = { speed: 1, rollSpeed: 0.009, throttle: 0.5 };
     const target = new THREE.Vector3(300, 100, -1200);
     let nearest = Infinity;
-    for (let frame = 0; frame < 2000 && nearest > 20; frame++) {
-        NpcControls(scene, ship, config, 'flightUpdate', -1, open, null, null, target);
-        scene.updateMatrixWorld(true);
+    for (let t = 0; t < 60 && nearest > 20; t += stepSeconds()) {
+        NpcControls(scene, ship, config, 'fly', -1, open, null, null, target);
         nearest = Math.min(nearest, ship.position.distanceTo(target));
-        const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
-        assert.ok(nose.angleTo(config.flight.velocity) < 0.01, `frame ${frame}`);
-        assert.ok(config.flight.velocity.length() <= 1 + 1e-9);
     }
     assert.ok(nearest <= 20, `got within ${nearest}`);
+    assert.ok(Math.abs(flightOf(ship).speed - 0.5) < 0.01, `at ${flightOf(ship).speed}`);
+});
+
+test('the AI finds the player by name, not by side', () => {
+    const scene = new THREE.Scene();
+    const player = makeShip(scene, { designation: 'ALPHA_ONE', faction: 'IMPERIAL', playerName: 'PLAYER1' });
+    makeShip(scene, { name: 'ISD', designation: 'VICTORIOUS', faction: 'IMPERIAL' });
+    makeShip(scene, { name: 'SHUTTLE', designation: 'TYDERIAN', faction: 'IMPERIAL' });
+    assert.equal(findPlayer(scene), player);
+});
+
+test('fighters touch a big ship where its hull is, not anywhere in its box', () => {
+    const scene = new THREE.Scene();
+    // a slab tilted 45 degrees: its box is mostly empty, as a Star Destroyer's is
+    const big = makeShip(scene, { name: 'ISD', designation: 'VICTORIOUS', size: 1 });
+    big.children[0].geometry = new THREE.BoxBufferGeometry(400, 10, 400);
+    big.children[0].rotation.x = Math.PI / 4;
+    const fighter = makeShip(scene, { designation: 'GOLD_LEADER', size: 8, y: 100, z: -40 });
+    scene.updateMatrixWorld(true);
+    assert.equal(shipContact(scene, fighter), null, 'deep in the box, far from the hull');
+
+    // just above the slab, on its upper face
+    const face = new THREE.Vector3(0, 1, 1).normalize();
+    fighter.position.copy(face.clone().multiplyScalar(6.5)).add(new THREE.Vector3(30, 0, 0));
+    scene.updateMatrixWorld(true);
+    const away = shipContact(scene, fighter);
+    assert.ok(away && away.angleTo(face) < 0.8, `pushed ${away && away.toArray()}`);
+    // the shuttle flies into its Star Destroyer's hangar: it passes through
+    assert.equal(shipContact(scene, fighter, [big]), null);
+
+    // small ships still go by their boxes
+    const other = makeShip(scene, { designation: 'GOLD_TWO', size: 8, x: 33, y: 4.6, z: 4.6 });
+    big.visible = false;
+    const fromOther = shipContact(scene, fighter);
+    assert.ok(fromOther && fromOther.x < -0.5, `pushed ${fromOther && fromOther.toArray()}`);
+    assert.equal(shipContact(scene, other).x > 0.5, true);
 });
 
 function fighter(t, Fsm, designation) {
@@ -83,6 +118,7 @@ function fighter(t, Fsm, designation) {
     const config = fromRoster(designation);
     makeShip(scene, { name: 'ISD', designation: 'VICTORIOUS', faction: 'IMPERIAL', size: 60 });
     makeShip(scene, { name: 'TRANSPORT', designation: 'TRANSPORT_A', faction: 'NEUTRAL', size: 20, x: 900 });
+    const shuttle = makeShip(scene, { name: 'SHUTTLE', designation: 'TYDERIAN', faction: 'IMPERIAL', size: 6, y: 50 });
     const start = new THREE.Vector3(-800, 0, -850);
     Object.assign(config, { position: start.clone() });
     const ship = makeShip(scene, { name: config.name, designation, x: start.x, y: start.y, z: start.z, arrived: !config.spawnTrigger });
@@ -93,7 +129,7 @@ function fighter(t, Fsm, designation) {
         collisionManager: CollisionManager([]), laser: { fire: (...shot) => shots.push(shot) }, wingsUp() {}, wingsDown() {},
     });
     const fly = seconds => world.run(seconds, () => fsm.update(), ship, start);
-    return { ...world, ship, start, fsm, fly, shots };
+    return { ...world, ship, start, fsm, fly, shots, shuttle };
 }
 
 test('a Y-wing streaks in, and retreats to hyperspace when its leader falls', t => {
@@ -106,7 +142,24 @@ test('a Y-wing streaks in, and retreats to hyperspace when its leader falls', t 
     streakedAway(fly(4));
     assert.equal(fsm.state, 'departed');
     assert.deepEqual(departed.map(ship => ship.designation), ['GOLD_TWO']);
-    assert.equal(scene.children.length, 3);   // streaks and flashes are cleaned up
+    assert.equal(scene.children.length, 4);   // streaks and flashes are cleaned up
+});
+
+test('Y-wings jump out once the Star Destroyer they attack is destroyed', t => {
+    const departed = record('SHIP_DEPARTED');
+    const { scene, ship, fsm, fly } = fighter(t, FighterFSM, 'GOLD_THREE');
+    fly(20);
+    assert.ok(['attack', 'evade', 'returnToAttack', 'form'].includes(fsm.state), fsm.state);
+    const isd = scene.children.find(child => child.name === 'ISD');
+    isd.hull = 0;
+    scene.remove(isd);
+    const before = ship.position.clone();
+    fly(0.5);   // each waits 0.8 s or more before jumping
+    assert.equal(fsm.state, 'withdraw');
+    assert.ok(ship.position.distanceTo(before) > 5, 'keeps flying, not sat still');
+    fly(8);
+    assert.equal(fsm.state, 'departed');
+    assert.deepEqual(departed.map(post => post.designation), ['GOLD_THREE']);
 });
 
 test('a Y-wing closes on the Star Destroyer', t => {
@@ -126,6 +179,84 @@ test('an X-wing waits out of sight for the transport to be identified, and leave
     bus.post('SHUTTLE_DOCKED', { designation: 'TYDERIAN' });
     streakedAway(fly(4));
     assert.equal(fsm.state, 'departed');
+});
+
+test('X-wings run down the shuttle on its way home and fire on it', t => {
+    t.mock.method(console, 'log', () => {});
+    const world = fighter(t, InterceptorFSM, 'RED_TWO');
+    const { fsm, ship, shots } = world;
+    const { shuttle } = world;
+    shuttle.position.set(-200, 0, -500);
+    bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_A' });
+    world.run(5, () => fsm.update());
+    fsm.transition('attack');   // (its approach leg, to the transport, is not the point here)
+    // the shuttle heads for home at its speed in the mission, 0.2 a step
+    let nearest = Infinity, passes = 0, wasClose = false;
+    world.run(120, () => {
+        shuttle.position.x -= 0.2;
+        fsm.update();
+        const range = ship.position.distanceTo(shuttle.position);
+        nearest = Math.min(nearest, range);
+        if (range < 60 && !wasClose) passes++;
+        wasClose = range < 60;
+    });
+    assert.ok(nearest < 40, `came within ${nearest}`);
+    assert.ok(passes >= 2, `${passes} passes`);
+    assert.ok(shots.length > 0, 'fired');
+});
+
+test('X-wings escape once the shuttle is destroyed', t => {
+    t.mock.method(console, 'log', () => {});
+    const { fsm, fly, scene, shuttle } = fighter(t, InterceptorFSM, 'RED_TWO');
+    bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_A' });
+    fly(5);
+    assert.equal(fsm.state, 'approach');
+    shuttle.hull = 0;
+    scene.remove(shuttle);
+    fly(0.1);
+    assert.ok(['withdraw', 'jumping'].includes(fsm.state), fsm.state);   // (its jump point is close by)
+    streakedAway(fly(30));
+    assert.equal(fsm.state, 'departed');
+});
+
+test('X-wings hold their fire while another ship is in the way', t => {
+    t.mock.method(console, 'log', () => {});
+    const { fsm, ship, shots, scene, shuttle, run } = fighter(t, InterceptorFSM, 'RED_TWO');
+    bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_A' });
+    run(5, () => fsm.update());
+    fsm.transition('attack');
+    const transport = scene.children.find(child => child.designation === 'TRANSPORT_A');
+    // the shuttle ahead, the transport between: then the transport moved aside
+    const volley = besideBy => {
+        shots.length = 0;
+        shuttle.position.set(500, 300, 0);
+        transport.position.set(500 + besideBy, 300, 150);
+        ship.position.set(500, 300, 300);
+        ship.quaternion.identity();
+        scene.updateMatrixWorld(true);
+        run(1, () => fsm.update());
+        return shots.length;
+    };
+    assert.equal(volley(0), 0);
+    assert.ok(volley(200) > 0);
+});
+
+test('Y-wings break away from the hull and fly out before turning back in', t => {
+    t.mock.method(console, 'log', () => {});
+    const { ship, fly, scene } = fighter(t, FighterFSM, 'GOLD_LEADER');
+    const isd = scene.children.find(child => child.name === 'ISD');
+    let nearest = Infinity, outAfter = 0;
+    fly(5);
+    run: for (let second = 0; second < 240; second++) {
+        fly(1);
+        const range = ship.position.distanceTo(isd.position);
+        if (range < nearest) { nearest = range; outAfter = 0; }
+        outAfter = Math.max(outAfter, range);
+        if (nearest < 200 && outAfter > 500) break run;
+    }
+    assert.ok(nearest < 200, `came within ${nearest}`);
+    assert.ok(nearest > 30, 'never inside the hull');
+    assert.ok(outAfter > 500, `then out to ${outAfter}`);
 });
 
 function convoy(t) {
@@ -182,16 +313,21 @@ function shuttleRun(t, loseAt) {
     });
     shuttle.rotation.y = 3.15;
     const docked = record('SHUTTLE_DOCKED'), left = record('SHUTTLE_LEFT_TRANSPORT');
+    const config = fromRoster('TYDERIAN');
     const fsm = ShuttleFSM({
-        scene, modelGroup: shuttle, modelConfiguration: fromRoster('TYDERIAN'),
+        scene, modelGroup: shuttle, modelConfiguration: config,
         collisionManager: open, audio: silentAudio, laser: {}, wingsUp() {}, wingsDown() {},
     });
     bus.post('TARGET_IDENTIFIED', { designation: 'TRANSPORT_A' });
-    let lost = false, boarded = false;
+    let lost = false, boarded = false, riseSpeed = null;
+    const throttles = [];   // on the way to the transport, each change of throttle
     for (let frame = 0; frame < 60 * 600 && docked.length === 0; frame++) {
         clock.advance(1 / 60);
+        const before = fsm.state;
         fsm.update();
         shuttle.updateMatrixWorld(true);
+        if (!boarded && ['depart', 'return'].includes(fsm.state) && throttles.at(-1) !== config.throttle) throttles.push(config.throttle);
+        if (riseSpeed === null && before !== 'rise' && fsm.state === 'rise') riseSpeed = flightOf(shuttle).speed;
         if (fsm.state === 'docked') boarded = true;
         const stage = fsm.state + (boarded && fsm.state !== 'docked' ? ' after boarding' : '');
         if (!lost && stage === loseAt) {
@@ -200,8 +336,17 @@ function shuttleRun(t, loseAt) {
             scene.remove(transport);
         }
     }
-    return { lost, docked: docked.length, left: left.length, cargo: shuttle.cargo, fromISD: shuttle.position.distanceTo(isd.position) };
+    return { lost, docked: docked.length, left: left.length, cargo: shuttle.cargo, fromISD: shuttle.position.distanceTo(isd.position),
+        throttles, riseSpeed, up: new THREE.Vector3(0, 1, 0).applyQuaternion(shuttle.quaternion) };
 }
+
+test('the shuttle comes in to dock as in the original: full speed, half, a quarter, then stopped and level', t => {
+    t.mock.method(console, 'log', () => {});
+    const run = shuttleRun(t, null);
+    assert.deepEqual(run.throttles, [1, 0.5, 0.25]);
+    assert.equal(run.riseSpeed, 0);
+    assert.ok(run.up.y > 0.999, `docked with up ${run.up.toArray()}`);
+});
 
 for (const loseAt of [null, 'lower', 'turnToDepart', 'depart', 'return', 'slowDown', 'rise', 'docked',
     'lower after boarding', 'turnToDepart after boarding', 'depart after boarding', 'return after boarding']) {

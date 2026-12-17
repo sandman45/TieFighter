@@ -1,4 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { flyToward } from './pilot.js';
 
 export default (scene, gameObjMesh, config, command, direction, collisionManager, audio, laser, target) => {
     let collision = false;
@@ -21,8 +22,14 @@ export default (scene, gameObjMesh, config, command, direction, collisionManager
         lookAtTarget(gameObjMesh, target, config);
     } else if(command === "moveForward") {
         collision = moveForward(gameObjMesh, config, collisionManager);
-    }  else if(command === "flightUpdate") {
-        collision = flightUpdate(gameObjMesh, config, target, collisionManager);
+    } else if(command === "fly") {
+        // fighters and the shuttle: the flight model the player flies (pilot.js), at
+        // config.throttle (share of top speed, default full)
+        if(target) {
+            const point = target.isVector3 ? target : target.position;
+            collision = flyToward(gameObjMesh, point, { top: config.speed, agility: config.rollSpeed || 0.009,
+                throttle: config.throttle === undefined ? 1 : config.throttle, collisionManager });
+        }
     }
 
     return collision;
@@ -101,105 +108,6 @@ function moveToward(mesh, config, target, collisionManager) {
     }
     return collision;
 }
-
-/**
- * flightUpdate
- * physically-based flight with momentum and visual banking.
- * Call every frame — updates velocity, rotation and position in one step.
- *
- * Expects config.flight to be initialised (done automatically on first call).
- */
-function flightUpdate(mesh, config, target, collisionManager) {
-    if(!target) return false;
-
-    // initialise flight state on first call
-    if(!config.flight) {
-        // start velocity along current mesh facing direction: the nose, -Z
-        // (below, the model is turned so -Z faces the velocity; starting
-        // along +Z made the ship flip round whenever its flight state reset)
-        const initMatrix = new THREE.Matrix4().extractRotation(mesh.matrix);
-        const initForward = new THREE.Vector3(0, 0, -1).applyMatrix4(initMatrix);
-        config.flight = {
-            velocity: initForward.multiplyScalar(config.speed),
-            currentBank: 0,
-        };
-    }
-
-    const f = config.flight;
-    const targetPos = target.isVector3 ? target : target.position.clone();
-
-    // desired direction toward target
-    const desired = new THREE.Vector3()
-        .subVectors(targetPos, mesh.position)
-        .normalize();
-
-    // agility is derived from the ship's rollSpeed — the same per-ship-type value
-    // FlyControls uses for the player — so an AI-flown ship steers/banks/accelerates
-    // at a rate consistent with how the player would fly that same craft.
-    const BASE_ROLL_SPEED = 0.009;
-    const agility   = (config.rollSpeed || BASE_ROLL_SPEED) / BASE_ROLL_SPEED;
-
-    const TURN_RATE  = config.turnRate || 0.006 * agility; // wide sweeping arcs, scaled by agility
-    const BANK_RATE  = 0.05 * agility;
-    const MAX_BANK   = THREE.MathUtils.clamp(0.4 * agility, 0.2, 0.6);
-    const ACCEL_RATE = 0.02 * agility;
-    const SPEED      = config.speed;
-
-    // gently steer velocity toward desired direction
-    const newVelocity = f.velocity.clone().lerp(
-        desired.clone().multiplyScalar(SPEED),
-        TURN_RATE
-    );
-    const currentLen = newVelocity.length();
-    const targetLen = THREE.MathUtils.lerp(currentLen, SPEED, ACCEL_RATE); // gradual acceleration
-    newVelocity.setLength(Math.min(targetLen, SPEED));
-    f.velocity.copy(newVelocity);
-
-    // Orientation from the velocity, so the nose (-Z, where the bolts go)
-    // points exactly along the flight path. Yaw, then pitch, then bank are
-    // applied about the ship's own axes (Euler order YXZ) and converted into
-    // the mesh's own rotation order. Setting rotation.x directly, as this did
-    // before, pitched about the world X axis after the yaw: nose-down when
-    // climbing toward -Z and a roll instead of a pitch along X, so shots went
-    // off the flight path whenever a ship climbed or dived.
-    const flatLength = Math.hypot(f.velocity.x, f.velocity.z);
-    if(flatLength > 0.001) {
-        f.yaw = Math.atan2(f.velocity.x, f.velocity.z) + Math.PI;
-    } else {
-        // not moving sideways (e.g. the shuttle parked or turned by a tween):
-        // keep whatever heading the ship already has
-        f.yaw = mesh.rotation.y;
-    }
-    // stop short of vertical, where yaw is undefined
-    const pitch = THREE.MathUtils.clamp(Math.atan2(f.velocity.y, flatLength), -1.4, 1.4);
-
-    // banking into the turn: the turn's sideways component, from the old
-    // nose (-Z) to the new velocity
-    const oldForward = new THREE.Vector3(0, 0, -1)
-        .applyMatrix4(new THREE.Matrix4().extractRotation(mesh.matrix));
-    const cross = new THREE.Vector3().crossVectors(oldForward, f.velocity.clone().normalize());
-    const targetBank = cross.y * MAX_BANK * 3;
-    f.currentBank += (targetBank - f.currentBank) * BANK_RATE;
-    f.currentBank = THREE.MathUtils.clamp(f.currentBank, -MAX_BANK, MAX_BANK);
-
-    const orientation = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(pitch, f.yaw, f.currentBank, 'YXZ'));
-    mesh.rotation.setFromQuaternion(orientation, mesh.rotation.order);
-
-    // move
-    const tPosition = mesh.position.clone().add(f.velocity);
-    let collision = false;
-    if(collisionManager) {
-        collision = collisionManager.checkCollision({ position: tPosition, name: mesh.name });
-    }
-    if(!collision) {
-        mesh.position.add(f.velocity);
-    }
-
-    return collision;
-}
-
-
 
 /**
  * lookAtTarget

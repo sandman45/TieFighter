@@ -105,7 +105,8 @@ export default (scene, config, collisionManager, audio) => {
                 collision: true,
                 name: 'Laser-hit',
                 hitPoint: strike.point.clone(),
-                shooterName: bolt.shooterName
+                shooterName: bolt.shooterName,
+                shooterId: bolt.shooterId,
             };
         }
         return { collision: false };

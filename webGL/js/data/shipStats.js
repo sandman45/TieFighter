@@ -98,6 +98,11 @@ export function laserDamage(shooterName) {
 const SIZE_CLASS = { ISD: 4, TRANSPORT: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
+// the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
+export function sizeClass(name) {
+    return SIZE_CLASS[name] || 0;
+}
+
 // what any hit on a craft of this type is divided by (lasers and warheads alike)
 export function sizeClassDivisor(targetName) {
     return CLASS_DIVISOR[SIZE_CLASS[targetName]] || 1;

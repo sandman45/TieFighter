@@ -97,7 +97,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     if(campaignConfiguration.objectives) {
         MissionObjectives({
             config: campaignConfiguration.objectives,
-            playerDesignation: campaignConfiguration.player.designation
+            playerDesignation: campaignConfiguration.player.designation,
+            playerUserId: playerShip.mesh.userId,
+            playerFaction: campaignConfiguration.player.faction,
         });
 
         const dockTarget = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.dockDesignation);
@@ -228,7 +230,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         const height = document.getElementById('targetComputer').offsetHeight;
         const aspectRatio = width / height;
         const fieldOfView = 60;
-        const nearPlane = 1;
+        const nearPlane = 0.1;   // close in on a fighter without cutting its nose off
         const farPlane = 3000;
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 

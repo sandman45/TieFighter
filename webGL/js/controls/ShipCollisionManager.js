@@ -119,13 +119,13 @@ export default ({ scene, player, controls, weaponsCollision, audio }) => {
 
         const toOther = Math.round(ramDamage(player.name, other.name) * impact);
         const toPlayer = Math.round(ramDamage(other.name, player.name) * impact);
-        const hit = (ship, damage) => {
+        const hit = (ship, damage, options = {}) => {
             const subject = sceneObjects.find(item => item.mesh === ship);
-            if (damage > 0 && subject) weaponsCollision.applyHit(sceneObjects, subject, point, damage, { crashed: true });
+            if (damage > 0 && subject) weaponsCollision.applyHit(sceneObjects, subject, point, damage, { crashed: true, ...options });
         };
         logMessage(`COLLISION WITH ${other.name.replace(/_/g, ' ')}`);
         if (toOther === 0 && toPlayer === 0 && audio) audio.playSound('HIT', null);
-        hit(other, toOther);
+        hit(other, toOther, { shooterId: player.userId });   // a ship rammed to death is the player's doing
         hit(player, toPlayer);
         if (!capital && impact > 0) grace = GRACE_FRAMES;
         if (player.hull <= 0) return;
