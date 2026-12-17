@@ -94,6 +94,16 @@
     opacity: 0.35;
 }
 
+.settings-hint {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+}
+.settings-panel[data-enabled="false"] .settings-hint {
+    opacity: 0.5;
+}
+
 /* ── ACTIONS ── */
 .settings-actions {
     display: flex;

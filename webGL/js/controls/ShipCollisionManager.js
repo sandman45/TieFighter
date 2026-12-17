@@ -10,7 +10,8 @@ import { logMessage } from '../HUD/hud.js';
 // damage between small craft grows with how hard they hit, up to the
 // original's amount, and at docking speed a capital ship is only bumped.
 //
-// Movement in this game is per frame, so the distances here are too.
+// Movement in this game is per step (see data/handling.js), so the distances
+// here are too: a "frame" below is one step.
 
 const FRAMES_PER_SECOND = 60;
 const FULL_IMPACT = 36;       // closing speed, units per second, that does the original's full damage
@@ -111,7 +112,7 @@ export default ({ scene, player, controls, weaponsCollision, audio }) => {
         const capital = sizeClassDivisor(other.name) > 1;
         let impact;                                      // share of the original's damage
         if (capital) {
-            impact = controls.throttle > DOCK_THROTTLE_THRESHOLD ? 1 : 0;
+            impact = controls.speed > DOCK_THROTTLE_THRESHOLD ? 1 : 0;
         } else {
             impact = grace > 0 ? 0 : Math.min(1, closing * FRAMES_PER_SECOND / FULL_IMPACT) ** 2;
         }

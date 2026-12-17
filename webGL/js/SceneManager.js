@@ -10,6 +10,8 @@ import ShipSelect from "./scenes/multiplayer/ShipSelect.js";
 import campaign from "./campaignMenu/campaign.js";
 import { TargetingReticle } from './HUD/targetingReticle.js';
 import { AimReticle } from './HUD/aimReticle.js';
+import { createStepper, createSmoothing } from './utils/fixedStep.js';
+import { stepSeconds } from './data/handling.js';
 import eventBus from './eventBus/EventBus.js';
 import eventBusEvents from './eventBus/events.js';
 
@@ -30,6 +32,9 @@ export default (views, screen) => {
     let reticle = null;
     let aimReticle = null;
     let lastElapsedTime = null;
+    const stepper = createStepper();
+    const smoothing = createSmoothing();
+    let gameTime = 0;
     let overlayCanvas = null;
     // green wireframe scan look for the target computer (views[1]) — matches the
     // HUD's green CRT aesthetic without touching the main view's real materials
@@ -163,6 +168,42 @@ export default (views, screen) => {
         if(loadingText) loadingText.textContent = '...loading...';
     }
 
+    // laser aim point: only for flight controls, which carry the player's ship
+    // and laser system
+    const aims = () => aimReticle && controls && controls.object && controls.laser;
+
+    // everything that moves, at the top of the scene
+    const movers = () => scene.children.concat(views[0].camera || []);
+
+    function runSubjects(time) {
+        if (sceneSubjects.length === 0) return;
+        if (mp) {
+            myWeaponsCollision = mp.getWeaponsCollision();
+            sceneSubjects = mp.getSceneSubjects();
+        }
+        if (weaponsCollision) {
+            weaponsCollision.checkCollision(sceneSubjects);
+        } else if (myWeaponsCollision) {
+            myWeaponsCollision.checkCollision(sceneSubjects);
+        }
+        for (let i = 0; i < sceneSubjects.length; i++) {
+            sceneSubjects[i].update(time);
+        }
+    }
+
+    // Missions and multiplayer run at the game's own rate, not the monitor's
+    // (see data/handling.js): as many whole steps as this frame's time calls for
+    function runSteps(frameSeconds) {
+        const seconds = stepSeconds();
+        for (let due = stepper.steps(Math.min(0.1, frameSeconds), seconds); due > 0; due--) {
+            scene.updateMatrixWorld();   // collisions are tested against where things are now
+            smoothing.remember(movers());
+            gameTime += seconds;
+            runSubjects(gameTime);
+            if (aims()) aimReticle.aim(scene, controls.object, controls.laser.boltSpeed, reticle && reticle.target);
+        }
+    }
+
     function update() {
         if (sceneReady) {
             const elapsedTime = clock.getElapsedTime();
@@ -170,6 +211,19 @@ export default (views, screen) => {
             // would always be ~0: take the frame time from the elapsed times
             const dt = lastElapsedTime === null ? 0 : elapsedTime - lastElapsedTime;
             lastElapsedTime = elapsedTime;
+
+            if (!reticle && views[0].camera) {
+                reticle = new TargetingReticle(overlayCanvas, views[0].camera);
+                aimReticle = new AimReticle(overlayCanvas, views[0].camera);
+            }
+
+            const inFlight = mp || mission > -1;
+            if (inFlight) {
+                runSteps(dt);
+                smoothing.show(movers(), stepper.share(stepSeconds()));
+            } else {
+                runSubjects(elapsedTime);
+            }
 
             // update skybox to follow camera
             if(views[0].camera) {
@@ -181,31 +235,9 @@ export default (views, screen) => {
                 });
             }
 
-            if (!reticle && views[0].camera) {
-                reticle = new TargetingReticle(overlayCanvas, views[0].camera);
-                aimReticle = new AimReticle(overlayCanvas, views[0].camera);
-            }
-
-            if (sceneSubjects.length > 0) {
-                if (mp) {
-                    myWeaponsCollision = mp.getWeaponsCollision();
-                    sceneSubjects = mp.getSceneSubjects();
-                }
-                if (weaponsCollision) {
-                    weaponsCollision.checkCollision(sceneSubjects);
-                } else if (myWeaponsCollision) {
-                    myWeaponsCollision.checkCollision(sceneSubjects);
-                }
-                for (let i = 0; i < sceneSubjects.length; i++) {
-                    sceneSubjects[i].update(elapsedTime);
-                }
-            }
             if (reticle) reticle.update(dt);
-            // laser aim point, drawn over the target brackets; only for flight
-            // controls, which carry the player's ship and laser system
-            if (aimReticle && controls && controls.object && controls.laser) {
-                aimReticle.update(scene, controls.object, controls.laser.boltSpeed, reticle && reticle.target);
-            }
+            // over the target brackets
+            if (aims()) aimReticle.show(controls.object);
             // multiple views/cameras (for targeting computer)
             for (let ii = 0; ii < views.length; ++ii) {
                 const view     = views[ii];
@@ -219,6 +251,7 @@ export default (views, screen) => {
                 }
             }
             scene.overrideMaterial = null;
+            smoothing.restore();
         }
 
     }

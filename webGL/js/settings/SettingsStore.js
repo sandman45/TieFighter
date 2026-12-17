@@ -8,6 +8,7 @@ const DEFAULTS = {
     musicVolumePct: 50,
     sfxEnabled: true,
     sfxVolumePct: 50,
+    flightTuning: false,   // the F8 flight sliders (HUD/flightTuner.js)
 };
 
 function getSettings() {
@@ -34,6 +35,10 @@ function setSfxVolumePct(pct) {
     writeSettings({ sfxVolumePct: pct });
 }
 
+function setFlightTuning(enabled) {
+    writeSettings({ flightTuning: enabled });
+}
+
 // Resolves the player's stored settings into the {music, musicVolume, sfx,
 // sfxVolume} shape GameAudio() expects, scaling sceneConfig.js's tuned
 // default gains (the "100%" ceiling) by the chosen percentage rather than
@@ -55,5 +60,6 @@ export default {
     setMusicVolumePct,
     setSfxEnabled,
     setSfxVolumePct,
+    setFlightTuning,
     getAudioConfig,
 };

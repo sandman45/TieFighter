@@ -13,6 +13,7 @@ import campaign from "./campaignMenu/campaign.js"; // add this import
 import PilotStore from "./pilot/PilotStore.js";
 import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
+import initFlightTuner from "./HUD/flightTuner.js";
 import { getMissionScore } from "./scenes/campaign/MissionObjectives.js";
 
 initSocketIO(onKeyUp, onKeyDown);
@@ -42,6 +43,7 @@ let destroyedSequence = null; // { elapsed, failure } while the player's ship br
 let sceneManager = SceneManager(views, "menu");
 bindEventListeners();
 startRenderLoop();
+initFlightTuner();
 
 // require pilot selection before reaching the main menu, matching the
 // original game's flow. SceneManager's menu-scene load is async and makes
