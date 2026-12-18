@@ -16,6 +16,8 @@ import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
 import initFlightTuner from "./HUD/flightTuner.js";
 import { getMissionScore } from "./scenes/campaign/MissionObjectives.js";
+import { missionGoalResults } from "./scenes/campaign/MissionGoals.js";
+import { newAwards } from "./pilot/awards.js";
 
 initSocketIO(onKeyUp, onKeyDown);
 // initial state is menu
@@ -74,9 +76,13 @@ document.getElementById('abortMissionCancelBtn').addEventListener('click', hideA
 document.getElementById('abortMissionConfirmBtn').addEventListener('click', abortMissionFromPause);
 
 EventBus.subscribe(events.MISSION_COMPLETE, () => {
+	// the record before this mission counts, to tell what it earned (awards.js)
+	const recordBefore = PilotStore.getServiceRecord();
+	const goals = missionGoalResults();
 	PilotStore.completeMission(activeMissionKey);   // opens the next mission (campaignProgress)
+	PilotStore.recordMissionGoals(activeMissionKey, { secondary: goals.secondary === true, bonus: goals.bonus === true });
 	const bonus = PilotStore.awardMissionCompleteBonus();
-	showDebrief('success', null, getMissionScore() + bonus);
+	showDebrief('success', null, getMissionScore() + bonus, { recordBefore, goals });
 });
 
 // Not a toast: several other events announce themselves at the same moment and
@@ -162,7 +168,10 @@ EventBus.subscribe(events.MISSION_FAILED_RETURNED, () => {
 	showDebrief('failure', pendingFailureReason, getMissionScore());
 });
 
-function showDebrief(result, reason, scoreEarned) {
+function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals = missionGoalResults() } = {}) {
+	// the career numbers the original kept: shooting, and craft lost
+	const before = recordBefore || PilotStore.getServiceRecord();
+	PilotStore.recordFlightStats({ ...goals.stats, craftLost: destroyedSequence ? 1 : 0 });
 	endDestroyedSequence();
 	showMissionCompleteBanner(false);
 	PilotStore.incrementMissionsFlown();
@@ -183,6 +192,9 @@ function showDebrief(result, reason, scoreEarned) {
 		totalScore: activePilot.score,
 		rank: activePilot.rank,
 		missionsFlown: activePilot.missionsFlown,
+		goals: goals.goals,
+		shooting: goals.stats,
+		awards: newAwards(before, PilotStore.getServiceRecord()),
 	};
 
 	initDebrief(activeCampaignConfig, result, reason, stats, () => {

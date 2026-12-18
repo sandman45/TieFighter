@@ -1,31 +1,18 @@
 import LocalStorage from "../localStorage/localStorage.js";
+import { RANKS as RANK_NAMES, serviceRecord } from "./awards.js";
 
 const PILOTS_KEY = "PILOTS";
 const ACTIVE_PILOT_ID_KEY = "ACTIVE_PILOT_ID";
 
-const RANKS = [
-    { name: "FLT. CADET",    minScore: 0 },
-    { name: "ENSIGN",        minScore: 500 },
-    { name: "LIEUTENANT",    minScore: 1500 },
-    { name: "LT. COMMANDER", minScore: 3000 },
-    { name: "COMMANDER",     minScore: 5500 },
-    { name: "CAPTAIN",       minScore: 9000 },
-    { name: "COMMODORE",     minScore: 14000 },
-    { name: "ADMIRAL",       minScore: 20000 },
-];
+// the original's six ranks; a pilot is promoted for finishing battles, not
+// for score (awards.js)
+const RANKS = RANK_NAMES;
 
 const SCORE_VALUES = {
     KILL: 100,
     MISSION_COMPLETE_BONUS: 500,
 };
 
-function rankForScore(score) {
-    let rank = RANKS[0].name;
-    for (const tier of RANKS) {
-        if (score >= tier.minScore) rank = tier.name;
-    }
-    return rank;
-}
 
 function makeId() {
     return `pilot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -62,7 +49,12 @@ function getPilots() {
 }
 
 function withRank(pilot) {
-    return { ...pilot, rank: rankForScore(pilot.score) };
+    return { ...pilot, rank: serviceRecord(pilot).rankName };
+}
+
+function activeRecordOf(pilots) {
+    const activeId = LocalStorage.getItem(ACTIVE_PILOT_ID_KEY);
+    return pilots.find(p => p.id === activeId) || pilots[0];
 }
 
 function getActivePilot() {
@@ -110,9 +102,10 @@ function setPilotPortrait(id, portraitId) {
 
 function awardKillScore() {
     const pilots = getPilots();
-    const activeId = LocalStorage.getItem(ACTIVE_PILOT_ID_KEY);
-    const pilot = pilots.find(p => p.id === activeId) || pilots[0];
+    const pilot = activeRecordOf(pilots);
     pilot.score += SCORE_VALUES.KILL;
+    pilot.career = { ...(pilot.career || {}) };
+    pilot.career.kills = (pilot.career.kills || 0) + 1;
     writePilots(pilots);
     return SCORE_VALUES.KILL;
 }
@@ -158,6 +151,37 @@ function completeMission(key) {
     writePilots(pilots);
 }
 
+// a mission's secondary and bonus goals: kept as the best of every flight
+function recordMissionGoals(key, { secondary = false, bonus = false } = {}) {
+    if (!key) return;
+    const pilots = getPilots();
+    const pilot = activeRecordOf(pilots);
+    const goals = { ...(pilot.missionGoals || {}) };
+    const was = goals[key] || {};
+    goals[key] = { secondary: !!(was.secondary || secondary), bonus: !!(was.bonus || bonus) };
+    pilot.missionGoals = goals;
+    writePilots(pilots);
+}
+
+// add a flight's numbers to the career totals the original kept (laser
+// shots and hits, warheads fired and hit, craft lost)
+const CAREER_FIELDS = ['laserShots', 'laserHits', 'warheadsFired', 'warheadsHit', 'craftLost'];
+function recordFlightStats(stats = {}) {
+    const pilots = getPilots();
+    const pilot = activeRecordOf(pilots);
+    const career = { ...(pilot.career || {}) };
+    CAREER_FIELDS.forEach(field => {
+        if (stats[field]) career[field] = (career[field] || 0) + stats[field];
+    });
+    pilot.career = career;
+    writePilots(pilots);
+}
+
+// the active pilot's full service record (awards.js)
+function getServiceRecord() {
+    return serviceRecord(activeRecordOf(getPilots()));
+}
+
 function incrementMissionsFlown() {
     const pilots = getPilots();
     const activeId = LocalStorage.getItem(ACTIVE_PILOT_ID_KEY);
@@ -169,7 +193,6 @@ function incrementMissionsFlown() {
 export default {
     RANKS,
     SCORE_VALUES,
-    rankForScore,
     getPilots,
     getActivePilot,
     setActivePilotId,
@@ -182,4 +205,7 @@ export default {
     incrementMissionsFlown,
     getCompletedMissions,
     completeMission,
+    recordMissionGoals,
+    recordFlightStats,
+    getServiceRecord,
 };

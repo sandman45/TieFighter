@@ -4,6 +4,7 @@ import { paintStarfield } from "../utils/StarfieldRenderer.js";
 import { craftRoster, craftFacts, CRAFT_NAMES } from "./craftRoster.js";
 import CraftViewer from "./craftViewer.js";
 import { timelineAt, clockText, iconNear, loopLength } from "./tacticalMap.js";
+import { goalsBriefing } from "../scenes/campaign/MissionGoals.js";
 
 // ── MISSION DATA ──────────────────────────────────────────────────────────────
 // MISSION is now set dynamically from campaign config — see initBriefing
@@ -295,6 +296,13 @@ export function initBriefing(campaignConfig, onLaunch, onBack) {
     applyLayout();
     // set mission data from campaign config
     MISSION = campaignConfig.briefing;
+    // a mission with tracked secondary and bonus goals briefs them from its
+    // objectives (MissionGoals), the same lists it is judged by
+    const objectives = campaignConfig.objectives || {};
+    if ((objectives.secondary || []).length || (objectives.bonus || []).length) {
+        MISSION = { ...MISSION, topics: { ...MISSION.topics,
+            secondary: { header: 'SECONDARY OBJECTIVES', text: goalsBriefing(objectives) } } };
+    }
     MISSION.flightPath  = campaignConfig.briefing.flightPath;
     MISSION.mapWaypoints = campaignConfig.briefing.mapWaypoints;
     MISSION.enemyFlightPath = campaignConfig.briefing.enemyFlightPath || [];

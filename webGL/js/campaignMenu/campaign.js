@@ -150,7 +150,16 @@ const campaign = {
             // TYDERIAN still has to fly the boarding run and dock back at the
             // ISD with the prisoners (see ShuttleFSM's SHUTTLE_DOCKED post)
             escortDesignations: ["TYDERIAN"],
-            dockDesignation: "VICTORIOUS"
+            dockDesignation: "VICTORIOUS",
+            // as in the original's B1M1, whose own task was to inspect every craft
+            // passing D-34 (MissionGoals; the briefing is made from these)
+            secondary: [
+                { text: 'Inspect all freighter traffic for <span class="highlight">REBEL CONTRABAND</span>',
+                    inspect: ["TRANSPORT_A", "TRANSPORT_B", "TRANSPORT_C", "TRANSPORT_D", "TRANSPORT_E"] },
+            ],
+            bonus: [
+                { text: 'Destroy the <span class="highlight">X-WING ESCORT</span> if it arrives', destroy: ["RED_LEADER", "RED_TWO", "RED_THREE"] },
+            ],
         },
         weapons: [
             {

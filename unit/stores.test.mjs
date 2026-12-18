@@ -28,10 +28,10 @@ test('a first visit gets a default pilot, and keeps it', () => {
     assert.equal(pilots.getPilots().length, 1);
 });
 
-test('ranks come at their scores', () => {
-    for (const { name, minScore } of pilots.RANKS) assert.equal(pilots.rankForScore(minScore), name);
-    assert.equal(pilots.rankForScore(499), 'FLT. CADET');
-    assert.equal(pilots.rankForScore(1e9), 'ADMIRAL');
+test('the original\'s six ranks, and score alone never promotes', () => {
+    assert.deepEqual(pilots.RANKS, ['FLT. CADET', 'FLT. OFFICER', 'LIEUTENANT', 'CAPTAIN', 'COMMANDER', 'GENERAL']);
+    for (let i = 0; i < 50; i++) pilots.awardKillScore();
+    assert.equal(pilots.getActivePilot().rank, 'FLT. CADET');
 });
 
 test('score and missions go to the active pilot only', () => {
@@ -41,7 +41,7 @@ test('score and missions go to the active pilot only', () => {
     assert.equal(pilots.awardMissionCompleteBonus(), 500);
     pilots.incrementMissionsFlown();
     const active = pilots.getActivePilot();
-    assert.deepEqual([active.id, active.score, active.missionsFlown, active.rank], [second.id, 600, 1, 'ENSIGN']);
+    assert.deepEqual([active.id, active.score, active.missionsFlown, active.rank], [second.id, 600, 1, 'FLT. CADET']);
     pilots.setActivePilotId(first.id);
     assert.equal(pilots.getActivePilot().score, 0);
 });
