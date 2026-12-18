@@ -52,6 +52,15 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingHeader')).toHaveText('SITUATION REPORT');
+    // the craft: the pilot's own first, then the rest in turn
+    await expect(page.locator('#craftTitle')).toHaveText('TIE/LN FIGHTER');
+    await expect(page.locator('#craftIndex')).toHaveText('1 / 6');
+    await clickById(page, 'craftNextBtn');
+    await expect(page.locator('#craftTitle')).toHaveText('BTL Y-WING');
+    await expect(page.locator('#craftSide')).toHaveText('HOSTILE · CONFIRMED');
+    await clickById(page, 'craftPrevBtn');
+    await clickById(page, 'craftPrevBtn');
+    await expect(page.locator('#craftTitle')).toHaveText('GR-75 TRANSPORT');
     await page.locator('.question-btn[data-topic="threats"]').click();
     await expect(page.locator('#briefingHeader')).toHaveText('THREAT ASSESSMENT');
     await expect(page.locator('#briefingText')).toContainText('GOLD SQUADRON');

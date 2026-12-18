@@ -1,0 +1,113 @@
+import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { craft, addEngines, flickerEngines } from '../campaignMenu/backdropModels.js';
+
+// The briefing's craft display: one craft at a time, lit and turning slowly
+// over a holographic ring, on its own small canvas. Make one and keep it
+// (each makes a WebGL context); start and stop it with the briefing.
+
+const SHOW_LENGTH = 6.5;         // a craft's longest side before it is sized for show
+// every craft shown about as big as the TIE/ln: by bulk (the cube root of its
+// box), which the TIE, near as tall and wide as long, has at this length; flat
+// craft (X-wing, Y-wing) come out longer, up to MAX_LENGTH
+export const SHOW_BULK = 5.7;
+export const MAX_LENGTH = 12;
+const TURN = 0.35;               // radians a second
+const FLOOR = -3.6;              // the projector ring's height
+const HOVER = 0.9;               // a craft's underside above it
+export const SIDE_COLOURS = { player: 0xffffff, friendly: 0x00cc44, neutral: 0xcc9900, enemy: 0xcc2200 };
+
+// how much to enlarge a craft of this size (at SHOW_LENGTH) to show it
+export function showScale(size) {
+    const longest = Math.max(size.x, size.y, size.z);
+    const bulk = Math.cbrt(size.x * size.y * size.z) || longest;
+    return Math.max(1, Math.min(SHOW_BULK / bulk, MAX_LENGTH / longest));
+}
+
+export default function CraftViewer(canvas) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
+    camera.position.set(0, 6.5, 18.5);
+    camera.lookAt(0, -0.8, 0);
+
+    const key = new THREE.DirectionalLight(0xffffff, 1.4);
+    key.position.set(-4, 6, 8);
+    const rim = new THREE.DirectionalLight(0x66ffaa, 0.8);   // the display's green, from behind
+    rim.position.set(5, 2, -8);
+    scene.add(key, rim, new THREE.AmbientLight(0x8899aa, 0.6));
+
+    // the projector's ring under the craft, in its side's colour
+    const ring = new THREE.Mesh(new THREE.RingBufferGeometry(4.1, 4.35, 64).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x00cc44, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    ring.position.y = FLOOR;
+    const grid = new THREE.PolarGridHelper(4, 12, 4, 48, 0x00cc44, 0x0a4a1a);
+    grid.position.y = FLOOR;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.35;
+    scene.add(ring, grid);
+
+    const turntable = new THREE.Group();
+    scene.add(turntable);
+    const ships = new Map();   // name -> its craft, once loaded
+    let wanted = null;
+    let frame = null, last = null;
+
+    function resize() {
+        const width = canvas.clientWidth || 300, height = canvas.clientHeight || 200;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+    }
+
+    function draw(now) {
+        frame = requestAnimationFrame(draw);
+        const seconds = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
+        last = now;
+        turntable.rotation.y += TURN * seconds;
+        // engine halos show only while the stern faces the camera
+        turntable.children.forEach(seat => seat.children.forEach(ship => flickerEngines(ship, now / 1000, 0, camera)));
+        ring.material.opacity = 0.5 + Math.sin(now / 400) * 0.15;
+        renderer.render(scene, camera);
+    }
+
+    return {
+        // show a craft (by model name), in its side's colour; it appears when loaded
+        async show(name, side = 'player') {
+            wanted = name;
+            ring.material.color.setHex(SIDE_COLOURS[side] || 0x00cc44);
+            turntable.children.slice().forEach(child => turntable.remove(child));
+            if (!ships.has(name)) {
+                try {
+                    const ship = await craft(name, SHOW_LENGTH);
+                    // engines first: they are placed from the unscaled hull, then grow with it
+                    if (name === 'ISD') addEngines(ship, name);
+                    ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
+                    // seated just above the ring, whatever its shape
+                    const seat = new THREE.Group();
+                    seat.add(ship);
+                    ship.position.y = FLOOR + HOVER - new THREE.Box3().setFromObject(ship).min.y;
+                    ships.set(name, seat);
+                } catch (error) {
+                    console.warn('craft viewer: no model for', name, error);
+                    return;
+                }
+            }
+            if (wanted !== name) return;   // another was picked meanwhile
+            turntable.add(ships.get(name));
+        },
+        start() {
+            if (frame !== null) return;
+            resize();
+            window.addEventListener('resize', resize);
+            last = null;
+            frame = requestAnimationFrame(draw);
+        },
+        stop() {
+            if (frame !== null) cancelAnimationFrame(frame);
+            frame = null;
+            window.removeEventListener('resize', resize);
+        },
+    };
+}

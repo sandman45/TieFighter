@@ -1,13 +1,11 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { GLTFLoader } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/loaders/GLTFLoader.js';
-import { glowTexture } from '../utils/glow.js';
+import { craft, addEngines, flickerEngines } from './backdropModels.js';
 
 // The Imperial fleet on the galaxy map: a wedge of three Star Destroyers holding
 // station by the selected battle's system, flying there, bow first, when
 // another battle is picked. The model is big (tens of MB), so it loads in the
 // background and the fleet appears once it is in.
 
-const MODEL = 'models/destroyer/isd.glb';
 export const SHIP_LENGTH = 6;           // map units, bow to stern
 export const STATION = new THREE.Vector3(-15, 4, 7);   // where the fleet waits, from its system: left of it, clear of the panels
 const CRUISE = 60;                      // map units a second at most
@@ -62,36 +60,7 @@ export function settle(group, seconds) {
     turnToward(group, group.position.clone().multiplyScalar(2), seconds * 0.5);
 }
 
-function shipFrom(model, glow) {
-    const ship = new THREE.Group();
-    const hull = model.clone();
-    ship.add(hull);
-    // engine glow at the stern
-    const box = new THREE.Box3().setFromObject(hull);
-    const engine = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glow, color: 0x9fc8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    }));
-    engine.scale.setScalar(SHIP_LENGTH * 0.3);
-    engine.position.set(0, (box.min.y + box.max.y) / 2, box.max.z);
-    engine.name = 'ENGINE';
-    ship.add(engine);
-    return ship;
-}
-
-// the model, scaled to SHIP_LENGTH and centred
-export function fitModel(model) {
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const scale = SHIP_LENGTH / Math.max(size.x, size.y, size.z, 1e-6);
-    model.scale.multiplyScalar(scale);
-    const centre = box.getCenter(new THREE.Vector3()).multiplyScalar(scale);
-    model.position.sub(centre);
-    const fitted = new THREE.Group();
-    fitted.add(model);
-    return fitted;
-}
-
-export default function GalaxyFleet(scene, { count = 3, load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail)) } = {}) {
+export default function GalaxyFleet(scene, { count = 3 } = {}) {
     const group = new THREE.Group();
     group.name = 'IMPERIAL_FLEET';
     group.visible = false;
@@ -106,11 +75,10 @@ export default function GalaxyFleet(scene, { count = 3, load = url => new Promis
     let time = 0;
     const ships = [];
 
-    const ready = load(MODEL).then(gltf => {
-        const model = fitModel(gltf.scene);
-        const glow = glowTexture();
-        fleetSlots(count).forEach(slot => {
-            const ship = shipFrom(model, glow);
+    const ready = Promise.all(fleetSlots(count).map(() => craft('ISD', SHIP_LENGTH))).then(destroyers => {
+        fleetSlots(count).forEach((slot, i) => {
+            const ship = destroyers[i];
+            addEngines(ship, 'ISD', { scale: 2.5 });
             ship.position.copy(slot);
             ship.userData.slot = slot.clone();
             ships.push(ship);
@@ -133,15 +101,14 @@ export default function GalaxyFleet(scene, { count = 3, load = url => new Promis
             }
             group.visible = ships.length > 0;
         },
-        update(seconds) {
+        update(seconds, camera = null) {
             if (goal === null) return;
             time += seconds;
             if (sail(group, goal, seconds)) settle(group, seconds);
             // each ship rides a little on its own, and the engines flicker
             ships.forEach((ship, i) => {
                 ship.position.y = ship.userData.slot.y + Math.sin(time * 0.7 + i * 1.3) * 0.15;
-                const engine = ship.getObjectByName('ENGINE');
-                engine.material.opacity = 0.75 + Math.sin(time * 9 + i * 2.1) * 0.15;
+                flickerEngines(ship, time, i * 2.1, camera);
             });
         },
     };

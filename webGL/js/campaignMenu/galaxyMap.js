@@ -2,6 +2,9 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import { glowTexture } from '../utils/glow.js';
 import { STATE } from './campaignProgress.js';
 import GalaxyFleet from './galaxyFleet.js';
+import { buildBattleScene } from './battleScene.js';
+
+const FADE_MS = 350;   // the canvas fades out and in between the galaxy and a battle (campaignMenu.css)
 
 // The campaign's galaxy map: a spiral galaxy with each battle a star system on
 // one of its arms, joined in order by a dashed route. It draws on its own
@@ -173,6 +176,10 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     let frame = null;
     let last = null;
     let time = 0;
+    // a battle's setting, drawn instead of the galaxy while its missions are listed
+    const battleScenes = new Map();
+    let battle = null;
+    let fadeTimer = null;
 
     // one label per system, laid over the canvas
     labelLayer.innerHTML = '';
@@ -207,11 +214,36 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
+        battleScenes.forEach(setting => setting.resize(width, height));
+    }
+
+    function battleSceneOf(index) {
+        if (!battleScenes.has(index)) {
+            const setting = buildBattleScene(battles[index].setting, { seed: index + 11 });
+            setting.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+            battleScenes.set(index, setting);
+        }
+        return battleScenes.get(index);
+    }
+
+    // fade to a battle's setting (index), or back to the galaxy (-1)
+    function showBattle(index) {
+        const next = index >= 0 && battles[index].setting ? battleSceneOf(index) : null;
+        if (next === battle && !fadeTimer) return;
+        clearTimeout(fadeTimer);
+        canvas.style.opacity = '0';
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            battle = next;
+            labelLayer.style.visibility = battle ? 'hidden' : '';
+            canvas.style.opacity = '1';
+        }, FADE_MS);
     }
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     function pick(event) {
+        if (battle) return -1;
         const rect = canvas.getBoundingClientRect();
         pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
         raycaster.setFromCamera(pointer, camera);
@@ -250,8 +282,14 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
         last = now;
         time += seconds;
 
+        if (battle) {
+            battle.update(seconds);
+            renderer.render(battle.scene, battle.camera);
+            return;
+        }
+
         disc.rotation.y += DISC_TURN * seconds;
-        fleet.update(seconds);
+        fleet.update(seconds, camera);
         const share = 1 - Math.exp(-EASE * seconds);
         view.position.lerp(wanted.position, share);
         view.target.lerp(wanted.target, share);
@@ -292,5 +330,6 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
             window.removeEventListener('resize', resize);
         },
         setStates,
+        showBattle,
     };
 }

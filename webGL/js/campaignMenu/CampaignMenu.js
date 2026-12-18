@@ -62,13 +62,19 @@ function enterBattle(index = battleIndex) {
     const states = missionStates(battleIndex);
     const next = states.indexOf(STATE.AVAILABLE);
     missionIndex = next >= 0 ? next : 0;
-    if (map) map.select(battleIndex, { close: true });
+    if (map) {
+        map.select(battleIndex, { close: true });
+        map.showBattle(battleIndex);
+    }
     render();
 }
 
 function backToGalaxy() {
     mode = 'galaxy';
-    if (map) map.select(battleIndex);
+    if (map) {
+        map.select(battleIndex);
+        map.showBattle(-1);
+    }
     render();
 }
 
@@ -149,6 +155,7 @@ function show() {
 // from the main menu: the galaxy, on the furthest battle the pilot can fly
 function open() {
     mode = 'galaxy';
+    if (map) map.showBattle(-1);
     battleIndex = currentBattleIndex(battles, completed());
     show();
     selectBattle(battleIndex);

@@ -7,7 +7,13 @@ import battles, { battleOfMission } from '../webGL/js/campaignMenu/battles.js';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import { STATE, battleState, missionState, currentBattleIndex } from '../webGL/js/campaignMenu/campaignProgress.js';
 import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
-import GalaxyFleet, { fleetSlots, sail, settle, fitModel, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
+import GalaxyFleet, { fleetSlots, sail, settle, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
+import { URLS, craft, fitModel, setModelLoader, addEngines, flickerEngines } from '../webGL/js/campaignMenu/backdropModels.js';
+import { buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS } from '../webGL/js/campaignMenu/battleScene.js';
+
+// stand-in models: a long box per file, nose to +Z like most of the real ones
+let fetched = [];
+setModelLoader(async url => { fetched.push(url); return { scene: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 8)) }; });
 import CampaignMenu from '../webGL/js/campaignMenu/CampaignMenu.js';
 import pilots from '../webGL/js/pilot/PilotStore.js';
 import storage from '../webGL/js/localStorage/localStorage.js';
@@ -152,7 +158,7 @@ test('the galaxy\'s Star Destroyers: a wedge, sized to the map, that sails to a 
     slots.forEach((a, i) => slots.slice(i + 1).forEach(b => assert.ok(a.distanceTo(b) > SHIP_LENGTH * 0.8)));
 
     // a model of any size comes out SHIP_LENGTH long, centred
-    const fitted = fitModel(new THREE.Mesh(new THREE.BoxGeometry(10, 20, 400).translate(50, 0, 0)));
+    const fitted = fitModel(new THREE.Mesh(new THREE.BoxGeometry(10, 20, 400).translate(50, 0, 0)), SHIP_LENGTH);
     const box = new THREE.Box3().setFromObject(fitted);
     assert.ok(Math.abs(box.getSize(new THREE.Vector3()).z - SHIP_LENGTH) < 1e-6);
     assert.ok(box.getCenter(new THREE.Vector3()).length() < 1e-6);
@@ -176,7 +182,7 @@ test('the galaxy\'s Star Destroyers: a wedge, sized to the map, that sails to a 
 
     // the fleet itself, from a stand-in model: hidden until a battle is picked, then by that battle
     const scene = new THREE.Scene();
-    const fleet = GalaxyFleet(scene, { count: 4, load: async () => ({ scene: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 8)) }) });
+    const fleet = GalaxyFleet(scene, { count: 4 });
     await fleet.ready;
     assert.equal(fleet.group.children.length, 4);
     assert.equal(fleet.group.visible, false);
@@ -187,4 +193,114 @@ test('the galaxy\'s Star Destroyers: a wedge, sized to the map, that sails to a 
     fleet.moveTo(new THREE.Vector3(-60, 0, 0));
     fleet.update(1 / 60);
     assert.ok(fleet.group.position.distanceTo(stationOf(system)) > 0);
+});
+
+test('backdrop craft: each file fetched once, every craft its own, at its length, nose to -Z', async () => {
+    fetched = [];
+    const [a, b] = await Promise.all([craft('CORVETTE', 45), craft('CORVETTE', 20)]);
+    assert.deepEqual(fetched, [URLS.CORVETTE]);
+    assert.notEqual(a, b);
+    const size = new THREE.Box3().setFromObject(a).getSize(new THREE.Vector3());
+    assert.ok(Math.abs(size.z - 45) < 1e-6);
+    // the stand-in's nose is +Z, as the corvette's is: turned round. The ISD's is -Z already
+    assert.ok(Math.abs(Math.abs(a.children[0].rotation.y) - Math.PI) < 1e-6);
+    assert.equal((await craft('ISD', 10)).children[0].rotation.y, 0);
+    await assert.rejects(craft('DEATH_STAR', 10));
+});
+
+test('each battle has a setting made of craft the game has, which builds with every ship in it', async () => {
+    for (const battle of battles) {
+        const { setting } = battle;
+        assert.ok(setting && setting.sky && setting.ships.length >= 2, battle.id);
+        setting.ships.forEach(ship => {
+            assert.ok(URLS[ship.model] && LENGTHS[ship.model], `${battle.id} ${ship.model}`);
+            assert.ok(['station', 'patrol', undefined].includes(ship.behaviour));
+        });
+        assert.ok(setting.ships.some(ship => ship.behaviour === 'patrol'), `${battle.id} has fighters about`);
+
+        const built = buildBattleScene(setting);
+        await built.ready;
+        const expected = setting.ships.reduce((n, ship) => n + (ship.behaviour === 'patrol' ? ship.count || 3 : 1), 0);
+        const ships = built.scene.children.filter(child => URLS[child.name]);
+        assert.equal(ships.length, expected, battle.id);
+        assert.equal(!!built.scene.getObjectByName('PLANET'), !!setting.planet, battle.id);
+        built.resize(1600, 900);
+        for (let i = 0; i < 120; i++) built.update(1 / 60);
+        ships.forEach(ship => assert.ok(Number.isFinite(ship.position.x) && ship.position.length() < 1000, battle.id));
+    }
+});
+
+test('patrols fly a V round their route, out and back, nose first, banked into the turns', () => {
+    // a plain loop: closed, and it turns right all the way (x toward +z, clockwise from above)
+    const loop = patrolRoute({ around: [10, 5, 0], radius: 40 });
+    assert.ok(patrolPoint(loop, 0).distanceTo(patrolPoint(loop, 1)) < 1e-6);
+    assert.ok(patrolPoint(loop, 0.25).distanceTo(patrolPoint(loop, 1.25)) < 1e-6);
+    const ship = new THREE.Object3D();
+    for (const share of [0, 0.2, 0.5, 0.8]) {
+        poseOnPatrol(ship, loop, share);
+        const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
+        const way = patrolPoint(loop, share + 0.001).sub(patrolPoint(loop, share)).normalize();
+        assert.ok(nose.dot(way) > 0.99, `nose at ${share}`);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion);
+        assert.ok(right.y < -0.05, `banked at ${share}`);   // right wing down
+    }
+
+    // the V: the leader ahead, a wingman behind on each side, holding station through the turns
+    assert.ok(wingSlot(0, 6).equals(new THREE.Vector3()));
+    assert.ok(wingSlot(1, 6).x < 0 && wingSlot(2, 6).x > 0 && wingSlot(1, 6).z > 0 && wingSlot(2, 6).z > 0);
+    const patrol = { ...loop, spacing: 6 };
+    const vee = [new THREE.Object3D(), new THREE.Object3D(), new THREE.Object3D()];
+    for (const share of [0, 0.3, 0.6]) {
+        poseFormation(vee, patrol, share);
+        const [leader, port, starboard] = vee;
+        leader.updateMatrixWorld();
+        const local = ship => leader.worldToLocal(ship.position.clone());
+        assert.ok(local(port).x < -5 && local(port).z > 5, `port wingman at ${share}`);
+        assert.ok(local(starboard).x > 5 && local(starboard).z > 5, `starboard wingman at ${share}`);
+        assert.ok(port.quaternion.equals(leader.quaternion));
+    }
+
+    // Battle 1's TIEs fly out to the transports and back
+    const b1 = battles[0].setting;
+    const ties = b1.ships.find(ship => ship.model === 'TIE_FIGHTER');
+    const route = patrolRoute(ties);
+    const transports = b1.ships.filter(ship => ship.model === 'TRANSPORT').map(ship => new THREE.Vector3(...ship.at));
+    const isd = new THREE.Vector3(...b1.ships.find(ship => ship.model === 'ISD').at);
+    const along = Array.from({ length: 200 }, (_, i) => patrolPoint(route, i / 200));
+    const nearest = to => Math.min(...along.map(point => point.distanceTo(to)));
+    transports.forEach(transport => assert.ok(nearest(transport) < 70, 'by the transports'));
+    assert.ok(nearest(isd) < 70, 'back by the Star Destroyer');
+    // and under it: the route's lowest point is below its keel, beneath it
+    const lowest = along.reduce((low, point) => (point.y < low.y ? point : low));
+    assert.ok(lowest.y < isd.y - LENGTHS.ISD * 0.2 && Math.hypot(lowest.x - isd.x, lowest.z - isd.z) < LENGTHS.ISD / 2);
+    // the transports flee Hoth: their noses point away from the planet
+    b1.ships.filter(ship => ship.model === 'TRANSPORT').forEach(ship => {
+        const heading = THREE.MathUtils.degToRad(ship.heading);
+        const nose = new THREE.Vector3(-Math.sin(heading), 0, -Math.cos(heading));
+        const away = new THREE.Vector3(...ship.at).sub(new THREE.Vector3(...b1.planet.at)).setY(0).normalize();
+        assert.ok(nose.dot(away) > 0.5);
+    });
+});
+
+test('Star Destroyers have a glow on each of their seven engines, on the stern', async () => {
+    const ship = await craft('ISD', 100);
+    const engines = addEngines(ship, 'ISD');
+    assert.equal(engines.length, 14);   // a bright core and a halo each
+    const box = new THREE.Box3().setFromObject(ship.children[0]);
+    engines.forEach(glow => {
+        assert.ok(glow.position.z > box.max.z - 0.1 * 100 && glow.position.z < box.max.z, 'in the nozzles, set into the stern');
+        assert.ok(glow.position.y < (box.min.y + box.max.y) / 2, 'low on it, where the nozzles are');
+    });
+    // the halos bloom only while the camera looks into the nozzles: none through the hull from ahead
+    const halos = engines.filter(glow => glow.userData.halo);
+    assert.equal(halos.length, 7);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 10, 300);   // behind (the stern is +Z)
+    flickerEngines(ship, 1, 0, camera);
+    halos.forEach(halo => assert.ok(halo.material.opacity > 0.3));
+    camera.position.set(0, 10, -300);  // ahead
+    flickerEngines(ship, 1, 0, camera);
+    halos.forEach(halo => assert.equal(halo.material.opacity, 0));
+    const one = await craft('CORVETTE', 45);
+    assert.equal(addEngines(one, 'CORVETTE').length, 2);
 });
