@@ -9,7 +9,9 @@ const DEFAULTS = {
     sfxEnabled: true,
     sfxVolumePct: 50,
     flightTuning: false,   // the F8 flight sliders (HUD/flightTuner.js)
+    briefingLayout: 'wide', // the mission briefing: 'wide' or 'classic' (missionBriefing.js)
 };
+export const BRIEFING_LAYOUTS = ['wide', 'classic'];
 
 function getSettings() {
     return { ...DEFAULTS, ...LocalStorage.getItem(SETTINGS_KEY) };
@@ -39,6 +41,10 @@ function setFlightTuning(enabled) {
     writeSettings({ flightTuning: enabled });
 }
 
+function setBriefingLayout(layout) {
+    writeSettings({ briefingLayout: BRIEFING_LAYOUTS.includes(layout) ? layout : DEFAULTS.briefingLayout });
+}
+
 // Resolves the player's stored settings into the {music, musicVolume, sfx,
 // sfxVolume} shape GameAudio() expects, scaling sceneConfig.js's tuned
 // default gains (the "100%" ceiling) by the chosen percentage rather than
@@ -61,5 +67,6 @@ export default {
     setSfxEnabled,
     setSfxVolumePct,
     setFlightTuning,
+    setBriefingLayout,
     getAudioConfig,
 };

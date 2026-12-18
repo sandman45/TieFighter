@@ -43,8 +43,25 @@ export function setModelLoader(loader) {
 
 function file(name) {
     if (!URLS[name]) return Promise.reject(new Error(`no model ${name}`));
-    if (!files.has(name)) files.set(name, load(URLS[name]).then(gltf => gltf.scene));
+    if (!files.has(name)) files.set(name, load(URLS[name]));
     return files.get(name);
+}
+
+// Craft whose wings move ('Take 01', as the missions play it: ModelLoader's
+// wingsDown) and where in that clip they are open: the X-wing's S-foils in
+// attack position, the shuttle's wings lowered for flight
+export const OPEN_POSE = { X_WING: 0.5, SHUTTLE: 0.5 };
+
+// sets a model to a share of its wing clip
+export function pose(model, animations, share) {
+    const clip = THREE.AnimationClip.findByName(animations || [], 'Take 01');
+    if (!clip) return false;
+    const mixer = new THREE.AnimationMixer(model);
+    const action = mixer.clipAction(clip);
+    action.play();
+    action.time = clip.duration * share;
+    mixer.update(0);
+    return true;
 }
 
 // a model scaled so its longest side is `length`, centred on its own origin
@@ -60,12 +77,15 @@ export function fitModel(model, length) {
     return fitted;
 }
 
-// a craft of its own (its own position and turn; the model's meshes are shared)
-export async function craft(name, length) {
-    const model = (await file(name)).clone();
+// a craft of its own (its own position and turn; the model's meshes are
+// shared); open: with its wings open (OPEN_POSE), for craft that move them
+export async function craft(name, length, { open = false } = {}) {
+    const gltf = await file(name);
+    const model = gltf.scene.clone();
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
     model.scale.set(1, 1, 1);
+    if (open && name in OPEN_POSE) pose(model, gltf.animations, OPEN_POSE[name]);
     const fitted = fitModel(model, length);
     fitted.rotation.y = facing(name);
     const ship = new THREE.Group();

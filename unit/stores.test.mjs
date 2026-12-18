@@ -99,3 +99,11 @@ test('a state machine runs exit, then enter, then the new state\'s update', () =
     assert.deepEqual(calls, ['a enter', 'a exit', 'b enter', 'b update', 'b exit']);
     assert.equal(machine.state, 'empty');
 });
+
+test('the briefing layout is WIDE until set otherwise, and only to a layout there is', () => {
+    assert.equal(settings.getSettings().briefingLayout, 'wide');
+    settings.setBriefingLayout('classic');
+    assert.equal(settings.getSettings().briefingLayout, 'classic');
+    settings.setBriefingLayout('sideways');
+    assert.equal(settings.getSettings().briefingLayout, 'wide');
+});

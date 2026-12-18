@@ -12,6 +12,7 @@ import FlybySounds from '../webGL/js/sceneSubjects/FlybySounds.js';
 import FighterFSM from '../webGL/js/ai/FighterFSM.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import ShuttleFSM from '../webGL/js/ai/ShuttleFSM.js';
+import WingmanFSM, { slotOffset } from '../webGL/js/ai/WingmanFSM.js';
 import { findPlayer, shipContact } from '../webGL/js/ai/shipContact.js';
 import { flightOf } from '../webGL/js/controls/pilot.js';
 import { stepSeconds } from '../webGL/js/data/handling.js';
@@ -387,4 +388,101 @@ test('rebel fighters and shuttles are heard when they pass close by', () => {
     assert.deepEqual(heard('SHUTTLE', [0, 10, 20].map(at => ({ at, z: -30 }))), [1, 1, 1]);   // parked: silent
     assert.deepEqual(heard('X_WING', [{ at: 0, z: -50, jumping: true }, { at: 10, z: -40 }]), [0, 0]);
     assert.deepEqual(heard('X_WING', [{ at: 0, z: -50, hull: 0 }, { at: 10, z: -40 }]), [0, 0]);
+});
+
+// Alpha Two or Three, with its leader (the player) at the origin
+function wingman(t, designation = 'ALPHA_TWO') {
+    const world = space(t);
+    const { scene } = world;
+    const config = fromRoster(designation);
+    const leader = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_ONE', playerName: 'PLAYER1', faction: 'IMPERIAL' });
+    const ship = makeShip(scene, { name: 'TIE_FIGHTER', designation, faction: 'IMPERIAL', x: -60, z: 80 });
+    const shots = [];
+    const fsm = WingmanFSM({
+        scene, modelGroup: ship, modelConfiguration: config, audio: silentAudio,
+        collisionManager: CollisionManager([]), laser: { fire: (...shot) => shots.push(shot) },
+    });
+    return { ...world, config, leader, ship, fsm, shots };
+}
+
+test('Alpha Two and Three are in Mission One, flying on the player', () => {
+    const wings = campaign.missionOne.imperials.filter(ship => ship.wingman);
+    assert.deepEqual(wings.map(ship => ship.designation), ['ALPHA_TWO', 'ALPHA_THREE']);
+    wings.forEach(ship => {
+        assert.equal(ship.wingman.leader, campaign.missionOne.player.designation);
+        assert.equal(ship.name, 'TIE_FIGHTER');
+        // starting in their slots
+        const slot = slotOffset(ship.wingman.slot).add(new THREE.Vector3(...Object.values(campaign.missionOne.player.position)));
+        assert.ok(slot.distanceTo(new THREE.Vector3(ship.position.x, ship.position.y, ship.position.z)) < 1, ship.designation);
+    });
+    assert.notEqual(wings[0].wingman.slot, wings[1].wingman.slot);
+});
+
+test('a wingman holds its place in the V on a leader that flies and turns', t => {
+    const { fsm, leader, ship, run, config } = wingman(t);
+    const turnStep = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.002);
+    const slotNow = () => slotOffset(config.wingman.slot).applyQuaternion(leader.quaternion).add(leader.position);
+    const misses = [];
+    run(40, time => {
+        // the player: 80% of a TIE's top speed, in a long left turn after a while
+        if (time > 10) leader.quaternion.multiply(turnStep);
+        leader.position.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(leader.quaternion), config.speed * 0.8);
+        fsm.update();
+        if (time > 25) misses.push(ship.position.distanceTo(slotNow()));
+    });
+    assert.equal(fsm.state, 'form');
+    assert.ok(Math.max(...misses) < 15, `as far as ${Math.max(...misses).toFixed(1)} from its place`);
+    // on the left wing, behind
+    const seen = ship.position.clone().sub(leader.position).applyQuaternion(leader.quaternion.clone().conjugate());
+    assert.ok(seen.x < -10 && seen.z > 10, seen.toArray().join());
+});
+
+test('a wingman goes after a rebel near the flight, fires on it, and comes back to the V', t => {
+    t.mock.method(console, 'log', () => {});
+    const { fsm, leader, ship, run, shots, scene, config } = wingman(t);
+    run(3, () => fsm.update());
+    const yWing = makeShip(scene, { name: 'Y_WING', designation: 'GOLD_TWO', x: 0, y: 30, z: -400 });
+    let nearest = Infinity;
+    run(30, () => {
+        yWing.position.x += 0.3;   // crossing the flight's nose at a Y-wing's speed
+        fsm.update();
+        nearest = Math.min(nearest, ship.position.distanceTo(yWing.position));
+    });
+    assert.ok(nearest < 80, `came within ${nearest.toFixed(0)}`);
+    assert.ok(shots.length > 0, 'fired');
+    assert.ok(shots.every(([from, , faction]) => from === ship && faction === 'IMPERIAL'));
+
+    yWing.hull = 0;
+    scene.remove(yWing);
+    run(0.1, () => fsm.update());
+    assert.equal(fsm.state, 'form');
+    run(30, () => fsm.update());
+    const slot = slotOffset(config.wingman.slot).applyQuaternion(leader.quaternion).add(leader.position);
+    assert.ok(ship.position.distanceTo(slot) < 30, `${ship.position.distanceTo(slot).toFixed(0)} from its place`);
+});
+
+test('a wingman leaves rebels far from the flight alone, and never fires through its leader', t => {
+    t.mock.method(console, 'log', () => {});
+    const { fsm, leader, ship, run, shots, scene } = wingman(t);
+    const far = makeShip(scene, { name: 'X_WING', designation: 'RED_LEADER', x: 2000 });
+    run(2, () => fsm.update());
+    assert.equal(fsm.state, 'form');
+
+    // a rebel dead ahead, the leader between
+    far.position.set(0, 0, -300);
+    leader.position.set(0, 0, -150);
+    ship.position.set(0, 0, 0);
+    ship.quaternion.identity();
+    scene.updateMatrixWorld(true);
+    shots.length = 0;
+    run(0.5, () => { leader.position.set(0, 0, -150); fsm.update(); });
+    assert.equal(fsm.state, 'engage');
+    assert.equal(shots.length, 0);
+});
+
+test('wingmen wait in their slots while the player sits still at the start', t => {
+    const { fsm, leader, ship, run, config } = wingman(t);
+    ship.position.copy(slotOffset(config.wingman.slot).add(leader.position));
+    run(5, () => fsm.update());
+    assert.ok(ship.position.distanceTo(slotOffset(config.wingman.slot)) < 3, ship.position.toArray().join());
 });

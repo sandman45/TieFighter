@@ -145,13 +145,13 @@
 }
 .top-bar .empire-logo {
     font-family: var(--font-title);
-    font-size: 13px;
+    font-size: 16px;
     letter-spacing: 4px;
     color: var(--text-dim);
 }
 .top-bar .empire-logo .top-bar-pilot-label {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     letter-spacing: 2px;
     color: var(--text-dim);
 }
@@ -162,13 +162,13 @@
 }
 .top-bar .mission-title {
     font-family: var(--font-title);
-    font-size: 13px;
+    font-size: 16px;
     letter-spacing: 3px;
     color: var(--green);
     text-shadow: 0 0 10px var(--green);
 }
 .top-bar .classification {
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 3px;
     color: var(--red);
     border: 1px solid var(--red);
@@ -192,7 +192,7 @@
     min-width: 0;
 }
 .panel-label {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 3px;
     color: var(--text-dim);
     border-bottom: 1px solid var(--border);
@@ -250,19 +250,19 @@
 .officer-info { flex: 1; padding: 8px 14px; }
 .officer-name {
     font-family: var(--font-title);
-    font-size: 10px;
+    font-size: 13px;
     letter-spacing: 2px;
     color: var(--green);
     margin-bottom: 3px;
 }
 .officer-rank {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 2px;
     color: var(--text-dim);
     margin-bottom: 6px;
 }
 .officer-speech {
-    font-size: 12px;
+    font-size: 15px;
     color: var(--text-dim);
     line-height: 1.5;
     font-style: italic;
@@ -280,7 +280,7 @@
     overflow: hidden;
 }
 .briefing-header {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 3px;
     color: var(--amber);
     border-bottom: 1px solid var(--border);
@@ -292,8 +292,8 @@
     flex: 1;
     overflow-y: auto;
     padding: 10px 12px;
-    font-size: 13px;
-    line-height: 1.8;
+    font-size: 16px;
+    line-height: 1.55;
     color: var(--text);
     scrollbar-width: thin;
     scrollbar-color: var(--green-dim) transparent;
@@ -317,7 +317,7 @@
     gap: 4px;
 }
 .questions-label {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 3px;
     color: var(--text-dim);
     margin-bottom: 2px;
@@ -327,7 +327,7 @@
     border: 1px solid var(--border-bright);
     color: var(--text-dim);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 15px;
     letter-spacing: 2px;
     padding: 10px 14px;
     text-align: left;
@@ -371,7 +371,7 @@
     border: 1px solid var(--border-bright);
     color: var(--text-dim);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 15px;
     letter-spacing: 3px;
     padding: 10px 26px;
     cursor: pointer;
@@ -383,7 +383,7 @@
     background: rgba(255,170,0,0.22);
     border: 2px solid #ffaa00;
     color: #ffcc55;
-    font-size: 16px;
+    font-size: 19px;
     font-weight: bold;
     letter-spacing: 4px;
     padding: 14px 40px;
@@ -403,7 +403,7 @@
 }
 
 .status-text {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 2px;
     color: var(--text-dim);
 }
@@ -414,7 +414,7 @@
 .cursor { animation: blink 1s infinite; }
 /* ── CRAFT RECOGNITION (js/missionBriefing/craftViewer.js) ── */
 .craft-panel {
-    flex: 0 0 210px;
+    flex: 0 0 245px;
     display: flex;
     gap: 8px;
     min-height: 0;
@@ -443,7 +443,7 @@
     padding: 4px 4px 0;
 }
 .craft-side {
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 3px;
 }
 .craft-side.side-player   { color: #ffffff; }
@@ -452,13 +452,13 @@
 .craft-side.side-enemy    { color: var(--red); text-shadow: 0 0 6px var(--red); }
 .craft-title {
     font-family: var(--font-title);
-    font-size: 13px;
+    font-size: 16px;
     letter-spacing: 2px;
     color: var(--green);
     text-shadow: 0 0 8px var(--green);
 }
 .craft-label {
-    font-size: 11px;
+    font-size: 14px;
     letter-spacing: 2px;
     color: var(--amber);
 }
@@ -466,7 +466,7 @@
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 2px 10px;
-    font-size: 10px;
+    font-size: 13px;
     letter-spacing: 1px;
     color: var(--text-dim);
     border-top: 1px solid var(--border);
@@ -478,7 +478,29 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 14px;
     letter-spacing: 2px;
     color: var(--text-dim);
 }
+
+/* ── WIDE LAYOUT (.layout-wide, the default; Settings → BRIEFING → LAYOUT
+   switches to the classic one): a wider right column with room for the
+   whole briefing text: the officer beside the portrait, the topics as tabs
+   above the text ── */
+.layout-wide .right-column { width: 600px; }
+.layout-wide .officer-panel { flex-direction: row; }
+.layout-wide .officer-portrait { width: 150px; height: 150px; border-width: 0 1px 0 0; }
+.layout-wide .officer-info { display: flex; flex-direction: column; justify-content: center; }
+.layout-wide .questions-panel { order: 1; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.layout-wide .briefing-panel { order: 2; }
+.layout-wide .questions-label { display: none; }
+.layout-wide .question-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    font-size: 13px;
+    letter-spacing: 1px;
+    padding: 7px 10px;
+}
+.layout-wide .question-btn::before { content: none; }
+.layout-wide .briefing-text { line-height: 1.5; padding: 6px 12px; }
+.layout-wide .briefing-text p { margin-bottom: 6px; }

@@ -117,3 +117,25 @@ test('flight tuning is off until switched on in Settings, and F8 opens its slide
     await page.locator('#flightTuningToggleBtn').click();
     await expect(page.locator('#flight-tuner')).toBeHidden();
 });
+
+test('the briefing is WIDE until Settings switches it to CLASSIC', async ({ page }) => {
+    const openBriefing = async () => {
+        await page.locator('.menu-item[name="campaign"]').click();
+        await clickById(page, 'campaignEnterBtn');
+        await clickById(page, 'campaignJoinBtn');
+        await expect(page.locator('#mission-briefing')).toBeVisible();
+    };
+    await openMainMenu(page);
+    await openBriefing();
+    await expect(page.locator('#mission-briefing .briefing-screen')).toHaveClass(/layout-wide/);
+
+    await page.goto('/');
+    await clickById(page, 'pilotBackBtn');
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#briefingLayoutBtn')).toHaveText('WIDE');
+    await page.locator('#briefingLayoutBtn').click();
+    await expect(page.locator('#briefingLayoutBtn')).toHaveText('CLASSIC');
+    await clickById(page, 'settingsBackBtn');
+    await openBriefing();
+    await expect(page.locator('#mission-briefing .briefing-screen')).not.toHaveClass(/layout-wide/);
+});
