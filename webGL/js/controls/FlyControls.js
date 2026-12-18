@@ -457,6 +457,7 @@ export default class FlyControls {
         // move / translate them on the game world
         // console.log(`firing lasers`);
         this.laser.fire(mesh, 2, mesh.faction);
+        eventBus.post(eventBusEvents.PLAYER_FIRED, { weapon: 'laser', shots: 2 });   // two bolts, one a cannon
         this.updateServer(mesh,"LASERS");
         this.postLaserEnergy();
         // collision for lazers
@@ -504,6 +505,7 @@ export default class FlyControls {
         const quality = this.warheadLock.quality();
         const warhead = this.warheadSystem.launch(mesh, quality > 0 ? target : null, quality);
         if(!warhead) return;
+        eventBus.post(eventBusEvents.PLAYER_FIRED, { weapon: 'warhead', shots: 1 });
         eventBus.post(eventBusEvents.GAME_STATE, {
             position: mesh.position,
             rotation: mesh.rotation,

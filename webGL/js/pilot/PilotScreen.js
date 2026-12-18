@@ -1,6 +1,7 @@
 import PilotStore from "./PilotStore.js";
 import portraits from "./portraits.js";
 import { showToast } from "../HUD/hud.js";
+import { serviceRecordMarkup, openServiceRecord, closeServiceRecord } from "./serviceRecordView.js";
 
 let built = false;
 
@@ -57,6 +58,7 @@ export function buildScreen() {
                 </div>
 
                 <div class="pilot-actions">
+                    <button id="pilotRecordBtn" class="sub-menu-item" name="pilotrecord">SERVICE RECORD</button>
                     <button id="pilotNewBtn" class="sub-menu-item" name="pilotnew">NEW PILOT</button>
                     <button id="pilotDeleteBtn" class="sub-menu-item pilot-delete-btn" name="pilotdelete">DELETE PILOT</button>
                     <button id="pilotBackBtn" class="nav-btn launch sub-menu-item" name="back">CONTINUE ►</button>
@@ -67,6 +69,8 @@ export function buildScreen() {
                 <img src="./images/impirials/admiral-piett.png" alt="Imperial officer" />
             </div>
         </div>
+
+        ${serviceRecordMarkup()}
 
         <div id="pilot-delete-confirm" class="pilot-delete-confirm" style="display:none;">
             <div class="pilot-delete-confirm-box panel">
@@ -90,6 +94,8 @@ export function buildScreen() {
     document.getElementById('pilotPortraitPrev').addEventListener('click', () => cyclePortrait(-1));
     document.getElementById('pilotPortraitNext').addEventListener('click', () => cyclePortrait(1));
 
+    document.getElementById('pilotRecordBtn').addEventListener('click', openServiceRecord);
+    document.getElementById('serviceRecordCloseBtn').addEventListener('click', closeServiceRecord);
     document.getElementById('pilotDeleteBtn').addEventListener('click', showDeleteConfirm);
     document.getElementById('pilotDeleteCancelBtn').addEventListener('click', hideDeleteConfirm);
     document.getElementById('pilotDeleteConfirmBtn').addEventListener('click', confirmDeleteActivePilot);

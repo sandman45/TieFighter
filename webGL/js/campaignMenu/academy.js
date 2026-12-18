@@ -165,7 +165,10 @@ const missionAcademyCourse = {
         }),
     },
     player: player(),
-    objectives: objectives(),
+    objectives: objectives({
+        secondary: [{ text: 'Finish the course with 30 seconds to spare', within: 120 }],
+        bonus: [{ text: 'Fly the course without a scratch on your hull', noDamage: true }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         gates: { course: COURSE },
@@ -223,7 +226,11 @@ const missionAcademyGunnery = {
         }),
     },
     player: player(),
-    objectives: objectives({ destroyDesignations: gunneryDrones.map(d => d.designation) }),
+    objectives: objectives({
+        destroyDesignations: gunneryDrones.map(d => d.designation),
+        secondary: [{ text: 'Hit with half your laser shots', accuracy: 50 }],
+        bonus: [{ text: 'Destroy all six drones within 2 minutes', within: 120 }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         steps: [
@@ -272,7 +279,11 @@ const missionAcademyPower = {
         }),
     },
     player: player(),
-    objectives: objectives({ destroyDesignations: powerDrones.map(d => d.designation) }),
+    objectives: objectives({
+        destroyDesignations: powerDrones.map(d => d.designation),
+        secondary: [{ text: 'Hit with half your laser shots', accuracy: 50 }],
+        bonus: [{ text: 'Complete the exercise within 2 minutes', within: 120 }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         gates: { sprint: SPRINT },
@@ -340,7 +351,11 @@ const missionAcademyWarheads = {
         }),
     },
     player: player('TIE_BOMBER', { warhead: 'TORPEDO' }),
-    objectives: objectives({ destroyDesignations: [...warheadDrones.map(d => d.designation), 'HULK'] }),
+    objectives: objectives({
+        destroyDesignations: [...warheadDrones.map(d => d.designation), 'HULK'],
+        secondary: [{ text: 'Every torpedo you launch hits its target', warheadAccuracy: 100 }],
+        bonus: [{ text: 'Complete the exercise within 3 minutes', within: 180 }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         steps: [
@@ -394,7 +409,11 @@ const missionAcademyInspection = {
         }),
     },
     player: player(),
-    objectives: objectives({ inspectDesignations: lineUp.map(c => c.designation) }),
+    objectives: objectives({
+        inspectDesignations: lineUp.map(c => c.designation),
+        secondary: [{ text: 'Inspect all four craft within 3 minutes', within: 180 }],
+        bonus: [{ text: 'Come home without a scratch on your hull', noDamage: true }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         steps: [
@@ -469,7 +488,11 @@ const missionAcademyExam = {
         }),
     },
     player: player(),
-    objectives: objectives({ destroyDesignations: [...waveOne, ...waveTwo].map(s => s.designation) }),
+    objectives: objectives({
+        destroyDesignations: [...waveOne, ...waveTwo].map(s => s.designation),
+        secondary: [{ text: 'Bring Alpha Two and Alpha Three home', survive: ['ALPHA_TWO', 'ALPHA_THREE'] }],
+        bonus: [{ text: 'Shoot down Captain Skerris yourself', killedByPlayer: ['SKERRIS'] }],
+    }),
     training: {
         instructor: INSTRUCTOR,
         steps: [

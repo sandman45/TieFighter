@@ -169,3 +169,39 @@ test('the briefing is WIDE until Settings switches it to CLASSIC', async ({ page
     await openBriefing();
     await expect(page.locator('#mission-briefing .briefing-screen')).not.toHaveClass(/layout-wide/);
 });
+
+test('the service record: a cadet\'s empty case, then wings and certifications after the academy', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.goto('/');
+    await expect(page.locator('#pilot-screen')).toBeVisible();
+    await expect(page.locator('#pilot-stat-rank')).toHaveText('FLT. CADET');
+    await clickById(page, 'pilotRecordBtn');
+    await expect(page.locator('#service-record')).toBeVisible();
+    await expect(page.locator('.sr-rank')).toContainText('FLT. CADET');
+    await expect(page.locator('.sr-medal')).toHaveCount(13);
+    await expect(page.locator('.sr-medal.earned')).toHaveCount(0);
+    await expect(page.locator('.sr-cert.certified')).toHaveCount(0);
+    await clickById(page, 'serviceRecordCloseBtn');
+    await expect(page.locator('#service-record')).toBeHidden();
+
+    await graduate(page);
+    await page.goto('/');
+    await expect(page.locator('#pilot-stat-rank')).toHaveText('FLT. OFFICER');
+    await clickById(page, 'pilotRecordBtn');
+    await expect(page.locator('.sr-wings')).toContainText('SKYSTRIKE ACADEMY WINGS');
+    await expect(page.locator('.sr-cert.certified')).toHaveCount(2);   // the TIE/ln and the bomber
+    await expect(page.locator('.sr-cert.certified').first()).toContainText('BRONZE COMBAT MEDALLION');
+    expect(errors).toEqual([]);
+});
+
+test('a briefing lists the mission\'s secondary and bonus goals', async ({ page }) => {
+    await openMainMenu(page);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await page.locator('.question-btn[data-topic="secondary"]').click();
+    await expect(page.locator('#briefingText')).toContainText('Finish the course with 30 seconds to spare');
+    await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');
+});

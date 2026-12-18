@@ -504,3 +504,28 @@
 .layout-wide .question-btn::before { content: none; }
 .layout-wide .briefing-text { line-height: 1.5; padding: 6px 12px; }
 .layout-wide .briefing-text p { margin-bottom: 6px; }
+
+/* ── Debrief: the mission's goals and what it earned ── */
+.debrief-stats-panel { max-height: 70vh; overflow-y: auto; }
+.debrief-section-title {
+    margin: 14px 0 6px;
+    color: var(--amber);
+    letter-spacing: 3px;
+    font-size: 13px;
+}
+.debrief-goal { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; font-size: 14px; }
+.debrief-goal.met { color: var(--green); }
+.debrief-goal.missed { color: var(--text-dim); }
+.debrief-goal-kind { font-size: 11px; letter-spacing: 2px; min-width: 88px; }
+.debrief-award { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.debrief-award:last-child { border-bottom: none; }
+.debrief-award-art { min-width: 96px; display: flex; justify-content: center; }
+.debrief-award-text { display: flex; flex-direction: column; gap: 3px; }
+.debrief-award-line { color: var(--green); font-size: 14px; }
+.debrief-award-name { color: var(--amber); letter-spacing: 2px; font-size: 13px; }
+.debrief-stats-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--green-dim) transparent;
+}
+.debrief-stats-panel::-webkit-scrollbar { width: 4px; }
+.debrief-stats-panel::-webkit-scrollbar-thumb { background: var(--green-dim); }

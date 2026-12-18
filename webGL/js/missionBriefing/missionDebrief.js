@@ -1,3 +1,26 @@
+import { awardArt } from "../pilot/awardArt.js";
+
+// the mission's secondary and bonus goals, met or not
+function goalsMarkup(goals = []) {
+    if (!goals.length) return '';
+    return '<div class="debrief-section-title">GOALS</div>' + goals.map(goal => `
+        <div class="debrief-goal ${goal.met ? 'met' : 'missed'}">
+            <span class="debrief-goal-mark">${goal.met ? '✔' : '✖'}</span>
+            <span class="debrief-goal-kind">${goal.kind === 'bonus' ? 'BONUS' : 'SECONDARY'}</span>
+            <span>${goal.text}</span>
+        </div>`).join('');
+}
+
+// what this mission earned, each with its picture and the original's line
+function awardsMarkup(awards = []) {
+    if (!awards.length) return '';
+    return '<div class="debrief-section-title">AWARDS</div>' + awards.map(award => `
+        <div class="debrief-award debrief-award-${award.kind}">
+            <span class="debrief-award-art">${awardArt(award)}</span>
+            <span class="debrief-award-text"><span class="debrief-award-line">${award.text}</span><span class="debrief-award-name">${award.name}</span></span>
+        </div>`).join('');
+}
+
 export function initDebrief(campaignConfig, result, reason, stats, onReturnToMenu) {
     const titleEl  = document.getElementById('debrief-mission-title');
     const headerEl = document.getElementById('debrief-result-header');
@@ -18,7 +41,16 @@ export function initDebrief(campaignConfig, result, reason, stats, onReturnToMen
         if(totalScoreEl)    totalScoreEl.textContent    = stats.totalScore ?? '—';
         if(rankEl)          rankEl.textContent          = stats.rank ?? '—';
         if(missionsFlownEl) missionsFlownEl.textContent = stats.missionsFlown ?? '—';
+        const hitsEl = document.getElementById('debrief-laser-hits');
+        const shooting = stats.shooting || {};
+        if(hitsEl) hitsEl.textContent = shooting.laserShots
+            ? `${shooting.laserHits} OF ${shooting.laserShots} (${Math.round(100 * shooting.laserHits / shooting.laserShots)}%)`
+            : '—';
     }
+    const goalsEl = document.getElementById('debrief-goals');
+    if(goalsEl) goalsEl.innerHTML = goalsMarkup(stats && result === 'success' ? stats.goals : []);
+    const awardsEl = document.getElementById('debrief-awards');
+    if(awardsEl) awardsEl.innerHTML = awardsMarkup(stats ? stats.awards : []);
 
     if(result === 'success') {
         if(headerEl) {

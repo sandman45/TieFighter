@@ -16,6 +16,7 @@ import ShipCollisionManager from "../../controls/ShipCollisionManager.js";
 import ModelLoader, { Model } from "../../utils/ModelLoader.js";
 import FlyControls from "../../controls/FlyControls.js";
 import MissionObjectives from "./MissionObjectives.js";
+import MissionGoals from "./MissionGoals.js";
 import DockingManager from "../../controls/DockingManager.js";
 import MissionFailureManager from "../../controls/MissionFailureManager.js";
 import TransportArrivalManager from "../../controls/TransportArrivalManager.js";
@@ -113,6 +114,8 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
             playerUserId: playerShip.mesh.userId,
             playerFaction: campaignConfiguration.player.faction,
         });
+        // secondary and bonus goals, and the player's shooting (the service record)
+        sceneSubjects.push(MissionGoals({ config: campaignConfiguration.objectives, playerUserId: playerShip.mesh.userId }));
 
         const dockTarget = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.dockDesignation);
         const dockingManager = DockingManager({

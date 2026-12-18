@@ -14,6 +14,8 @@ export default {
     WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD
     WARHEAD_LOCK: "WARHEAD_LOCK",             // player lock state: none | locking | locked
     WARHEAD_INCOMING: "WARHEAD_INCOMING",     // a homing warhead was launched at someone
+    PLAYER_FIRED: "PLAYER_FIRED",       // the player fired: { weapon: 'laser' | 'warhead', shots }
+    SHOT_HIT: "SHOT_HIT",               // a bolt or warhead hit a ship: { shooterId, warhead, designation }
     MISSION_OBJECTIVES_MET: "MISSION_OBJECTIVES_MET",
     MISSION_COMPLETE: "MISSION_COMPLETE",
     MISSION_FAILED: "MISSION_FAILED",

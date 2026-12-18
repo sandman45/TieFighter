@@ -71,6 +71,10 @@ export default (weapons, userId, scene, sceneConstants) => {
 
                 // flash and sparks at actual hit point
                 sceneObjects[i].trigger(hitPosition, { ship: obj.mesh, shielded, warhead });
+                // who hit what, for the pilot's hit counts (MissionGoals)
+                if(shooterId && !crashed) {
+                    eventBus.post(eventType.SHOT_HIT, { shooterId, warhead, designation: obj.mesh.designation });
+                }
                 // console.log(`Update ${obj.mesh.name} Hull: ${obj.mesh.hull}`);
 
                 if(obj.mesh.hull <= 0){
