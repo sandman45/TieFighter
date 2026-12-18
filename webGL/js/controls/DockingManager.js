@@ -12,7 +12,9 @@ function getBoxCenter(mesh) {
     return center;
 }
 
-export default ({ playerMesh, targetMesh, flyControls, isdDesignation }) => {
+// reach: when given, how near the dock ship's hull (its box) the player must
+// be, rather than DOCK_RANGE from its centre: for a station wider than that
+export default ({ playerMesh, targetMesh, flyControls, isdDesignation, reach = null }) => {
     const promptElement = document.getElementById('dock-prompt');
     let objectivesMet = false;
     // a failure that leaves the ISD itself intact (e.g. losing the shuttle or
@@ -34,8 +36,10 @@ export default ({ playerMesh, targetMesh, flyControls, isdDesignation }) => {
 
     function isEligible() {
         if((!objectivesMet && !failed) || docked || !targetMesh || playerMesh.hull <= 0 || targetMesh.hull <= 0) return false;
-        const distance = playerMesh.position.distanceTo(getBoxCenter(targetMesh));
-        return distance < DOCK_RANGE && flyControls.speed <= DOCK_THROTTLE_THRESHOLD;
+        const near = reach !== null
+            ? new THREE.Box3().setFromObject(targetMesh).distanceToPoint(playerMesh.position) < reach
+            : playerMesh.position.distanceTo(getBoxCenter(targetMesh)) < DOCK_RANGE;
+        return near && flyControls.speed <= DOCK_THROTTLE_THRESHOLD;
     }
 
     function update() {

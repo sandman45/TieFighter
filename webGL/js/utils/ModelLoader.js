@@ -4,6 +4,7 @@ import createFighterFSM from "../ai/FighterFSM.js";
 import createShuttleFSM from "../ai/ShuttleFSM.js";
 import createInterceptorFSM from "../ai/InterceptorFSM.js";
 import createWingmanFSM from "../ai/WingmanFSM.js";
+import createDroneFSM from "../ai/DroneFSM.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -23,8 +24,16 @@ export const Model = {
     A_WING: "models/a-wing.glb",
     B_WING: "models/b-wing.glb",
     X_WING: "models/x-wing.glb",
-    Y_WING: "models/y-wing.glb"
+    Y_WING: "models/y-wing.glb",
+    // the academy's station, and parked craft for inspection and target practice
+    PLATFORM: "models/platform-space-station/star_wars_xq6_platform.glb",
+    FREIGHTER: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
+    LITE_FREIGHTER: "models/lite-freighter/star_wars_yt-2400_light_freighter.glb",
 };
+
+// craft that fly no AI of their own: capital ships, stations, freighters and
+// transports, which keep their own scripted movement (or none)
+const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER'];
 
 export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads, hyperspace) => {
     let fsm;
@@ -68,7 +77,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // only once their trigger fires, rather than sitting in plain sight the
     // whole mission just waiting far away. Every other ship defaults to
     // arrived:true so this has no effect on existing behavior.
-    group.arrived = !modelConfiguration.spawnTrigger;
+    // (and ships a training mission brings in at one of its steps: hidden)
+    group.arrived = !modelConfiguration.spawnTrigger && !modelConfiguration.hidden;
     if(!group.arrived) group.visible = false;
     group.position.set(modelConfiguration.position.x, modelConfiguration.position.y, modelConfiguration.position.z);
 
@@ -79,12 +89,14 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     }
 
     if(!modelConfiguration.playerName && collisionManager && audio && laser
-        && modelConfiguration.name !== 'ISD' && modelConfiguration.name !== 'TRANSPORT') {
-        if(modelConfiguration.name === 'SHUTTLE') {
+        && !UNPILOTED.includes(modelConfiguration.name)) {
+        if(modelConfiguration.drone) {
+            fsm = createDroneFSM({ modelGroup: group, modelConfiguration, collisionManager: cm });
+        } else if(modelConfiguration.name === 'SHUTTLE') {
             fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
         } else if(modelConfiguration.wingman) {
             fsm = createWingmanFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser });
-        } else if(modelConfiguration.name === 'X_WING') {
+        } else if(modelConfiguration.name === 'X_WING' || modelConfiguration.dogfight) {
             fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
         } else {
             fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });

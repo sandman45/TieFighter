@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { element } from './support/page.mjs';
 import { THREE } from './support/world.mjs';
-import battles, { battleOfMission } from '../webGL/js/campaignMenu/battles.js';
+import battles, { battleOfMission, BATTLE_COUNT } from '../webGL/js/campaignMenu/battles.js';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import { STATE, battleState, missionState, currentBattleIndex } from '../webGL/js/campaignMenu/campaignProgress.js';
 import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
@@ -20,21 +20,33 @@ import storage from '../webGL/js/localStorage/localStorage.js';
 
 beforeEach(() => localStorage.clear());
 
-test('the campaign is the original\'s 13 battles, in order, each with its missions', () => {
-    assert.equal(battles.length, 13);
-    assert.deepEqual(battles.map(battle => battle.number), battles.map((battle, i) => i + 1));
-    assert.equal(new Set(battles.map(battle => battle.id)).size, 13);
+const ACADEMY = ['missionAcademyCourse', 'missionAcademyGunnery', 'missionAcademyPower',
+    'missionAcademyWarheads', 'missionAcademyInspection', 'missionAcademyExam'];
+
+test('the campaign is the academy prologue, then the original\'s 13 battles, in order, each with its missions', () => {
+    assert.equal(battles.length, 14);
+    assert.equal(BATTLE_COUNT, 13);
+    assert.equal(battles[0].prologue, true);
+    assert.equal(battles[0].title, 'SKYSTRIKE ACADEMY');
+    assert.equal(battles[0].number, null);
+    assert.equal(battles[0].name, 'PROLOGUE');
+    assert.deepEqual(battles.slice(1).map(battle => battle.number), battles.slice(1).map((battle, i) => i + 1));
+    assert.equal(battles[1].name, 'BATTLE 1');
+    assert.equal(new Set(battles.map(battle => battle.id)).size, 14);
     battles.forEach(battle => {
         assert.ok(battle.title && battle.summary, battle.id);
         assert.ok(battle.missions.length >= 4, battle.id);
         battle.missions.forEach(mission => assert.ok(mission.title && mission.craft, `${battle.id} ${mission.title}`));
     });
-    assert.equal(battles[0].title, 'AFTERMATH OF HOTH');
-    // every playable mission is a mission that exists, and is switched on
+    assert.equal(battles[1].title, 'AFTERMATH OF HOTH');
+    // every playable mission is a mission that exists, and is switched on;
+    // SceneManager knows a mission by "mission" in its key
     const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key).map(mission => mission.key));
-    assert.deepEqual(keys, ['missionOne']);
+    assert.deepEqual(keys, [...ACADEMY, 'missionOne']);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
-    assert.equal(battleOfMission('missionOne'), battles[0]);
+    keys.forEach(key => assert.ok(key.search('mission') >= 0, key));
+    assert.equal(battleOfMission('missionOne'), battles[1]);
+    assert.equal(battleOfMission('missionAcademyExam'), battles[0]);
     assert.equal(battleOfMission('nothing'), null);
     // the systems are spread out on the map, not on top of each other
     const positions = battles.map(systemPosition);
@@ -60,11 +72,23 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.deepEqual(missions(1, ['a', 'b']), [STATE.AVAILABLE]);
     assert.equal(currentBattleIndex(made, ['a', 'b']), 1);
 
-    // the real campaign, for a new pilot: Battle 1's first mission, the rest to come
+    // a battle the pilot has already flown a mission of stays open, whatever came before
+    assert.deepEqual(all(['c']), [STATE.AVAILABLE, STATE.COMPLETED, STATE.COMING_SOON]);
+
+    // the real campaign, for a new pilot: the academy's first mission; Battle 1 shut until it is done
+    assert.equal(currentBattleIndex(battles, []), 0);
     assert.equal(battleState(battles, 0, []), STATE.AVAILABLE);
     assert.equal(missionState(battles, 0, 0, []), STATE.AVAILABLE);
-    assert.equal(missionState(battles, 0, 1, []), STATE.COMING_SOON);
-    battles.slice(1).forEach((battle, i) => assert.equal(battleState(battles, i + 1, []), STATE.COMING_SOON));
+    assert.equal(missionState(battles, 0, 1, []), STATE.LOCKED);
+    assert.equal(battleState(battles, 1, []), STATE.LOCKED);
+    battles.slice(2).forEach((battle, i) => assert.equal(battleState(battles, i + 2, []), STATE.COMING_SOON));
+    assert.equal(battleState(battles, 1, ACADEMY.slice(0, 5)), STATE.LOCKED);
+    assert.equal(battleState(battles, 1, ACADEMY), STATE.AVAILABLE);
+    assert.equal(battleState(battles, 0, ACADEMY), STATE.COMPLETED);
+    assert.equal(currentBattleIndex(battles, ACADEMY), 1);
+    // a pilot who flew Mission One before the academy existed keeps Battle 1
+    assert.equal(battleState(battles, 1, ['missionOne']), STATE.COMPLETED);   // its one mission made so far
+    assert.equal(missionState(battles, 1, 0, ['missionOne']), STATE.COMPLETED);
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {
@@ -88,10 +112,10 @@ test('each pilot keeps the missions they have completed, once each', () => {
 test('the galaxy map has a system for each battle, joined in order, lit by how far the pilot has got', () => {
     const states = battles.map((battle, i) => battleState(battles, i, []));
     const { group, disc, markers, route } = buildGalaxy(battles, states);
-    assert.equal(markers.length, 13);
+    assert.equal(markers.length, 14);
     assert.ok(group.children.includes(disc) && group.children.includes(route));
     assert.ok(disc.geometry.attributes.position.count > 3000);
-    assert.equal(route.geometry.attributes.position.count, 13);
+    assert.equal(route.geometry.attributes.position.count, 14);
     markers.forEach((marker, i) => {
         assert.ok(marker.sprite.position.equals(systemPosition(battles[i])));
         assert.equal(marker.sprite.userData.index, i);
@@ -112,6 +136,27 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     CampaignMenu.open();
     assert.equal(element('campaign-menu').style.visibility, 'visible');
     assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
+    // a new pilot starts at the academy
+    assert.equal(element('galaxyBattleTitle').textContent, 'SKYSTRIKE ACADEMY');
+    assert.equal(element('galaxyBattleNumber').textContent, 'PROLOGUE · FLIGHT TRAINING');
+    assert.equal(element('galaxyBattleState').textContent, 'AVAILABLE');
+    assert.equal(element('campaignEnterBtn').disabled, false);
+    CampaignMenu.onKeyDown(13);
+    assert.equal(element('campaign-menu').dataset.mode, 'battle');
+    assert.equal(element('campaignMissionList').children.length, 6);
+    assert.ok(element('campaignMissionList').children[1].className.includes('state-locked'));
+    CampaignMenu.onKeyDown(8);
+
+    // Battle 1 waits for the academy
+    CampaignMenu.onKeyDown(39);
+    assert.equal(element('galaxyBattleTitle').textContent, 'AFTERMATH OF HOTH');
+    assert.equal(element('galaxyBattleNumber').textContent, 'BATTLE 1 OF 13');
+    assert.equal(element('galaxyBattleState').textContent, 'LOCKED');
+    assert.equal(element('campaignEnterBtn').disabled, true);
+    CampaignMenu.close();
+    pilots.getActivePilot();
+    ACADEMY.forEach(key => pilots.completeMission(key));
+    CampaignMenu.open();
     assert.equal(element('galaxyBattleTitle').textContent, 'AFTERMATH OF HOTH');
     assert.equal(element('galaxyBattleState').textContent, 'AVAILABLE');
     assert.equal(element('campaignEnterBtn').disabled, false);
@@ -143,7 +188,7 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
 
     CampaignMenu.onKeyDown(8);   // back to the galaxy
     assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
-    CampaignMenu.openBattle(0);   // back from a briefing
+    CampaignMenu.openBattle(1);   // back from a briefing
     assert.equal(element('campaign-menu').dataset.mode, 'battle');
     CampaignMenu.close();
     assert.equal(CampaignMenu.isOpen(), false);
@@ -261,7 +306,7 @@ test('patrols fly a V round their route, out and back, nose first, banked into t
     }
 
     // Battle 1's TIEs fly out to the transports and back
-    const b1 = battles[0].setting;
+    const b1 = battles[1].setting;
     const ties = b1.ships.find(ship => ship.model === 'TIE_FIGHTER');
     const route = patrolRoute(ties);
     const transports = b1.ships.filter(ship => ship.model === 'TRANSPORT').map(ship => new THREE.Vector3(...ship.at));

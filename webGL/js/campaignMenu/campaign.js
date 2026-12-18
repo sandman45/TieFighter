@@ -1,4 +1,5 @@
 import { withShipStats, applyShipStats } from "../data/shipStats.js";
+import academy from "./academy.js";
 
 const campaign = {
     missionOne: {
@@ -545,6 +546,9 @@ const campaign = {
       ]
   }
 };
+
+// the prologue's training missions (academy.js)
+Object.assign(campaign, academy);
 
 // fill in each ship's hull, shields, top speed and agility from the per-craft
 // table wherever a mission entry leaves them out

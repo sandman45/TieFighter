@@ -185,7 +185,7 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     labelLayer.innerHTML = '';
     const labels = markers.map(({ battle, index }) => {
         const label = document.createElement('div');
-        label.innerHTML = `<span class="galaxy-label-number">${battle.number}</span>${battle.title}`;
+        label.innerHTML = `<span class="galaxy-label-number">${battle.number || 'P'}</span>${battle.title}`;
         label.addEventListener('click', () => onPick && onPick(index));
         label.addEventListener('pointerenter', () => { hovered = index; });
         label.addEventListener('pointerleave', () => { if (hovered === index) hovered = -1; });

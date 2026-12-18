@@ -95,7 +95,8 @@ export function laserDamage(shooterName) {
 // less: a quarter for class 3 (corvettes, frigates, freighters), a sixteenth
 // for classes 4 and 5 (Star Destroyers, cruisers, stations). Fighters, the
 // shuttle (class 0) and transports (class 1) take full damage.
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1 };
+// (the academy's station is class 5; a bulk freighter class 3, a light one 1)
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
 // the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships

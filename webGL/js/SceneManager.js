@@ -68,6 +68,8 @@ export default (views, screen, { showMenu = true } = {}) => {
      * */
     if(sceneSubjects.length > 0){
         sceneSubjects = [];
+        // the last mission's controls let go of the canvas and keys
+        if(controls && controls.dispose) controls.dispose();
         controls = null;
         weaponsCollision = null;
         myWeaponsCollision = null;

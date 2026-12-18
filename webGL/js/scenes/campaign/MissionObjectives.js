@@ -40,6 +40,8 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     let failedBy = null;
 
     function checkComplete() {
+        // a training mission's script says when it is done (TrainingScript)
+        if(config.scripted) return;
         if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0) {
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }

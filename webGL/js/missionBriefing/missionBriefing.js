@@ -1,7 +1,7 @@
 import PilotStore from "../pilot/PilotStore.js";
 import SettingsStore from "../settings/SettingsStore.js";
 import { paintStarfield } from "../utils/StarfieldRenderer.js";
-import { craftRoster, craftFacts } from "./craftRoster.js";
+import { craftRoster, craftFacts, CRAFT_NAMES } from "./craftRoster.js";
 import CraftViewer from "./craftViewer.js";
 import { timelineAt, clockText, iconNear, loopLength } from "./tacticalMap.js";
 
@@ -303,6 +303,8 @@ export function initBriefing(campaignConfig, onLaunch, onBack) {
 
     // the craft, from the pilot's own
     roster = craftRoster(campaignConfig);
+    const flown = campaignConfig.player && campaignConfig.player.name;
+    document.getElementById('pilotCraft').textContent = (CRAFT_NAMES[flown] || 'TIE/LN').replace(/ FIGHTER$/, '');
     const shownViewer = ensureViewer();
     document.getElementById('craftPrevBtn').onclick = () => selectCraft(selectedCraft - 1);
     document.getElementById('craftNextBtn').onclick = () => selectCraft(selectedCraft + 1);

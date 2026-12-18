@@ -1,4 +1,4 @@
-import battles from "./battles.js";
+import battles, { BATTLE_COUNT } from "./battles.js";
 import { STATE, battleState, missionState, currentBattleIndex } from "./campaignProgress.js";
 import PilotStore from "../pilot/PilotStore.js";
 import GalaxyMap from "./galaxyMap.js";
@@ -84,7 +84,7 @@ function render() {
     const galaxy = mode === 'galaxy';
 
     $('campaign-menu').dataset.mode = mode;
-    $('campaignBattleLabel').textContent = galaxy ? 'GALAXY MAP' : `BATTLE ${battle.number}`;
+    $('campaignBattleLabel').textContent = galaxy ? 'GALAXY MAP' : battle.name;
     $('galaxyPanel').style.display = galaxy ? '' : 'none';
     $('battlePanel').style.display = galaxy ? 'none' : '';
     $('campaignBackBtn').style.display = galaxy ? 'none' : '';
@@ -94,7 +94,7 @@ function render() {
     $('campaignJoinBtn').style.display = galaxy ? 'none' : '';
 
     if (galaxy) {
-        $('galaxyBattleNumber').textContent = `BATTLE ${battle.number} OF ${battles.length}`;
+        $('galaxyBattleNumber').textContent = battle.prologue ? 'PROLOGUE · FLIGHT TRAINING' : `BATTLE ${battle.number} OF ${BATTLE_COUNT}`;
         $('galaxyBattleTitle').textContent = battle.title;
         $('galaxyBattlePlace').textContent = battle.place || '';
         $('galaxyBattleSummary').textContent = battle.summary;
@@ -102,7 +102,7 @@ function render() {
         const status = $('galaxyBattleState');
         status.textContent = STATE_TEXT[state];
         status.className = `campaign-state state-${state}`;
-        $('campaignPageIndicator').textContent = `${battle.number} / ${battles.length}`;
+        $('campaignPageIndicator').textContent = `${battleIndex + 1} / ${battles.length}`;
         $('campaignPrevBtn').disabled = battleIndex === 0;
         $('campaignNextBtn').disabled = battleIndex === battles.length - 1;
         $('campaignEnterBtn').disabled = !OPEN.includes(state);

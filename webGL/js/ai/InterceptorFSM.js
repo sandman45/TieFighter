@@ -10,6 +10,7 @@ import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack from "./warheadAttack.js";
 import { findPlayer, shipContact } from "./shipContact.js";
 import { firstHit } from "../utils/meshRaycast.js";
+import { sizeClass } from "../data/shipStats.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -94,6 +95,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // alive. Once it is gone the flight escapes (escortLost); the player is
     // only a stopgap for the step in between.
     function pickTarget() {
+        if(modelConfiguration.dogfight) return nearestImperial();
         const escort = getShipByDesignation(modelConfiguration.escortTarget);
         if(isAlive(escort)) return escort;
 
@@ -138,9 +140,33 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return !blocked;
     }
 
+    // A dogfighter (modelConfiguration.dogfight: the academy's combat exam)
+    // has no shuttle to chase: it fights from the start, whoever is nearest
+    // of the player and the Imperial fighters with them
+    function nearestImperial() {
+        let best = null, bestRange = Infinity;
+        scene.children.forEach(ship => {
+            if(ship.faction !== 'IMPERIAL' || !isAlive(ship) || ship.visible === false || ship.arrived === false) return;
+            if(sizeClass(ship.name) !== 0) return;   // fighters and shuttles, not the station
+            const range = distanceTo(modelGroup, ship);
+            if(range < bestRange) { best = ship; bestRange = range; }
+        });
+        return best;
+    }
+    // (in hyperspace, or not brought in yet). A dogfighter is in the fight
+    // from the start: S-foils to attack position as it first flies (not
+    // while it is being built: ModelLoader's wing animation isn't ready yet)
+    let foilsSet = !modelConfiguration.dogfight;
+    const waiting = () => {
+        if(modelGroup.arrived === false || modelGroup.jumping) return true;
+        if(!foilsSet) { foilsSet = true; wingsDown(); }
+        return false;
+    };
+
     // its job is over once the shuttle it is after is gone: it breaks off
     // and escapes, rather than going on to whatever else is about
     function escortLost() {
+        if(modelConfiguration.dogfight) return false;
         if(isAlive(getShipByDesignation(modelConfiguration.escortTarget))) return false;
         fsm.transition('withdraw');
         return true;
@@ -257,6 +283,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 tracked = null;
             },
             update: () => {
+                if(waiting()) return;
                 if(escortLost()) return;
                 if(handleShipCollision()) return;
 
@@ -298,6 +325,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 egressWaypoint = getEgressWaypoint(pickTarget());
             },
             update: () => {
+                if(waiting()) return;
                 if(escortLost()) return;
                 if(handleShipCollision()) return;
 
@@ -364,7 +392,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             update: () => {}
         },
 
-    }, "holding");
+    }, modelConfiguration.dogfight ? "attack" : "holding");
+
 
     EventBus.subscribe(events.SHUTTLE_DOCKED, ({ designation }) => {
         if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;

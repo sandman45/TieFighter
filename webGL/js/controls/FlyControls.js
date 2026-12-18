@@ -156,6 +156,12 @@ export default class FlyControls {
 
         window.addEventListener( 'onKeyDown', _onKeyDown, false );
         window.addEventListener( 'onKeyUp',   _onKeyUp, false );
+
+        // kept for dispose(): every mission draws on the same canvas, so a
+        // mission's controls must let go of it, or a click there still fires
+        // the last mission's cannons and shows their charge on the HUD
+        this._listeners = { contextmenu, mousedown: _mousedown, mousemove: _mousemove, mouseup: _mouseup,
+            onKeyDown: _onKeyDown, onKeyUp: _onKeyUp };
     }
 
     setCameraPositionRelativeToMeshAndFollow = function(camera, mesh) {
@@ -612,15 +618,14 @@ export default class FlyControls {
         return containerDimensions;
     };
     dispose = function() {
-
+        const { contextmenu, mousedown, mousemove, mouseup, onKeyDown, onKeyUp } = this._listeners;
         this.domElement.removeEventListener( 'contextmenu', contextmenu, false );
-        this.domElement.removeEventListener( 'mousedown', _mousedown, false );
-        this.domElement.removeEventListener( 'mousemove', _mousemove, false );
-        this.domElement.removeEventListener( 'mouseup', _mouseup, false );
+        this.domElement.removeEventListener( 'mousedown', mousedown, false );
+        this.domElement.removeEventListener( 'mousemove', mousemove, false );
+        this.domElement.removeEventListener( 'mouseup', mouseup, false );
 
-        window.removeEventListener( 'onKeyDown', _onKeyDown, false );
-        window.removeEventListener( 'onKeyUp', _onKeyUp, false );
-
+        window.removeEventListener( 'onKeyDown', onKeyDown, false );
+        window.removeEventListener( 'onKeyUp', onKeyUp, false );
     };
 
     resetPosition = function() {

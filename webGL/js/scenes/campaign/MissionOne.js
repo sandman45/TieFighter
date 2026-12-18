@@ -19,12 +19,16 @@ import MissionObjectives from "./MissionObjectives.js";
 import DockingManager from "../../controls/DockingManager.js";
 import MissionFailureManager from "../../controls/MissionFailureManager.js";
 import TransportArrivalManager from "../../controls/TransportArrivalManager.js";
+import TrainingScript from "./TrainingScript.js";
+import TrainingGates from "../../sceneSubjects/TrainingGates.js";
+import TrainingPanel from "../../HUD/trainingPanel.js";
+import { buildPlanet } from "../../campaignMenu/battleScene.js";
 
 import {parseConfiguration} from "../../utils/SceneConfigUtils.js";
 import globalConfiguration from "../../../sceneConfig.js";
 import GameAudio from "../../utils/Audio.js";
 import SkyBox from "../../sceneSubjects/SkyBox.js";
-import HUD, { initHUD } from "../../HUD/hud.js";
+import HUD, { initHUD, setDockName } from "../../HUD/hud.js";
 import SettingsStore from "../../settings/SettingsStore.js";
 
 export default (canvas, canvas2, models, campaignConfiguration) => {
@@ -40,6 +44,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     });
 
     buildLight(scene);
+    // a world below, for missions that set one (the academy's Montross)
+    const backdrop = campaignConfiguration.backdrop || {};
+    if(backdrop.planet) scene.add(buildPlanet(backdrop.planet));
 
     const floorConfig = sceneGlobalConstants.floor;
     const floor = Floor(scene, floorConfig);
@@ -94,6 +101,11 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     const shipBreakup = ShipBreakup(scene, audio, camera, { playerSpins: true });
     const flybySounds = FlybySounds({ ships: hudShips.slice(), player: playerShip.mesh, audio });
 
+    const objectives = campaignConfiguration.objectives || {};
+    setDockName(objectives.dockName);
+    const banner = document.getElementById('mission-complete-banner');
+    if(banner) banner.textContent = `MISSION COMPLETE — PLEASE RETURN TO ${objectives.dockName || 'ISD VICTORIOUS'} AND DOCK`;
+
     if(campaignConfiguration.objectives) {
         MissionObjectives({
             config: campaignConfiguration.objectives,
@@ -107,7 +119,8 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
             playerMesh: playerShip.mesh,
             targetMesh: dockTarget && dockTarget.mesh,
             flyControls: controls,
-            isdDesignation: campaignConfiguration.objectives.dockDesignation
+            isdDesignation: campaignConfiguration.objectives.dockDesignation,
+            reach: campaignConfiguration.objectives.dockReach === undefined ? null : campaignConfiguration.objectives.dockReach,
         });
         controls.dockingManager = dockingManager;
         sceneSubjects.push(dockingManager);
@@ -120,7 +133,8 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         sceneSubjects.push(missionFailureManager);
 
         const transports = ships.filter(ship => ship.mesh.name === 'TRANSPORT').map(ship => ship.mesh);
-        if(transports.length > 0) {
+        const escorts = campaignConfiguration.objectives.escortDesignations || [];
+        if(transports.length > 0 && escorts.length > 0) {
             const shuttle = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.escortDesignations[0]);
             const transportArrivalManager = TransportArrivalManager({
                 transports,
@@ -130,6 +144,21 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
             });
             sceneSubjects.push(transportArrivalManager);
         }
+    }
+
+    // a training mission: the instructor's script, and its courses' rings
+    const training = campaignConfiguration.training;
+    if(training) {
+        const gates = TrainingGates({ scene, sets: training.gates, player: playerShip.mesh, camera,
+            marker: document.getElementById('gate-marker') });
+        const panel = TrainingPanel(document, training.instructor);
+        sceneSubjects.push(gates, TrainingScript({ training, scene, player: playerShip.mesh, controls, gates,
+            hyperspace, panel, instructor: training.instructor }));
+    } else {
+        ['training-panel', 'gate-marker'].forEach(id => {
+            const element = document.getElementById(id);
+            if(element) element.style.display = 'none';
+        });
     }
 
     const sc = [

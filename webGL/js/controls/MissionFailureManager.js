@@ -1,6 +1,6 @@
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
-import { showToast } from "../HUD/hud.js";
+import { showToast, dockName } from "../HUD/hud.js";
 
 // When the ISD itself is destroyed there's no ship left to dock at and no
 // way to end the mission by flying home (see DockingManager, which handles
@@ -21,7 +21,7 @@ export default ({ scene, playerMesh, isdDesignation }) => {
         if(draining || designation !== isdDesignation || playerMesh.hull <= 0) return;
         draining = true;
         nextTick = Date.now() + DRAIN_TICK_MS;
-        showToast('WITH THE VICTORIOUS LOST, THERE IS NO CHANCE OF RESCUE...');
+        showToast(`WITH ${dockName()} LOST, THERE IS NO CHANCE OF RESCUE...`);
     });
 
     function update() {

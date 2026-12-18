@@ -26,6 +26,7 @@ class Element {
     setAttribute() {}
     focus() {}
     addEventListener(type, listener) { (this.listeners[type] = this.listeners[type] || []).push(listener); }
+    removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter(other => other !== listener); }
     getContext() { return new Proxy({}, { get: () => () => {} }); }
 }
 
@@ -38,6 +39,7 @@ export function installPage() {
     globalThis.setTimeout = (...args) => setTimeout(...args).unref();
     globalThis.window = globalThis;
     globalThis.addEventListener = () => {};
+    globalThis.removeEventListener = () => {};
     globalThis.document = {
         createElement: () => new Element(),
         // every id exists, so tests can read what the game wrote there

@@ -4,6 +4,14 @@ const { test, expect } = require('./game');
 // coordinate clicks miss now and then; a native DOM click doesn't care
 const clickById = (page, id) => page.evaluate(elId => document.getElementById(elId).click(), id);
 
+// the active pilot has flown the academy (the prologue), as if in the game
+const ACADEMY = ['missionAcademyCourse', 'missionAcademyGunnery', 'missionAcademyPower',
+    'missionAcademyWarheads', 'missionAcademyInspection', 'missionAcademyExam'];
+const graduate = page => page.evaluate(async keys => {
+    const store = await import('/js/pilot/PilotStore.js');
+    keys.forEach(key => store.default.completeMission(key));
+}, ACADEMY);
+
 async function openMainMenu(page) {
     await page.goto('/');
     await expect(page.locator('#pilot-screen')).toBeVisible();
@@ -34,10 +42,32 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await openMainMenu(page);
     await page.locator('.menu-item[name="campaign"]').click();
 
-    // the galaxy: every battle named on the map, Battle 1 open, Battle 2 still to come
+    // the galaxy: the academy and every battle named on the map; a new pilot
+    // starts at the academy, and Battle 1 waits for it
     await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'galaxy');
-    await expect(page.locator('.galaxy-label')).toHaveCount(13);
+    await expect(page.locator('.galaxy-label')).toHaveCount(14);
+    await expect(page.locator('#galaxyBattleTitle')).toHaveText('SKYSTRIKE ACADEMY');
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
+    await expect(page.locator('.campaign-mission-row').first()).toHaveClass(/state-available/);
+    await expect(page.locator('.campaign-mission-row').nth(1)).toHaveClass(/state-locked/);
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await expect(page.locator('#briefingText')).toContainText('SKYSTRIKE ACADEMY');
+    await expect(page.locator('#craftTitle')).toHaveText('TIE/LN FIGHTER');
+    await clickById(page, 'briefingBackBtn');
+    await clickById(page, 'campaignBackBtn');
+    await clickById(page, 'campaignNextBtn');
     await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('LOCKED');
+    await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
+
+    // once through the academy: Battle 1 open, Battle 2 still to come
+    await clickById(page, 'campaignMainMenuBtn');
+    await graduate(page);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('AVAILABLE');
     await clickById(page, 'campaignNextBtn');
     await expect(page.locator('#galaxyBattleState')).toHaveText('COMING SOON');
     await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
