@@ -3,8 +3,10 @@
 //
 // Missions are flown in order: a mission opens once the one before it is
 // done. A battle opens once every playable mission of the one before it is
-// done (the first is always open). Missions not made yet (no key) are coming
-// soon, and so is a battle with none made.
+// done (the first is always open), or once the pilot has done any of its own
+// missions (a pilot who flew it before the battle ahead of it was added keeps
+// it). Missions not made yet (no key) are coming soon, and so is a battle
+// with none made.
 
 export const STATE = {
     COMPLETED: 'completed',
@@ -24,7 +26,8 @@ export function battleComplete(battle, completed = []) {
 export function battleState(battles, index, completed = []) {
     const battle = battles[index];
     if (!battle.missions.some(playable)) return STATE.COMING_SOON;
-    if (index > 0 && !battleComplete(battles[index - 1], completed)) return STATE.LOCKED;
+    const begun = battle.missions.some(mission => done(mission, completed));
+    if (index > 0 && !begun && !battleComplete(battles[index - 1], completed)) return STATE.LOCKED;
     return battleComplete(battle, completed) ? STATE.COMPLETED : STATE.AVAILABLE;
 }
 

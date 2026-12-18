@@ -486,3 +486,35 @@ test('wingmen wait in their slots while the player sits still at the start', t =
     run(5, () => fsm.update());
     assert.ok(ship.position.distanceTo(slotOffset(config.wingman.slot)) < 3, ship.position.toArray().join());
 });
+
+test('a dogfighting X-wing (the academy exam) attacks the nearest Imperial fighter from the start, and never withdraws', t => {
+    const world = space(t);
+    const { scene } = world;
+    const player = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_ONE', faction: 'IMPERIAL', playerName: 'PLAYER1', z: -400 });
+    makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_TWO', faction: 'IMPERIAL', x: 1100, z: -900 });
+    makeShip(scene, { name: 'PLATFORM', designation: 'SKYSTRIKE', faction: 'IMPERIAL', size: 80, x: -1200 });   // not to be attacked
+    const config = { ...campaign.missionAcademyExam.rebels.find(ship => ship.designation === 'SIM_RED_1') };
+    config.position = new THREE.Vector3(0, 0, -1000);
+    const ship = makeShip(scene, { name: 'X_WING', designation: 'SIM_RED_1', z: -1000 });
+    const shots = [];
+    const fsm = InterceptorFSM({
+        scene, modelGroup: ship, modelConfiguration: config, hyperspace: world.hyperspace, warheads: null, audio: silentAudio,
+        collisionManager: CollisionManager([]), laser: { fire: (...shot) => shots.push(shot) }, wingsUp() {}, wingsDown() {},
+    });
+    assert.equal(fsm.state, 'attack');
+    const track = world.run(25, () => fsm.update(), ship, player.position);
+    const closest = Math.min(...track.map(frame => frame.distance));
+    assert.ok(closest < 150, `came within ${closest} of the player, the nearest`);
+    assert.ok(shots.length > 0, 'and fired on it');
+    // no shuttle to lose: it fights on
+    assert.ok(['attack', 'evade', 'returnToAttack'].includes(fsm.state), fsm.state);
+
+    // a dogfighter brought in later waits, unseen, until it is
+    const later = makeShip(scene, { name: 'X_WING', designation: 'SIM_RED_2', z: -1200, arrived: false });
+    const idle = InterceptorFSM({
+        scene, modelGroup: later, modelConfiguration: { ...config, designation: 'SIM_RED_2' }, hyperspace: world.hyperspace, warheads: null,
+        audio: silentAudio, collisionManager: CollisionManager([]), laser: { fire() {} }, wingsUp() {}, wingsDown() {},
+    });
+    world.run(2, () => idle.update());
+    assert.equal(later.position.z, -1200);
+});

@@ -298,3 +298,11 @@ test('after a failure the player docks to a failed mission, unless the Star Dest
     docking.attemptDock();
     assert.equal(returned.length, 1);
 });
+
+test('a mission\'s controls let go of the canvas when the next mission starts (dispose)', () => {
+    const { controls } = cockpit();
+    const canvas = controls.domElement;
+    ['mousedown', 'mouseup', 'mousemove', 'contextmenu'].forEach(type => assert.equal(canvas.listeners[type].length, 1, type));
+    controls.dispose();
+    ['mousedown', 'mouseup', 'mousemove', 'contextmenu'].forEach(type => assert.equal(canvas.listeners[type].length, 0, type));
+});

@@ -39,6 +39,11 @@ export function updateBar(barId, current, max, flash = true) {
 }
 
 let toastTimeout = null;
+
+// what the pilot docks at to end the mission (a mission's objectives.dockName)
+let dockShip = 'ISD VICTORIOUS';
+export function setDockName(name) { dockShip = name || 'ISD VICTORIOUS'; }
+export const dockName = () => dockShip;
 const MAX_LOG_ENTRIES = 20;
 
 export function logMessage(message) {
@@ -89,7 +94,7 @@ export function initHUD(playerConfig) {
 
     // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-        logMessage('OBJECTIVES COMPLETE — RETURN TO ISD VICTORIOUS AND DOCK');
+        logMessage(`OBJECTIVES COMPLETE — RETURN TO ${dockShip} AND DOCK`);
     });
 
     EventBus.subscribe(events.PLAYER_DAMAGED, ({ shields, maxShields, hull, maxHull }) => {

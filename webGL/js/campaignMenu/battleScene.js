@@ -164,6 +164,9 @@ function planet({ color, accent = color, radius = 200, at, atmosphere, rings } ,
     return group;
 }
 
+// a planet on its own, for a mission's backdrop (a training mission's `backdrop.planet`)
+export const buildPlanet = (spec, seed = 3) => planet(spec, seed);
+
 export function buildBattleScene(setting, { seed = 7 } = {}) {
     const scene = new THREE.Scene();
     const { group: skyGroup, background } = sky(setting.sky, seed);

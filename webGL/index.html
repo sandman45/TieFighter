@@ -98,7 +98,7 @@
 					<div class="status-text">
 						PILOT: <span id="pilotName">ALPHA ONE</span>
 						&nbsp;|&nbsp; CALLSIGN: <span id="pilotCallsign">ALPHA ONE</span>
-						&nbsp;|&nbsp; CRAFT: <span>TIE/LN</span>
+						&nbsp;|&nbsp; CRAFT: <span id="pilotCraft">TIE/LN</span>
 						&nbsp;|&nbsp; STATUS: <span>READY</span>
 					</div>
 					<button class="nav-btn launch" id="launchBtn">LAUNCH ►</button>
@@ -241,6 +241,13 @@
 			<div>YOU WERE DESTROYED</div>
 			<div id="destroyed-reason" class="destroyed-reason"></div>
 		</div>
+		<!-- training missions (TrainingScript): the instructor's step, its progress and clock; the next ring's marker -->
+		<div id="training-panel" class="training-panel" style="display:none;">
+			<div class="training-instructor" id="training-instructor">INSTRUCTOR</div>
+			<div class="training-say" id="training-say"></div>
+			<div class="training-status"><span id="training-progress"></span><span id="training-clock"></span></div>
+		</div>
+		<div id="gate-marker" class="gate-marker" style="display:none;"></div>
 		<div id="dock-prompt" class="dock-prompt" style="visibility:hidden;">PRESS <span class="key">G</span> TO DOCK</div>
 		<div id="active-pilot-badge" class="active-pilot-badge" style="visibility:hidden;"></div>
 		<div id="loading">

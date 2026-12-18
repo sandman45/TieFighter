@@ -6,8 +6,35 @@
 // place: the battle's location, where the original names one.
 // system: where the battle sits on the galaxy map (GalaxyMap.js), and its colour.
 // setting: the scene behind its mission list (battleScene.js describes it).
+// prologue: comes before Battle 1 and has no battle number (the flight academy).
 
 const battles = [
+    {
+        // Skystrike Academy (Star Wars Rebels): the Empire's TIE pilot school,
+        // a station in the upper atmosphere of Montross. Flight training
+        // before the campaign; Battle 1 opens once it is done.
+        id: 'P', prologue: true, title: 'SKYSTRIKE ACADEMY', place: 'MONTROSS',
+        summary: 'Earn your wings at the Empire\'s flight academy above Montross.',
+        system: { color: 0xffc070 },
+        setting: {   // the academy station over Montross, cadets on a training circuit, a bomber flight
+            sky: { color: 0x0a0604, nebula: [0x8a4a22, 0x4a2a18] },
+            sun: { color: 0xfff0d8, direction: [0.8, 0.6, 0.4] },
+            planet: { color: 0xc2703a, accent: 0xe8b070, radius: 300, at: [120, -330, -520], atmosphere: 0xffb070 },
+            ships: [
+                { model: 'PLATFORM', at: [-30, 0, -60], heading: 20 },
+                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 30, around: [-30, 12, -60], radius: 120 },
+                { model: 'TIE_BOMBER', behaviour: 'patrol', count: 2, speed: 22, around: [40, 40, -200], radius: 90 },
+            ],
+        },
+        missions: [
+            { title: 'Flight Course', craft: 'TIE FIGHTER', key: 'missionAcademyCourse' },
+            { title: 'Target Practice', craft: 'TIE FIGHTER', key: 'missionAcademyGunnery' },
+            { title: 'Power Management', craft: 'TIE FIGHTER', key: 'missionAcademyPower' },
+            { title: 'Warheads', craft: 'TIE BOMBER', key: 'missionAcademyWarheads' },
+            { title: 'Inspect and Dock', craft: 'TIE FIGHTER', key: 'missionAcademyInspection' },
+            { title: 'Combat Exam', craft: 'TIE FIGHTER', key: 'missionAcademyExam' },
+        ],
+    },
     {
         id: 'B1', title: 'AFTERMATH OF HOTH', place: 'JAVIN SECTOR',
         summary: 'Pursue Rebels fleeing from Hoth.',
@@ -316,18 +343,30 @@ const battles = [
 
 // Where each battle sits on the galaxy map: along a spiral arm, outward from
 // the core, so the campaign reads as a route. In map units (the disc is about
-// 400 across), y a little above or below the disc.
+// 400 across), y a little above or below the disc. The prologue sits just
+// before the arm starts, nearer the core.
 const ARM_START = 60, ARM_STEP = 11, TURN = 0.62;
-battles.forEach((battle, i) => {
-    battle.number = i + 1;
-    const radius = ARM_START + i * ARM_STEP;
-    const angle = i * TURN;
-    battle.system.position = {
-        x: Math.round(Math.cos(angle) * radius),
-        y: Math.round(Math.sin(i * 1.7) * 6),
-        z: Math.round(Math.sin(angle) * radius),
-    };
+const place = (radius, angle, i) => ({
+    x: Math.round(Math.cos(angle) * radius),
+    y: Math.round(Math.sin(i * 1.7) * 6),
+    z: Math.round(Math.sin(angle) * radius),
 });
+let numbered = 0;
+battles.forEach(battle => {
+    if (battle.prologue) {
+        battle.number = null;
+        battle.name = 'PROLOGUE';
+        battle.system.position = place(ARM_START - 22, -0.9, -1);
+        return;
+    }
+    const i = numbered++;
+    battle.number = i + 1;
+    battle.name = `BATTLE ${battle.number}`;
+    battle.system.position = place(ARM_START + i * ARM_STEP, i * TURN, i);
+});
+
+// how many numbered battles there are (the prologue is not one)
+export const BATTLE_COUNT = numbered;
 
 export default battles;
 

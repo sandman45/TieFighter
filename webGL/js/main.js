@@ -8,7 +8,7 @@ import events from "./eventBus/events.js";
 import LocalStorage from "./localStorage/localStorage.js";
 import { initBriefing } from './missionBriefing/missionBriefing.js';
 import { initDebrief } from './missionBriefing/missionDebrief.js';
-import { showToast } from './HUD/hud.js';
+import { showToast, dockName } from './HUD/hud.js';
 import campaign from "./campaignMenu/campaign.js";
 import battles, { battleOfMission } from "./campaignMenu/battles.js";
 import PilotStore from "./pilot/PilotStore.js";
@@ -154,7 +154,7 @@ EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	// losing the ISD gets its own "no chance of rescue" toast from
 	// MissionFailureManager instead — there's nothing left to dock at
 	if (designation !== isdDesignation) {
-		showToast(`MISSION FAILED — ${reason} RETURN TO ISD VICTORIOUS AND DOCK.`);
+		showToast(`MISSION FAILED — ${reason} RETURN TO ${dockName()} AND DOCK.`);
 	}
 });
 
@@ -169,6 +169,8 @@ function showDebrief(result, reason, scoreEarned) {
 	inMission = false;
 	paused = false;
 	document.getElementById('heads-up-display').style.visibility = 'hidden';
+	// a training mission's panel and ring marker go with the HUD
+	['training-panel', 'gate-marker'].forEach(id => { document.getElementById(id).style.display = 'none'; });
 
 	const debriefEl = document.getElementById('mission-debrief');
 	debriefEl.style.display    = 'block';

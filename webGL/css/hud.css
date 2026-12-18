@@ -382,3 +382,53 @@
     color: #3a7a3a;
     font-size: 10px;
 }
+
+/* ── TRAINING (academy missions: TrainingScript, TrainingGates) ── */
+.training-panel {
+    position: fixed;
+    top: 78px;
+    left: 16px;
+    z-index: 1500;
+    width: 360px;
+    background: rgba(5, 13, 5, 0.85);
+    border: 1px solid #cc8800;
+    box-shadow: 0 0 12px rgba(204, 136, 0, 0.35);
+    font-family: 'Courier New', monospace;
+    padding: 10px 14px;
+    clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+    pointer-events: none;
+}
+.training-instructor { color: #cc8800; font-size: 11px; letter-spacing: 3px; margin-bottom: 6px; }
+.training-say { color: #00cc44; font-size: 14px; line-height: 1.45; letter-spacing: 1px; }
+.training-status {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    color: #ffcc66;
+    font-size: 15px;
+    letter-spacing: 2px;
+}
+.training-status span:empty { display: none; }
+.gate-marker {
+    position: fixed;
+    z-index: 1400;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border: 2px solid #ffb000;
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(255, 176, 0, 0.7);
+    pointer-events: none;
+}
+/* off screen: an arrow at the edge, pointing the way to turn */
+.gate-marker.offscreen {
+    border: none;
+    box-shadow: none;
+    width: 0;
+    height: 0;
+    margin: -10px 0 0 -10px;
+    border-left: 20px solid #ffb000;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    transform: rotate(var(--angle, 0rad));
+}
