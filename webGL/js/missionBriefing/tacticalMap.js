@@ -3,20 +3,27 @@
 // `start` for `duration` seconds, and the whole plan replays on a loop with a
 // T+ clock, as the original's briefings do.
 //
-// timeline entry: { label, craft, side, path: [waypoint ids], start, duration, possible }
+// timeline entry: { label, craft, side, path: [waypoint ids], start, duration, possible, until }
 //   craft:    its model name (briefing.craft), so clicking it shows that craft
 //   side:     player, friendly, enemy or neutral (its icon and colour)
 //   possible: not yet seen: drawn dashed, fading in at its start
+//   until:    gone from then on (destroyed, or jumped out), fading away
+//   legs:     in place of path/start/duration, several moves one after
+//             another: [{ path, start, duration }]; between them the craft
+//             waits where the last one ended
 //
 // Everything here works on the map's own units (waypoint x and y, 0 to 1),
 // so it can be checked without a canvas.
 
 export const HOLD = 2.5;   // seconds the plan stays at its end before it starts again
-const FADE = 0.8;          // seconds a possible craft takes to appear
+const FADE = 0.8;          // seconds a possible craft takes to appear, or a lost one to go
+
+export const legsOf = entry => entry.legs || [{ path: entry.path, start: entry.start, duration: entry.duration }];
 
 // the plan's length: until the last craft gets where it is going, then a pause
 export function loopLength(timeline) {
-    return timeline.reduce((end, entry) => Math.max(end, entry.start + entry.duration), 0) + HOLD;
+    return timeline.reduce((end, entry) => Math.max(end, entry.until || 0,
+        ...legsOf(entry).map(leg => leg.start + leg.duration)), 0) + HOLD;
 }
 
 // where a craft is `share` (0 to 1) of the way along a path of waypoints, at
@@ -48,11 +55,15 @@ export function timelineAt(timeline, waypointList, seconds) {
     waypointList.forEach(waypoint => { waypoints[waypoint.id] = waypoint; });
     const time = seconds % loopLength(timeline);
     return timeline.map(entry => {
-        const share = (time - entry.start) / entry.duration;
-        const at = pointAlong(entry.path, waypoints, share);
+        const legs = legsOf(entry);
+        // the leg under way, or the last one done; before the first, its start
+        const leg = legs.filter(each => each.start <= time).pop() || legs[0];
+        const share = (time - leg.start) / leg.duration;
+        const at = pointAlong(leg.path, waypoints, share);
         if (!at) return null;
         let alpha = 1;
-        if (entry.possible) alpha = Math.min(1, Math.max(0, (time - entry.start) / FADE));
+        if (entry.possible) alpha = Math.min(1, Math.max(0, (time - legs[0].start) / FADE));
+        if (entry.until !== undefined) alpha = Math.min(alpha, Math.max(0, 1 - (time - entry.until) / FADE));
         return { entry, ...at, alpha, moving: share > 0 && share < 1 };
     }).filter(icon => icon && icon.alpha > 0);
 }

@@ -109,8 +109,11 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
 
         if(remainingEnemies.has(designation)) {
             remainingEnemies.delete(designation);
-            missionScore += PilotStore.SCORE_VALUES.KILL;
-            PilotStore.awardKillScore();
+            // a wingman's kill is its own: it still counts for the objective
+            if(!killedBy || killedBy === playerUserId) {
+                missionScore += PilotStore.SCORE_VALUES.KILL;
+                PilotStore.awardKillScore();
+            }
             checkComplete();
         }
     });

@@ -50,7 +50,7 @@ export default function CraftViewer(canvas) {
 
     const turntable = new THREE.Group();
     scene.add(turntable);
-    const ships = new Map();   // name -> its craft, once loaded
+    const ships = new Map();   // name -> its seated craft (a promise, while it loads)
     let wanted = null;
     let frame = null, last = null;
 
@@ -72,30 +72,37 @@ export default function CraftViewer(canvas) {
         renderer.render(scene, camera);
     }
 
+    // the craft fitted and seated just above the ring, whatever its shape
+    async function seatFor(name) {
+        const ship = await craft(name, SHOW_LENGTH, { open: true });   // wings out, as in flight
+        // engines first: they are placed from the unscaled hull, then grow with it
+        if (name === 'ISD') addEngines(ship, name);
+        ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
+        const seat = new THREE.Group();
+        seat.add(ship);
+        ship.position.y = FLOOR + HOVER - new THREE.Box3().setFromObject(ship).min.y;
+        return seat;
+    }
+
     return {
         // show a craft (by model name), in its side's colour; it appears when loaded
         async show(name, side = 'player') {
             wanted = name;
             ring.material.color.setHex(SIDE_COLOURS[side] || 0x00cc44);
             turntable.children.slice().forEach(child => turntable.remove(child));
-            if (!ships.has(name)) {
-                try {
-                    const ship = await craft(name, SHOW_LENGTH);
-                    // engines first: they are placed from the unscaled hull, then grow with it
-                    if (name === 'ISD') addEngines(ship, name);
-                    ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
-                    // seated just above the ring, whatever its shape
-                    const seat = new THREE.Group();
-                    seat.add(ship);
-                    ship.position.y = FLOOR + HOVER - new THREE.Box3().setFromObject(ship).min.y;
-                    ships.set(name, seat);
-                } catch (error) {
-                    console.warn('craft viewer: no model for', name, error);
-                    return;
-                }
+            // one seat per craft, however often it is asked for while loading
+            if (!ships.has(name)) ships.set(name, seatFor(name));
+            let seat;
+            try {
+                seat = await ships.get(name);
+            } catch (error) {
+                ships.delete(name);
+                console.warn('craft viewer: no model for', name, error);
+                return;
             }
             if (wanted !== name) return;   // another was picked meanwhile
-            turntable.add(ships.get(name));
+            turntable.children.slice().forEach(child => turntable.remove(child));
+            turntable.add(seat);
         },
         start() {
             if (frame !== null) return;

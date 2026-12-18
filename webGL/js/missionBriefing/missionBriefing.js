@@ -1,4 +1,5 @@
 import PilotStore from "../pilot/PilotStore.js";
+import SettingsStore from "../settings/SettingsStore.js";
 import { paintStarfield } from "../utils/StarfieldRenderer.js";
 import { craftRoster, craftFacts } from "./craftRoster.js";
 import CraftViewer from "./craftViewer.js";
@@ -188,9 +189,9 @@ function drawWaypoints() {
 
         ctx.fillStyle = color;
         ctx.globalAlpha = 0.8;
-        ctx.font = '8px "Share Tech Mono", monospace';
+        ctx.font = '11px "Share Tech Mono", monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(waypoint.label, x + 12, y + 3);
+        ctx.fillText(waypoint.label, x + 12, y + 4);
         ctx.globalAlpha = 1;
     });
 }
@@ -210,7 +211,7 @@ function drawGridLines() {
     }
 
     ctx.fillStyle = 'rgba(0, 80, 20, 0.5)';
-    ctx.font = '7px "Share Tech Mono", monospace';
+    ctx.font = '9px "Share Tech Mono", monospace';
     const colLabels = ['A','B','C','D','E','F','G','H'];
     colLabels.forEach((l, i) => {
         ctx.fillText(l, (mapCanvas.width / cols) * i + 4, 10);
@@ -236,7 +237,9 @@ function drawTimeline() {
         if (entry.possible) ctx.setLineDash([2, 2]);
         // a pointed icon for the way it is heading
         ctx.translate(x, y);
-        ctx.rotate(angle);
+        // (the heading is in map units, 0 to 1 each way: on screen the
+        // canvas is wider than it is tall)
+        ctx.rotate(Math.atan2(Math.sin(angle) * mapCanvas.height, Math.cos(angle) * mapCanvas.width));
         ctx.beginPath();
         ctx.moveTo(7, 0); ctx.lineTo(-5, -5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5); ctx.closePath();
         if (entry.side === 'player') ctx.fill(); else ctx.stroke();
@@ -245,8 +248,8 @@ function drawTimeline() {
         ctx.save();
         ctx.globalAlpha = alpha * 0.9;
         ctx.fillStyle = color;
-        ctx.font = '8px "Share Tech Mono", monospace';
-        ctx.fillText(entry.label + (entry.possible ? ' ?' : ''), x + 9, y - 7);
+        ctx.font = '11px "Share Tech Mono", monospace';
+        ctx.fillText(entry.label + (entry.possible ? ' ?' : ''), x + 10, y - 8);
         // the craft on show gets brackets
         if (entry.craft === shown) {
             ctx.strokeStyle = color;
@@ -261,9 +264,9 @@ function drawTimeline() {
     });
 
     ctx.fillStyle = 'rgba(0, 204, 68, 0.8)';
-    ctx.font = '10px "Share Tech Mono", monospace';
+    ctx.font = '13px "Share Tech Mono", monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(clockText(seconds % (MISSION.timelineLoop || Infinity)), mapCanvas.width - 10, 14);
+    ctx.fillText(clockText(seconds % (MISSION.timelineLoop || Infinity)), mapCanvas.width - 10, 17);
     ctx.textAlign = 'left';
 }
 
@@ -281,7 +284,15 @@ function renderMap() {
 // ── LAUNCH ────────────────────────────────────────────────────────────────────
 let mapAnimationId = null;
 
+// the layout chosen in Settings → BRIEFING: WIDE (.layout-wide, a wider right
+// column fitting the whole briefing text) or CLASSIC (the bigger map)
+function applyLayout() {
+    const screen = document.querySelector('#mission-briefing .briefing-screen');
+    if (screen) screen.classList.toggle('layout-wide', SettingsStore.getSettings().briefingLayout !== 'classic');
+}
+
 export function initBriefing(campaignConfig, onLaunch, onBack) {
+    applyLayout();
     // set mission data from campaign config
     MISSION = campaignConfig.briefing;
     MISSION.flightPath  = campaignConfig.briefing.flightPath;

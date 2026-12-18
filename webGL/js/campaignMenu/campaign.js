@@ -33,31 +33,49 @@ const campaign = {
                 // trailing behind on either side, matching their in-game spawn wedge
                 { id: 'reb1',      x: 0.22, y: 0.63, label: 'GOLD LEADER',     type: 'enemy'                  },
                 { id: 'reb2',      x: 0.22, y: 0.70, label: 'GOLD TWO',        type: 'enemy'                  },
-                { id: 'reb3',      x: 0.15, y: 0.63, label: 'GOLD THREE',      type: 'enemy'                  },
+                { id: 'reb3',      x: 0.10, y: 0.63, label: 'GOLD THREE',      type: 'enemy'                  },
                 { id: 'atkwp',     x: 0.42, y: 0.43, label: 'ATTACK VECTOR',   type: 'target'                 },
                 // where the X-wing escort would come from (only on its path, not marked)
                 { id: 'escort',    x: 0.90, y: 0.66, label: '',                type: 'enemy',   hidden: true  },
+                // where Alpha Flight meets them, between there and the freighters
+                { id: 'xint',      x: 0.85, y: 0.58, label: '',                type: 'enemy',   hidden: true  },
+                // where Gold Squadron is cut off, short of the attack vector
+                { id: 'gold-stop', x: 0.38, y: 0.47, label: '',                type: 'enemy',   hidden: true  },
+                // where Alpha Flight meets the escort head on: on the X-wings'
+                // line from their jump point to the freighters, just short of them
+                { id: 'x-meet',    x: 0.825, y: 0.54, label: '',               type: 'player',  hidden: true  },
             ],
-            flightPath: ['start', 'nav1', 'shuttle', 'nav2', 'transport', 'nav3', 'isd'],
+            // Alpha Flight's orders: cut off the bombers, inspect the freighters, see Tyderian home
+            flightPath: ['start', 'atkwp', 'nav1', 'nav2', 'transport', 'nav3', 'isd'],
             enemyFlightPath: ['reb1', 'atkwp', 'isd'],
             // the craft shown in 3D (craftViewer.js), the pilot's own first
             craft: [
-                { name: 'TIE_FIGHTER', label: 'ALPHA ONE', side: 'player', status: 'YOUR CRAFT' },
+                { name: 'TIE_FIGHTER', label: 'ALPHA FLIGHT', count: 3, side: 'player', status: 'YOUR FLIGHT' },
                 { name: 'Y_WING', label: 'GOLD SQUADRON', count: 3, side: 'enemy', status: 'CONFIRMED', threat: 'MEDIUM' },
                 { name: 'X_WING', label: 'REBEL ESCORT', count: 3, side: 'enemy', status: 'POSSIBLE', threat: 'MEDIUM' },
                 { name: 'ISD', label: 'ISD VICTORIOUS', side: 'friendly', status: 'PROTECT' },
                 { name: 'SHUTTLE', label: 'TYDERIAN', side: 'friendly', status: 'PROTECT' },
                 { name: 'TRANSPORT', label: 'FREIGHTER TRAFFIC', count: 5, side: 'neutral', status: 'INSPECT' },
             ],
-            // the plan, played on the map (tacticalMap.js): Gold Squadron runs
-            // at the ISD and Alpha One cuts it off at the attack vector; Tyderian
-            // flies out to the freighters and home; an X-wing escort may
-            // jump in by the freighters once a transport is confirmed
+            // the plan, played on the map (tacticalMap.js), in the order of
+            // Alpha Flight's orders: cut Gold Squadron off at the attack
+            // vector before it reaches the ISD; fly out and inspect the
+            // freighters; once one is confirmed, Tyderian launches to board
+            // it, an X-wing escort may jump in after it, and Alpha Flight
+            // meets them and sees the shuttle home
             timeline: [
-                { label: 'GOLD SQUADRON', craft: 'Y_WING', side: 'enemy', path: ['reb1', 'atkwp'], start: 0, duration: 7 },
-                { label: 'ALPHA ONE', craft: 'TIE_FIGHTER', side: 'player', path: ['start', 'nav1', 'atkwp'], start: 1, duration: 6 },
-                { label: 'TYDERIAN', craft: 'SHUTTLE', side: 'friendly', path: ['isd', 'shuttle', 'nav2', 'transport', 'nav3', 'isd'], start: 6, duration: 12 },
-                { label: 'REBEL ESCORT', craft: 'X_WING', side: 'enemy', path: ['escort', 'transport', 'nav2'], start: 11, duration: 5, possible: true },
+                { label: 'GOLD SQUADRON', craft: 'Y_WING', side: 'enemy', path: ['reb1', 'gold-stop'], start: 0, duration: 7, until: 8.5 },
+                { label: 'ALPHA FLIGHT', craft: 'TIE_FIGHTER', side: 'player', legs: [
+                    { path: ['start', 'atkwp'], start: 1, duration: 6 },                   // intercept
+                    { path: ['atkwp', 'nav1', 'nav2', 'transport'], start: 9, duration: 6 }, // inspect
+                    { path: ['transport', 'x-meet'], start: 18, duration: 2 },             // meet the escort
+                    { path: ['x-meet', 'nav3', 'isd'], start: 24, duration: 6 },           // behind Tyderian, home
+                ] },
+                { label: 'TYDERIAN', craft: 'SHUTTLE', side: 'friendly', legs: [
+                    { path: ['isd', 'shuttle', 'nav2', 'transport'], start: 15, duration: 7 },
+                    { path: ['transport', 'nav3', 'isd'], start: 23, duration: 6.5 },
+                ] },
+                { label: 'REBEL ESCORT', craft: 'X_WING', side: 'enemy', path: ['escort', 'xint'], start: 16, duration: 4, possible: true, until: 22.5 },
             ],
             topics: {
                 situation: {
@@ -76,14 +94,14 @@ const campaign = {
                     <div class="objective-item"><span class="obj-marker">►</span><span>Protect <span class="highlight">ISD VICTORIOUS</span> from bomber attack runs</span></div>
                     <div class="objective-item"><span class="obj-marker">►</span><span>Protect the confirmed transport during boarding operations</span></div>
                     <div class="objective-item"><span class="obj-marker">►</span><span>Escort <span class="highlight">SHUTTLE TYDERIAN</span> through its boarding run and back to the ISD</span></div>
-                    <p style="margin-top:10px; color: var(--text-dim); font-size:9px;">Loss of the ISD Victorious, the boarded transport, or Shuttle Tyderian will result in mission failure.</p>
+                    <p style="margin-top:10px; color: var(--text-dim); font-size:12px;">Loss of the ISD Victorious, the boarded transport, or Shuttle Tyderian will result in mission failure.</p>
                 `
                 },
                 secondary: {
                     header: 'SECONDARY OBJECTIVES',
                     text: `
                     <div class="objective-item"><span class="obj-marker">◆</span><span>Inspect incoming freighter traffic for <span class="highlight">REBEL CONTRABAND</span></span></div>
-                    <p style="margin-top:10px; color: var(--text-dim); font-size:9px;">Secondary objectives are optional but will be noted in your Imperial service record.</p>
+                    <p style="margin-top:10px; color: var(--text-dim); font-size:12px;">Secondary objectives are optional but will be noted in your Imperial service record.</p>
                 `
                 },
                 craft: {
@@ -92,11 +110,12 @@ const campaign = {
                     <p>ASSIGNED CRAFT: <span class="highlight">TIE/LN FIGHTER</span></p>
                     <p>DESIGNATION: <span class="highlight">ALPHA ONE</span></p>
                     <p>WING: <span class="highlight">ALPHA SQUADRON</span></p>
+                    <p>WINGMEN: <span class="highlight">ALPHA TWO · ALPHA THREE</span> — they fly on you and engage Rebel fighters near the flight</p>
                     <p style="margin-top:8px;">LOADOUT:</p>
                     <div class="objective-item"><span class="obj-marker">·</span><span>LASER CANNONS — STANDARD</span></div>
                     <div class="objective-item"><span class="obj-marker">·</span><span>NO WARHEAD CAPACITY</span></div>
                     <div class="objective-item"><span class="obj-marker">·</span><span>NO SHIELDS — SPEED IS YOUR DEFENSE</span></div>
-                    <p style="margin-top:8px; color: var(--text-dim); font-size:9px;">The TIE/ln has no shields or hyperdrive. Do not stray from the operational area.</p>
+                    <p style="margin-top:8px; color: var(--text-dim); font-size:12px;">The TIE/ln has no shields or hyperdrive. Do not stray from the operational area.</p>
                 `
                 },
                 threats: {
@@ -104,10 +123,10 @@ const campaign = {
                     text: `
                     <p>CONFIRMED HOSTILES:</p>
                     <div class="objective-item"><span class="obj-marker" style="color:#cc2200">▲</span><span><span class="highlight">GOLD SQUADRON</span> — 3× BTL Y-WING · MEDIUM THREAT</span></div>
-                    <p style="margin-top:8px; color: var(--text-dim); font-size:9px;">Y-Wings are heavily armoured with shields. Attack from the rear. They will attempt attack runs on the ISD — do not let them reach weapons range.</p>
+                    <p style="margin-top:8px; color: var(--text-dim); font-size:12px;">Y-Wings are heavily armoured with shields. Attack from the rear. They will attempt attack runs on the ISD — do not let them reach weapons range.</p>
                     <p style="margin-top:8px;">POSSIBLE HOSTILES:</p>
                     <div class="objective-item"><span class="obj-marker" style="color:#cc2200">▲</span><span>UNIDENTIFIED X-WING ESCORT · MEDIUM THREAT</span></div>
-                    <p style="margin-top:8px; color: var(--text-dim); font-size:9px;">Not yet detected. If a transport is confirmed to be carrying Rebel sympathizers, expect X-Wing fighters to arrive without warning and target SHUTTLE TYDERIAN in an attempt to free the prisoners — they will turn on you if the shuttle is destroyed first.</p>
+                    <p style="margin-top:8px; color: var(--text-dim); font-size:12px;">Not yet detected. If a transport is confirmed to be carrying Rebel sympathizers, expect X-Wing fighters to arrive without warning and target SHUTTLE TYDERIAN in an attempt to free the prisoners — they will turn on you if the shuttle is destroyed first.</p>
                 `
                 }
             }
@@ -153,6 +172,32 @@ const campaign = {
                 playerName: "PLAYER1",
                 name: 'TIE_FIGHTER',
                 position: { x: 20, y: 40, z: 40 },
+                rotation: { y: 3.15, x:0, z:0 },
+                autoForward: false,
+                faction: "IMPERIAL",
+                weapons: {
+                    firing: false
+                }
+            },
+            {
+                designation: "ALPHA_TWO",
+                name: 'TIE_FIGHTER',
+                // flies a V on the player and goes after rebels near the flight (WingmanFSM)
+                wingman: { leader: "ALPHA_ONE", slot: 1 },
+                position: { x: -2, y: 40, z: 62 },
+                rotation: { y: 3.15, x:0, z:0 },
+                autoForward: false,
+                faction: "IMPERIAL",
+                weapons: {
+                    firing: false
+                }
+            },
+            {
+                designation: "ALPHA_THREE",
+                name: 'TIE_FIGHTER',
+                // flies a V on the player and goes after rebels near the flight (WingmanFSM)
+                wingman: { leader: "ALPHA_ONE", slot: 2 },
+                position: { x: 42, y: 40, z: 62 },
                 rotation: { y: 3.15, x:0, z:0 },
                 autoForward: false,
                 faction: "IMPERIAL",

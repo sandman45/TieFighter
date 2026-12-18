@@ -3,6 +3,7 @@ import {GLTFLoader} from 'https://threejsfundamentals.org/threejs/resources/thre
 import createFighterFSM from "../ai/FighterFSM.js";
 import createShuttleFSM from "../ai/ShuttleFSM.js";
 import createInterceptorFSM from "../ai/InterceptorFSM.js";
+import createWingmanFSM from "../ai/WingmanFSM.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -81,6 +82,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         && modelConfiguration.name !== 'ISD' && modelConfiguration.name !== 'TRANSPORT') {
         if(modelConfiguration.name === 'SHUTTLE') {
             fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
+        } else if(modelConfiguration.wingman) {
+            fsm = createWingmanFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser });
         } else if(modelConfiguration.name === 'X_WING') {
             fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
         } else {

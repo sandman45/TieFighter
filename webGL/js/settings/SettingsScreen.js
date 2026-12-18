@@ -52,6 +52,15 @@ export function buildScreen() {
                     </div>
                     <div class="settings-row settings-hint">F8 IN FLIGHT OPENS THE SLIDERS. OFF: STANDARD HANDLING</div>
                 </div>
+
+                <div class="panel settings-panel" id="briefingSettingsPanel" data-enabled="true">
+                    <div class="panel-title">BRIEFING</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">LAYOUT</span>
+                        <button id="briefingLayoutBtn" class="settings-toggle-btn"></button>
+                    </div>
+                    <div class="settings-row settings-hint">WIDE: ALL THE TEXT AT ONCE. CLASSIC: A BIGGER MAP</div>
+                </div>
             </div>
 
             <div class="settings-actions">
@@ -74,6 +83,10 @@ export function buildScreen() {
         const nowEnabled = !SettingsStore.getSettings().flightTuning;
         SettingsStore.setFlightTuning(nowEnabled);
         useTuning(nowEnabled);
+        renderSettings();
+    });
+    document.getElementById('briefingLayoutBtn').addEventListener('click', () => {
+        SettingsStore.setBriefingLayout(SettingsStore.getSettings().briefingLayout === 'wide' ? 'classic' : 'wide');
         renderSettings();
     });
     document.getElementById('musicVolumeSlider').addEventListener('input', (e) => {
@@ -102,6 +115,8 @@ export function renderSettings() {
     setToggle('musicToggleBtn', settings.musicEnabled);
     setToggle('sfxToggleBtn', settings.sfxEnabled);
     setToggle('flightTuningToggleBtn', settings.flightTuning);
+
+    document.getElementById('briefingLayoutBtn').textContent = settings.briefingLayout === 'classic' ? 'CLASSIC' : 'WIDE';
 
     document.getElementById('musicVolumeSlider').value = settings.musicVolumePct;
     document.getElementById('musicVolumeReadout').textContent = `${settings.musicVolumePct}%`;
