@@ -34,6 +34,9 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // identifying the transport only clears them to launch, it doesn't mean
     // they've made it back to dock at the ISD yet
     const remainingEscorts = new Set(config.escortDesignations);
+    // ships that must have arrived (Red Alert: hold out until the ISD Hammer
+    // comes; MissionArrivals posts SHIP_ARRIVED)
+    const remainingArrivals = new Set(config.arriveDesignations);
     let missionEnded = false;
     // what failed the mission, if anything did: the player still has to fly
     // home and dock, and the ship they dock at can still be lost meanwhile
@@ -42,7 +45,8 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     function checkComplete() {
         // a training mission's script says when it is done (TrainingScript)
         if(config.scripted) return;
-        if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0) {
+        if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0
+            && remainingArrivals.size === 0) {
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }
     }
@@ -58,6 +62,12 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
             remainingInspections.delete(designation);
             checkComplete();
         }
+    });
+
+    EventBus.subscribe(events.SHIP_ARRIVED, ({ designation } = {}) => {
+        if(runId !== latestRunId || missionEnded || !remainingArrivals.has(designation)) return;
+        remainingArrivals.delete(designation);
+        checkComplete();
     });
 
     EventBus.subscribe(events.SHUTTLE_DOCKED, ({ designation }) => {

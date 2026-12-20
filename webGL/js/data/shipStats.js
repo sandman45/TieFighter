@@ -28,6 +28,9 @@ const ORIGINAL = {
     SHUTTLE:         { shields: 5000,  hull: 2500,  speed: 150, turn: [8960, 10240, 3328] },
     TRANSPORT:       { shields: 4000,  hull: 4000,  speed: 125, turn: [6144, 5120, 3328] },
     ISD:             { shields: 15000, hull: 15000, speed: 25,  turn: [1024, 2048, 512] },
+    GUN_BOAT:        { shields: 5000,  hull: 3000,  speed: 203, turn: [10560, 16384, 3840] },
+    CORVETTE:        { shields: 5000,  hull: 5000,  speed: 50,  turn: [3072, 6144, 1024] },
+    PLATFORM:        { shields: 10000, hull: 10000, speed: 0,   turn: [0, 0, 0] },   // the XQ platforms
 };
 
 // Model scale: each craft's .glb scaled so its size matches the original's
@@ -39,6 +42,7 @@ const ORIGINAL = {
 const SCALE = {
     TIE_FIGHTER: 0.25, TIE_INTERCEPTOR: 3.3, TIE_BOMBER: 2.9, TIE_ADVANCED: 2.85,
     TIE_DEFENDER: 2.2, X_WING: 2.9, Y_WING: 3.9, A_WING: 2.8, B_WING: 2.85, SHUTTLE: 2.7,
+    GUN_BOAT: 0.4,   // a little under three TIEs long (no size in the original's table for it)
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -80,8 +84,8 @@ export function withShipStats(config) {
 const LASER = { REBEL: 250, IMPERIAL: 200 };
 const LASER_TYPE = {
     TIE_FIGHTER: 'IMPERIAL', TIE_INTERCEPTOR: 'IMPERIAL', TIE_BOMBER: 'IMPERIAL',
-    TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL',
-    X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL',
+    TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL', GUN_BOAT: 'IMPERIAL',
+    X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL', CORVETTE: 'REBEL',
 };
 export const DEFAULT_LASER_DAMAGE = 25;
 
@@ -96,7 +100,7 @@ export function laserDamage(shooterName) {
 // for classes 4 and 5 (Star Destroyers, cruisers, stations). Fighters, the
 // shuttle (class 0) and transports (class 1) take full damage.
 // (the academy's station is class 5; a bulk freighter class 3, a light one 1)
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1 };
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
 // the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
@@ -109,9 +113,20 @@ export function sizeClassDivisor(targetName) {
     return CLASS_DIVISOR[SIZE_CLASS[targetName]] || 1;
 }
 
+// Starship turbolasers, the original's double-strength lasers: type 0x8C (400)
+// for the Empire's, 0x8A (500) for the Rebels'. Rebel craft (LASER_TYPE)
+// fire the Rebels' kind, everyone else, the ISD included, the Empire's.
+const TURBOLASER = { REBEL: 500, IMPERIAL: 400 };
+
+export function turbolaserDamage(shooterName) {
+    return Math.round(TURBOLASER[LASER_TYPE[shooterName] === 'REBEL' ? 'REBEL' : 'IMPERIAL'] * DURABILITY_SCALE);
+}
+
 // damage one laser bolt from shooterName does to a craft of type targetName
-export function hitDamage(shooterName, targetName) {
-    return laserDamage(shooterName) / sizeClassDivisor(targetName);
+// (weapon 'TURBOLASER' for a starship's heavy guns)
+export function hitDamage(shooterName, targetName, weapon) {
+    const damage = weapon === 'TURBOLASER' ? turbolaserDamage(shooterName) : laserDamage(shooterName);
+    return damage / sizeClassDivisor(targetName);
 }
 
 // Shield recharge, from the original's once-a-second update (every 236 ticks
@@ -148,4 +163,30 @@ export function ramDamage(rammerName, targetName) {
 export function applyShipStats(configs = []) {
     configs.forEach(withShipStats);
     return configs;
+}
+
+// Ion cannons (the original's weapon type 0x8D) drain shields and then knock
+// out systems instead of harming the hull: a craft is disabled once its
+// systems have taken its threshold (the craft table's system-damage column,
+// crafts.txt). The same column applies to laser damage in the original; here
+// only ion bolts count against it.
+const SYSTEMS = {
+    X_WING: 700, Y_WING: 3000, A_WING: 500, B_WING: 4500, TIE_FIGHTER: 500, TIE_INTERCEPTOR: 1000,
+    TIE_BOMBER: 1500, TIE_ADVANCED: 1250, GUN_BOAT: 2500, SHUTTLE: 2000, TRANSPORT: 3500,
+    CORVETTE: 4000, ISD: 12500, PLATFORM: 6000,
+};
+
+// how much ion damage disables a craft of this type, in game units
+export function systemThreshold(name) {
+    return (SYSTEMS[name] || 1000) * DURABILITY_SCALE;
+}
+
+// How many hits an AI craft takes on one attack run before it breaks off: the
+// original's attack run (laser and warhead runs alike) ends once the hits taken
+// this pass reach the craft table's byte +0x14 (4 for most craft, the shuttle
+// included; T-wing 2, R-41 3).
+const RUN_HITS = { TIE_FIGHTER: 2, TIE_INTERCEPTOR: 2, TIE_BOMBER: 3, GUN_BOAT: 5 };
+
+export function hitsToBreakOff(name) {
+    return RUN_HITS[name] || 4;
 }

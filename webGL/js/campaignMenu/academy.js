@@ -122,7 +122,7 @@ const topics = ({ situation, goals, craft, threats }) => ({
 });
 
 const goal = text => `<div class="objective-item"><span class="obj-marker">►</span><span>${text}</span></div>`;
-const KEYS = '<p style="margin-top:8px; color: var(--text-dim); font-size:12px;">W / S THROTTLE · MOUSE STEER · Q / E ROLL · T TARGET · G DOCK</p>';
+const KEYS = '<p style="margin-top:8px; color: var(--text-dim); font-size:12px;">W / S THROTTLE · MOUSE STEER · Q / E ROLL · T / Y TARGET · R TARGET AHEAD · G DOCK</p>';
 const TIE_CRAFT = `<p>ASSIGNED CRAFT: <span class="highlight">TIE/LN FIGHTER</span></p><p>DESIGNATION: <span class="highlight">ALPHA ONE</span></p>${KEYS}`;
 
 // ── 1. FLIGHT COURSE ──────────────────────────────────────────────────────────
@@ -344,7 +344,7 @@ const missionAcademyWarheads = {
             { name: 'PLATFORM', label: 'SKYSTRIKE STATION', side: 'friendly', status: 'HOME' },
         ],
         topics: topics({
-            situation: '<p>Target a drone and keep it in your sights: the lock builds for about five seconds. When it holds, <span class="highlight">RIGHT MOUSE</span> fires a proton torpedo. Torpedoes will not launch inside 100 of their target, or 150 of a big ship.</p><p>Then the freighter hulk. Big ships shrug off lasers; torpedoes are what they fear.</p>',
+            situation: '<p>Target a drone and keep it in your sights: the lock builds for about five seconds. When it holds, <span class="highlight">RIGHT MOUSE</span> fires a proton torpedo. Torpedoes will not launch inside 50 of their target, or 150 of a big ship.</p><p>Then the freighter hulk. Big ships shrug off lasers; torpedoes are what they fear.</p>',
             goals: goal('Destroy the three drones with torpedoes') + goal('Destroy the <span class="highlight">FREIGHTER HULK</span>') + goal('Return to <span class="highlight">SKYSTRIKE STATION</span> and dock'),
             craft: `<p>ASSIGNED CRAFT: <span class="highlight">TIE/SA BOMBER</span></p><p>DESIGNATION: <span class="highlight">ALPHA ONE</span></p><p>LOADOUT: <span class="highlight">8 PROTON TORPEDOES</span> · LASER CANNONS</p>${KEYS}`,
             threats: '<p>None. The drones are unarmed and the hulk is empty.</p>',

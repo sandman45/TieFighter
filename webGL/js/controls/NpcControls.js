@@ -205,8 +205,10 @@ function burstFire(mesh, config, laser, canFireNow) {
             if(config.weapons.burstCount >= 3) {
                 clearInterval(burstInterval);
                 config.weapons.inBurst = false;
-                // cooldown 2-4 seconds between bursts for variety
-                config.weapons.burstCooldown = now + 2000 + Math.random() * 2000;
+                // cooldown between bursts, at random for variety: 2-4 seconds,
+                // unless the ship's weapons say otherwise (burstPause: [least, more] ms)
+                const [least, more] = config.weapons.burstPause || [2000, 2000];
+                config.weapons.burstCooldown = now + least + Math.random() * more;
             }
         }, 300);
     }

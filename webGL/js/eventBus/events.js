@@ -9,7 +9,10 @@ export default {
     SHUTTLE_LEFT_TRANSPORT: "SHUTTLE_LEFT_TRANSPORT",  // boarding done, the shuttle sets off for home
     SHIP_DESTROYED: "SHIP_DESTROYED",  // add
     SHIP_SPINNING: "SHIP_SPINNING",    // the destroyed player ship spins for `seconds` before it explodes
-    SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated) — leaves the mission
+    SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated): it leaves the mission
+    SHIP_ARRIVED: "SHIP_ARRIVED",    // a ship came out of hyperspace into the battle (MissionArrivals)
+    SHIP_DISABLED: "SHIP_DISABLED",  // ion cannons knocked out a ship's systems: it is dead in space
+    SHIP_CAPTURED: "SHIP_CAPTURED",  // boarded and taken by the other side
     WEAPON_ENERGY_CHANGED: "WEAPON_ENERGY_CHANGED",
     WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD
     WARHEAD_LOCK: "WARHEAD_LOCK",             // player lock state: none | locking | locked

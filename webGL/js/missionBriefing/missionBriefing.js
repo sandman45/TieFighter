@@ -301,7 +301,7 @@ export function initBriefing(campaignConfig, onLaunch, onBack) {
     const objectives = campaignConfig.objectives || {};
     if ((objectives.secondary || []).length || (objectives.bonus || []).length) {
         MISSION = { ...MISSION, topics: { ...MISSION.topics,
-            secondary: { header: 'SECONDARY OBJECTIVES', text: goalsBriefing(objectives) } } };
+            secondary: { header: 'SECONDARY OBJECTIVES', text: goalsBriefing(objectives, campaignConfig.briefing.goalsIntro) } } };
     }
     MISSION.flightPath  = campaignConfig.briefing.flightPath;
     MISSION.mapWaypoints = campaignConfig.briefing.mapWaypoints;

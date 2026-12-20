@@ -4,15 +4,22 @@ import NpcControls from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
 import { noseOf } from "../controls/flight.js";
 import { stepSeconds } from "../data/handling.js";
-import { shipContact } from "./shipContact.js";
+import { shipContact, isEnemy, fighterInFight } from "./shipContact.js";
+import { sizeClass } from "../data/shipStats.js";
 import { firstHit } from "../utils/meshRaycast.js";
+import { createTracker, boltLead, onTarget } from "./gunnery.js";
+import { boxOf } from "../utils/shipBox.js";
+import createWarheadAttack from "./warheadAttack.js";
 
 // An Imperial wingman (modelConfiguration.wingman: { leader, slot }): flies a
 // V on its leader, the player, slot 1 off the left wing and slot 2 off the
 // right, and breaks off to attack rebel fighters that come near the flight,
 // coming back to the V once they are gone. It flies the same flight model as
 // every other computer pilot (pilot.js), and holds its fire while anyone else
-// is in the line of fire, the leader most of all.
+// is in the line of fire, the leader most of all. Given warheads (Red
+// Alert's Alpha flight carries concussion missiles, as the original's flight
+// group does), it locks on to the fighter it is chasing and launches as the
+// other fighters do (warheadAttack), never with anyone in the way.
 
 export const SPACING = 22;          // the V: this far out to the side and back
 const LOOK_AHEAD = 60;              // in the V: steering for the slot this far along the leader's nose
@@ -21,13 +28,16 @@ const OVERSHOT = 20;                // this far ahead of the slot, it comes roun
 const ENGAGE_RANGE = 650;           // rebels this near the leader (and the wingman) are attacked
 const LEASH = 1200;                 // and never chased this far from the leader
 const FIRE_RANGE = 500;
-const FIRE_COS = Math.cos(THREE.MathUtils.degToRad(12));
 const PASS_RANGE = 45;              // this close, fly on past the target before turning in again
 const PASS_SECONDS = 1.5;
+// between bursts (ms: at least, plus up to): they only fire when the bolts
+// will strike (gunnery.js), so the other fighters' 2-4 s left them hardly
+// shooting at all; the original's AI fires whenever its target is in its sights
+export const BURST_PAUSE = [400, 400];
 
 export const slotOffset = slot => new THREE.Vector3(slot % 2 ? -SPACING : SPACING, 0, SPACING * Math.ceil(slot / 2));
 
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads }) => {
     const { leader: leaderDesignation, slot = 1 } = modelConfiguration.wingman;
     const top = modelConfiguration.speed;
     let fsm;
@@ -35,7 +45,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let passLeft = 0;
     let passPoint = null;
     let lastLeader = null;     // the leader's position a step ago: how fast it is going
-    let tracked = null;        // the target's, likewise, to lead it
+    const gunsight = createTracker();   // the target's motion a step, to lead it
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
+    const boltSpeed = (laser && laser.boltSpeed) || 2.2;
+    modelConfiguration.weapons = modelConfiguration.weapons || {};
+    if(!modelConfiguration.weapons.burstPause) modelConfiguration.weapons.burstPause = BURST_PAUSE;
     // sitting in its slot, stopped, as the player starts
     flightOf(modelGroup, top).speed = 0;
 
@@ -61,12 +75,13 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return slotOffset(slot).applyQuaternion(lead.quaternion).add(lead.position);
     }
 
-    // the nearest rebel fighter near enough the flight to go after
+    // the nearest enemy fighter near enough the flight to go after
     function findTarget(lead) {
         const centre = lead ? lead.position : modelGroup.position;
         let best = null, bestRange = Infinity;
         scene.children.forEach(ship => {
-            if(ship.faction !== 'REBELLION' || !alive(ship)) return;
+            // enemy fighters: not a shuttle to be taken alive, nor a capital ship
+            if(!isEnemy(modelGroup.faction, ship) || !fighterInFight(ship) || sizeClass(ship.name) !== 0) return;
             if(ship.position.distanceTo(centre) > ENGAGE_RANGE) return;
             const range = ship.position.distanceTo(modelGroup.position);
             if(range < bestRange) { best = ship; bestRange = range; }
@@ -74,9 +89,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return best;
     }
 
+    // the intercept course: where it will be when this ship gets there
     function leadPoint(ship) {
-        const motion = tracked && tracked.ship === ship ? ship.position.clone().sub(tracked.position) : new THREE.Vector3();
-        tracked = { ship, position: ship.position.clone() };
+        const motion = gunsight.motion();
         const speed = Math.max(flightOf(modelGroup, top).speed, 0.01);
         const steps = Math.min(ship.position.distanceTo(modelGroup.position) / speed, 300);
         return ship.position.clone().addScaledVector(motion, steps);
@@ -87,16 +102,21 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const sphere = new THREE.Sphere();
     function canFire(ship) {
         if(!alive(ship) || ship.position.distanceTo(modelGroup.position) > FIRE_RANGE) return false;
+        // bolts fired now would strike where it will be (gunnery.js)
+        if(!onTarget(modelGroup, ship, gunsight.motion(), boltSpeed, FIRE_RANGE)) return false;
+        return clearLine(ship);
+    }
+
+    // nobody but the target along the nose as far as the target
+    function clearLine(ship) {
         const forward = noseOf(modelGroup);
-        const centre = new THREE.Box3().setFromObject(ship).getCenter(new THREE.Vector3());
-        if(forward.dot(centre.sub(modelGroup.position).normalize()) < FIRE_COS) return false;
 
         fireRay.set(modelGroup.position, forward);
         const hit = firstHit(ship, fireRay);
         fireRay.far = hit ? hit.distance : ship.position.distanceTo(modelGroup.position);
         const blocked = scene.children.some(other => other !== ship && other !== modelGroup
             && (other.userId || other.designation) && other.visible !== false && other.hull > 0 && !other.jumping
-            && fireRay.ray.intersectsSphere(new THREE.Box3().setFromObject(other).getBoundingSphere(sphere))
+            && fireRay.ray.intersectsSphere(boxOf(other).getBoundingSphere(sphere))
             && (other.playerName || firstHit(other, fireRay)));   // the leader by its box: never risk it
         fireRay.far = Infinity;
         return !blocked;
@@ -138,27 +158,37 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
         // after a rebel: lead it, fire when lined up, fly past when too close
         engage: {
-            enter: () => { tracked = null; passLeft = 0; },
+            enter: () => { gunsight.update(null); passLeft = 0; },
             update: () => {
                 if(bumped()) return;
                 const lead = leader();
                 const tooFar = lead && modelGroup.position.distanceTo(lead.position) > LEASH;
                 if(!alive(target) || tooFar || (lead && target.position.distanceTo(lead.position) > ENGAGE_RANGE * 1.5)) {
                     const next = tooFar ? null : findTarget(lead);
-                    if(next) { target = next; tracked = null; } else { fsm.transition('form'); return; }
+                    if(next) target = next; else { fsm.transition('form'); return; }
                 }
 
+                gunsight.update(target);
                 if(passLeft > 0) {
                     passLeft -= stepSeconds();
                     fly(passPoint);
                 } else {
-                    const aim = leadPoint(target);
+                    // the intercept course, then the guns' lead once in range
+                    const aim = modelGroup.position.distanceTo(target.position) < FIRE_RANGE
+                        ? boltLead(modelGroup, target, gunsight.motion(), boltSpeed)
+                        : leadPoint(target);
                     if(modelGroup.position.distanceTo(target.position) < PASS_RANGE) {
                         passLeft = PASS_SECONDS;
                         passPoint = modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 400)
                             .add(new THREE.Vector3(0, slot % 2 ? 60 : -60, 0));
                     }
                     fly(aim);
+                }
+
+                // a missile once locked on, with nobody in its way (a warhead
+                // strikes whatever hull it meets first)
+                if(modelGroup.warheads > 0 && passLeft <= 0 && clearLine(target) && warheadAttack.update(target)) {
+                    console.log(`${modelGroup.designation} wingman warhead away at ${target.designation} — ${modelGroup.warheads} left`);
                 }
 
                 if(canFire(target)) {

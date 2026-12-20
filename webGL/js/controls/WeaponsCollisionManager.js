@@ -9,20 +9,21 @@ export default (weapons, userId, scene, sceneConstants) => {
                 // (a ship already destroyed, or in hyperspace, takes no hits;
                 // nor does one not in the battle: waiting to arrive, jumped
                 // out, or the shuttle put away inside the ISD; see arrived)
-                if(obj && obj.mesh && !(obj.mesh.hull <= 0) && !obj.mesh.jumping && obj.mesh.arrived !== false){
+                // Every strike this step, not just the first: both cannons'
+                // bolts often land together, and one left over flies on into
+                // the hull, where it can't find the near side (no flash, no damage).
+                for(let strikes = 0; strikes < 16 && obj && obj.mesh && !(obj.mesh.hull <= 0) && !obj.mesh.jumping && obj.mesh.arrived !== false; strikes++){
                     const collisionCheck = weapons[i].checkCollision(obj.mesh);
-                    if(collisionCheck.collision){
-                        // use actual hit point if available, fall back to mesh position
-                        const hitPosition = collisionCheck.hitPoint || obj.mesh.position;
-                        // warheads carry their own damage (already divided by the
-                        // target's size class); laser bolts are scored by shooter
-                        const damage = collisionCheck.damage !== undefined
-                            ? collisionCheck.damage
-                            : hitDamage(collisionCheck.shooterName, obj.mesh.name);
-                        triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage,
-                            { warhead: collisionCheck.name === 'Warhead-hit', shooterId: collisionCheck.shooterId });
-                        return true;
-                    }
+                    if(!collisionCheck.collision) break;
+                    // use actual hit point if available, fall back to mesh position
+                    const hitPosition = collisionCheck.hitPoint || obj.mesh.position;
+                    // warheads carry their own damage (already divided by the
+                    // target's size class); laser bolts are scored by shooter
+                    const damage = collisionCheck.damage !== undefined
+                        ? collisionCheck.damage
+                        : hitDamage(collisionCheck.shooterName, obj.mesh.name, collisionCheck.weapon);
+                    triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage,
+                        { warhead: collisionCheck.name === 'Warhead-hit', shooterId: collisionCheck.shooterId, ion: !!collisionCheck.ion });
                 }
             });
         }
@@ -43,13 +44,32 @@ export default (weapons, userId, scene, sceneConstants) => {
         mesh.shields = Math.max(0, mesh.shields);
     }
 
-    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, { warhead = false, crashed = false, shooterId } = {}) {
+    // an ion bolt: through the shields, then into the systems, never the hull.
+    // Enough of it disables the ship (shipStats' systemThreshold). The player
+    // can't be disabled: their shields take it and no more.
+    function applyIon(mesh, amount, isPlayer) {
+        const shieldDamage = Math.min(Math.max(0, mesh.shields), amount);
+        mesh.shields -= shieldDamage;
+        if(isPlayer || mesh.disabled) return;
+        mesh.ionDamage = (mesh.ionDamage || 0) + amount - shieldDamage;
+        if(mesh.ionDamage < (mesh.systemThreshold || Infinity)) return;
+        mesh.disabled = true;
+        eventBus.post(eventType.SHIP_DISABLED, {
+            designation: mesh.designation,
+            userId: mesh.userId,
+            name: mesh.name,
+            faction: mesh.faction,
+        });
+    }
+
+    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, { warhead = false, crashed = false, shooterId, ion = false } = {}) {
         for(let i=0; i<sceneObjects.length; i++){
             if(event === eventType.EXPLOSION && sceneObjects[i].name === event){
                 const isPlayer = obj.mesh.userId === userId;
 
                 const shielded = obj.mesh.shields > 0;   // before this hit drains them
-                applyDamage(obj.mesh, damage);
+                if(ion) applyIon(obj.mesh, damage, isPlayer);
+                else applyDamage(obj.mesh, damage);
 
                 if(isPlayer) {
                     eventBus.post(eventType.PLAYER_DAMAGED, {

@@ -11,6 +11,8 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { firstHit } from '../utils/meshRaycast.js';
 import { findPlayer, shipContact } from "./shipContact.js";
+import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
+import { boxOf } from "../utils/shipBox.js";
 
 // EventBus has no unsubscribe and this factory runs again on every mission
 // replay, so each subscription checks it belongs to the latest run for its
@@ -27,7 +29,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
     latestRunIdByDesignation.set(modelGroup.designation, runId);
     // torpedo runs on the ISD: lock on during the attack, launch when locked
-    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
+    // a pair of warheads a run, then round again for the next pair
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads, perPass: 2, gapMs: 1000 });
     let fsm;
 
     // gated to one ship for now so the console isn't flooded by all three
@@ -42,12 +45,36 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return v ? `(${v.x.toFixed(0)}, ${v.y.toFixed(0)}, ${v.z.toFixed(0)})` : 'null';
     }
 
+    // What the flight makes its runs on: the ships its config names in
+    // attackTarget (a designation or a list; the first still in the fight),
+    // or else the Star Destroyer. (The name is from when it was always the ISD.)
+    const attackTargets = [].concat(modelConfiguration.attackTarget || []);
+    const gone = new Set();   // named targets that left by hyperspace
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation } = {}) => {
+        if(runId === latestRunIdByDesignation.get(modelGroup.designation)) gone.add(designation);
+    });
+    const named = designation => scene.children.find(child => child.designation === designation);
     function getISD() {
+        if(attackTargets.length) {
+            for(const designation of attackTargets) {
+                const ship = named(designation);
+                if(ship && ship.hull > 0 && ship.arrived !== false && !ship.jumping) return ship;
+            }
+            return null;
+        }
         let isd = null;
         scene.children.forEach(child => {
             if(child.name === 'ISD' && child.hull > 0) isd = child;
         });
         return isd;
+    }
+    // every named target destroyed or gone (not merely yet to arrive)
+    function targetsGone() {
+        if(!attackTargets.length) return !getISD();
+        return attackTargets.every(designation => {
+            const ship = named(designation);
+            return !ship || !(ship.hull > 0) || gone.has(designation);
+        });
     }
 
     const getPlayer = () => findPlayer(scene);
@@ -56,7 +83,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // jump out from where the ship is (withdraw, escaping)
     let escaping = false;
     function targetLost() {
-        if(getISD()) return false;
+        if(getISD() || !targetsGone()) return false;
         escaping = true;
         fsm.transition('withdraw');
         return true;
@@ -64,7 +91,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
     function distanceTo(meshA, meshB) {
         if(!meshA || !meshB) return Infinity;
-        if(meshB.name === 'ISD') {
+        if(meshB.name === 'ISD' || sizeClass(meshB.name) > 0) {
             // the ISD is enormous — "distance to it" should mean distance to its
             // nearest hull surface, not its center, so fighters can engage whichever
             // part of the ship happens to be facing them rather than one fixed point
@@ -74,7 +101,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
 
     function distanceToISDSurface(mesh, isd) {
-        const box = new THREE.Box3().setFromObject(isd);
+        const box = boxOf(isd);
         const closest = new THREE.Vector3();
         box.clampPoint(mesh.position, closest);
         return mesh.position.distanceTo(closest);
@@ -91,7 +118,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // empty space next to the ship — a hit on the invisible box, not the ship.
     function canHitISD(mesh, isd, maxRange) {
         // quick reject via the (cheap) bounding box before the precise raycast
-        const box = new THREE.Box3().setFromObject(isd);
+        const box = boxOf(isd);
         const closest = new THREE.Vector3();
         box.clampPoint(mesh.position, closest);
         if(mesh.position.distanceTo(closest) >= maxRange) return false;
@@ -117,7 +144,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // the nearest point of the bounding box if the line finds no hull.
     function getHullAimPoint(isd, fromPosition) {
         isd.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(isd);
+        const box = boxOf(isd);
         const size = box.getSize(new THREE.Vector3());
         const spot = box.getCenter(new THREE.Vector3()).add(new THREE.Vector3(
             (Math.random() - 0.5) * size.x * 0.4,
@@ -136,14 +163,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
 
     function getISDCenter(isd) {
-        const box = new THREE.Box3().setFromObject(isd);
+        const box = boxOf(isd);
         const center = new THREE.Vector3();
         box.getCenter(center);
         return center;
     }
 
     function getISDSize(isd) {
-        const box = new THREE.Box3().setFromObject(isd);
+        const box = boxOf(isd);
         const size = new THREE.Vector3();
         box.getSize(size);
         return size;
@@ -267,6 +294,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         modelConfiguration.throttle = throttle;
         return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, target);
     }
+    // its targets are yet to arrive: circle where it came in, at an easy pace
+    function holdStation() {
+        const home = modelConfiguration.position;
+        fly(new THREE.Vector3(home.x, home.y, home.z), 0.5);
+    }
+
     // the speed the ship is doing, in units per second, for hyperspace
     const speedPerSecond = () => perSecond(flightOf(modelGroup, modelConfiguration.speed).speed);
 
@@ -282,6 +315,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let hullAim = null;
     let brokeOff = false;
     const BREAKOFF_RANGE = 150;
+    // as in the original, a run is also given up once the craft has taken
+    // hitsToBreakOff hits on it (a Y-wing 4): fire spoils a torpedo run
+    // without having to destroy the Y-wing
+    const RUN_HITS = hitsToBreakOff(modelConfiguration.name || modelGroup.name);
+    let hitsThisRun = 0;
+    EventBus.subscribe(events.SHOT_HIT, ({ designation } = {}) => {
+        if(runId === latestRunIdByDesignation.get(modelGroup.designation) && designation === modelGroup.designation) hitsThisRun++;
+    });
     let egressing = false;
     let wasAimed = false;
     let evadeTarget = null;
@@ -299,6 +340,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 modelGroup.arrived = false;
             },
             update: () => {
+                // brought in by the mission's own trigger (MissionArrivals)
+                if(modelConfiguration.arrival) {
+                    if(modelGroup.arrived && !modelGroup.jumping) fsm.transition("form");
+                    return;
+                }
                 const isd = getISD();
                 if(isd) faceToward(modelGroup, getISDCenter(isd));
                 fsm.transition("jumping");
@@ -321,7 +367,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             },
             update: () => {
                 const isd = getISD();
-                if(!isd) { targetLost(); return; }
+                if(!isd) { if(!targetLost()) holdStation(); return; }
 
                 if(handleShipCollision(null)) return;
 
@@ -359,16 +405,18 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 egressing = false;
                 hullAim = isd ? getHullAimPoint(isd, modelGroup.position) : null;
                 brokeOff = false;
+                hitsThisRun = 0;
                 logEvent(`picked attack waypoint ${vecStr(attackWaypoint)}, hull aim ${hullAim ? vecStr(hullAimWorld(isd)) : 'none'}`);
             },
             update: () => {
                 const isd = getISD();
                 const player = getPlayer();
-                if(!isd) { targetLost(); return; }
+                if(!isd) { if(!targetLost()) holdStation(); return; }
 
                 if(handleShipCollision(getAttackWaypoint(isd, modelGroup.position))) return;
 
-                if(player && distanceTo(modelGroup, player) < THREAT_RANGE && Date.now() > evadeCooldownUntil) {
+                if(player && player.faction !== modelGroup.faction
+                    && distanceTo(modelGroup, player) < THREAT_RANGE && Date.now() > evadeCooldownUntil) {
                     logEvent('player threat detected — evading');
                     fsm.transition("evade");
                     return;
@@ -378,12 +426,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 let target = attackWaypoint || getISDCenter(isd);
                 if(!egressing && hullAim && !brokeOff) {
                     const hullPoint = hullAimWorld(isd);
-                    if(modelGroup.position.distanceTo(hullPoint) < BREAKOFF_RANGE) {
+                    const hit = hitsThisRun >= RUN_HITS;
+                    if(hit || modelGroup.position.distanceTo(hullPoint) < BREAKOFF_RANGE) {
                         brokeOff = true;
+                        warheadAttack.newPass();
                         // (the attack waypoint is on the far side of the ship)
                         attackWaypoint = getBreakawayWaypoint(isd);
                         target = attackWaypoint;
-                        logEvent('breaking off the run');
+                        logEvent(hit ? `hit ${hitsThisRun} times — breaking off the run` : 'breaking off the run');
                     } else {
                         target = hullPoint;
                     }
@@ -405,7 +455,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     );
                 }
 
-                if(warheadAttack.update(isd)) {
+                // warheads only on the run itself, not breaking away from it
+                if(!egressing && !brokeOff && warheadAttack.update(isd)) {
                     logEvent(`warhead away at ${distanceTo(modelGroup, isd).toFixed(0)} units — ${modelGroup.warheads} left`);
                 }
 
@@ -428,9 +479,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     if(egressing) {
                         logEvent('egress point reached — turning back in to attack');
                         egressing = false;
+                        warheadAttack.newPass();
                         attackWaypoint = getAttackWaypoint(isd, modelGroup.position);
                         hullAim = getHullAimPoint(isd, modelGroup.position);
                         brokeOff = false;
+                        hitsThisRun = 0;
                     } else {
                         logEvent('attack waypoint reached — egressing');
                         egressing = true;
@@ -486,7 +539,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             },
             update: () => {
                 const isd = getISD();
-                if(!isd) { targetLost(); return; }
+                if(!isd) { if(!targetLost()) holdStation(); return; }
 
                 if(handleShipCollision(null)) return;
 

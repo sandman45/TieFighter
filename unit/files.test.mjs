@@ -9,6 +9,7 @@ import portraits from '../webGL/js/pilot/portraits.js';
 import { Model } from '../webGL/js/utils/ModelLoader.js';
 import { parseConfiguration } from '../webGL/js/utils/SceneConfigUtils.js';
 import { warheadLoadout } from '../webGL/js/data/warheadStats.js';
+import { namedIn } from '../webGL/js/scenes/campaign/missionTriggers.js';
 
 const webGL = path => fileURLToPath(new URL(`../webGL/${path}`, import.meta.url));
 const source = path => readFileSync(webGL(path), 'utf8');
@@ -47,24 +48,36 @@ for (const [key, mission] of active) {
             for (const value of ['hull', 'shields', 'speed', 'rollSpeed', 'scale']) {
                 assert.equal(typeof ship[value], 'number', `${ship.designation}: ${value}`);
             }
-            if (ship.warhead) assert.ok(warheadLoadout(ship.name, ship.warhead).count > 0, `${ship.designation}: ${ship.warhead}`);
+            if (ship.warhead && ship.warhead !== 'NONE') {
+                assert.ok(warheadLoadout(ship.name, ship.warhead, ship.launchers).count > 0, `${ship.designation}: ${ship.warhead}`);
+            }
         }
     });
 
     test(`${key}: objectives and scripts name ships that are in the mission`, () => {
-        const { destroyDesignations, protectDesignations, inspectDesignations, escortDesignations, dockDesignation } = mission.objectives;
+        const { destroyDesignations = [], protectDesignations = [], inspectDesignations = [], escortDesignations = [],
+            arriveDesignations = [], dockDesignation, secondary = [], bonus = [] } = mission.objectives;
+        const goalNames = [...secondary, ...bonus].flatMap(goal =>
+            ['destroy', 'inspect', 'survive', 'killedByPlayer', 'captured'].flatMap(kind => goal[kind] || []));
         const named = [mission.player.designation, dockDesignation, ...destroyDesignations, ...protectDesignations,
-            ...inspectDesignations, ...escortDesignations,
+            ...inspectDesignations, ...escortDesignations, ...arriveDesignations, ...goalNames,
+            ...(mission.messages || []).flatMap(message => namedIn(message.when)),
             ...ships.flatMap(ship => [ship.homeDesignation, ship.dockTarget, ship.spawnTrigger, ship.escortTarget,
+                ship.disableTarget, ship.board && ship.board.target, ship.wingman && ship.wingman.leader,
+                ...[].concat(ship.attackTarget || []),
+                ...(ship.arrival ? namedIn(ship.arrival.when) : []),
+                ...(ship.arrival && typeof ship.arrival.toward === 'string' ? [ship.arrival.toward] : []),
                 ...(ship.retreatIfLeaderLost ? [ship.retreatIfLeaderLost.leader, ...ship.retreatIfLeaderLost.wingmen] : [])])]
             .filter(Boolean);
         for (const name of named) assert.ok(names.includes(name), name);
     });
 
     test(`${key}: every ship starts inside the map, where it can move`, () => {
-        const edge = sceneConfig.floor.size.x / 2;
-        for (const { designation, position } of ships) {
+        const edge = (mission.floor || sceneConfig.floor).size.x / 2;   // a mission can have a bigger map
+        for (const { designation, position, route = [], patrol = [] } of ships) {
             assert.ok(Math.abs(position.x) < edge && Math.abs(position.z) < edge, designation);
+            // and flies only inside it
+            for (const [x, , z] of [...route, ...patrol]) assert.ok(Math.abs(x) < edge && Math.abs(z) < edge, `${designation} route`);
         }
     });
 }

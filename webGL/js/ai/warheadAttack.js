@@ -12,24 +12,36 @@ const LAUNCH_INTERVAL_MS = 4000;
 // an AI that has not tracked its target for this long starts its lock over
 const STALE_MS = 500;
 
-export default function createWarheadAttack({ modelGroup, warheads }) {
+// perPass limits the warheads fired in one attack run (newPass starts the
+// next) and gapMs is the pause between launches: fighters' runs at big
+// ships fire a pair a pass, a second apart (also a design choice: emptying
+// the launchers in one pass left the defenders no time to stop them).
+export default function createWarheadAttack({ modelGroup, warheads, perPass = Infinity, gapMs = LAUNCH_INTERVAL_MS }) {
     const lock = createWarheadLock();
     let lastTick = null;
     let nextLaunch = 0;
+    let firedThisPass = 0;
 
     // call every frame while the ship is attacking target; returns the launched warhead, if any
     function update(target) {
-        if (!warheads || !(modelGroup.warheads > 0)) return null;
+        if (!warheads || !(modelGroup.warheads > 0) || firedThisPass >= perPass) return null;
         const now = performance.now();
-        if (lastTick === null || now - lastTick > STALE_MS) lock.reset();
-        const dt = lastTick === null ? 0 : Math.min(now - lastTick, STALE_MS) / 1000;
+        const stale = lastTick === null || now - lastTick > STALE_MS;
+        if (stale) lock.reset();
+        const dt = stale ? 0 : (now - lastTick) / 1000;
         lastTick = now;
 
         const state = lock.update(dt, modelGroup, target);
         if (state !== 'locked' || now < nextLaunch || tooCloseToLaunch(modelGroup, target)) return null;
-        nextLaunch = now + LAUNCH_INTERVAL_MS;
+        nextLaunch = now + gapMs;
+        firedThisPass++;
         return warheads.launch(modelGroup, target, lock.quality());
     }
 
-    return { update, getState: () => lock.getState() };
+    // the next attack run: perPass more
+    function newPass() {
+        firedThisPass = 0;
+    }
+
+    return { update, newPass, getState: () => lock.getState() };
 }

@@ -21,6 +21,9 @@ import DockingManager from "../../controls/DockingManager.js";
 import MissionFailureManager from "../../controls/MissionFailureManager.js";
 import TransportArrivalManager from "../../controls/TransportArrivalManager.js";
 import TrainingScript from "./TrainingScript.js";
+import MissionTriggers from "./missionTriggers.js";
+import MissionArrivals from "./MissionArrivals.js";
+import MissionMessages from "./MissionMessages.js";
 import TrainingGates from "../../sceneSubjects/TrainingGates.js";
 import TrainingPanel from "../../HUD/trainingPanel.js";
 import { buildPlanet } from "../../campaignMenu/battleScene.js";
@@ -31,6 +34,9 @@ import GameAudio from "../../utils/Audio.js";
 import SkyBox from "../../sceneSubjects/SkyBox.js";
 import HUD, { initHUD, setDockName } from "../../HUD/hud.js";
 import SettingsStore from "../../settings/SettingsStore.js";
+
+// how far the cameras draw: past the biggest map's corner from its middle
+const FAR_PLANE = 6000;
 
 export default (canvas, canvas2, models, campaignConfiguration) => {
     let skyBox = null;
@@ -49,7 +55,10 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     const backdrop = campaignConfiguration.backdrop || {};
     if(backdrop.planet) scene.add(buildPlanet(backdrop.planet));
 
-    const floorConfig = sceneGlobalConstants.floor;
+    // the map's bounds: a mission can make its own bigger (Red Alert's Y-wings come from far out)
+    const floorConfig = campaignConfiguration.floor
+        ? { ...sceneGlobalConstants.floor, size: { ...sceneGlobalConstants.floor.size, ...campaignConfiguration.floor.size } }
+        : sceneGlobalConstants.floor;
     const floor = Floor(scene, floorConfig);
     // static collision manager
     const collisionManager = CollisionManager([floor]);
@@ -147,6 +156,17 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
             });
             sceneSubjects.push(transportArrivalManager);
         }
+    }
+
+    // ships that join later and the radio, on the original's triggers
+    const allConfigs = [...(campaignConfiguration.imperials || []), ...(campaignConfiguration.rebels || [])];
+    if(allConfigs.some(config => config.arrival) || campaignConfiguration.messages) {
+        const triggers = MissionTriggers({
+            present: ships.filter(ship => ship.mesh.arrived !== false).map(ship => ship.mesh.designation),
+        });
+        sceneSubjects.push(triggers,
+            MissionArrivals({ ships: hudShips, configs: allConfigs, triggers, hyperspace, scene }),
+            MissionMessages({ messages: campaignConfiguration.messages, triggers }));
     }
 
     // a training mission: the instructor's script, and its courses' rings
@@ -263,7 +283,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         const aspectRatio = width / height;
         const fieldOfView = 60;
         const nearPlane = 0.1;   // close in on a fighter without cutting its nose off
-        const farPlane = 3000;
+        const farPlane = FAR_PLANE;
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 
         camera.position.y = 10;
@@ -275,7 +295,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         const aspectRatio = width / height;
         const fieldOfView = 60;
         const nearPlane = 1;
-        const farPlane = 3000;
+        const farPlane = FAR_PLANE;
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 
         camera.position.y = 10;

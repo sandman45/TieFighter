@@ -138,7 +138,7 @@ export function initHUD(playerConfig) {
     }
 
     // userId is now destructured from the event payload
-    EventBus.subscribe(events.TARGET_CHANGED, ({ shields, maxShields, hull, maxHull, name, designation, userId, speed, identified, faction, cargo } = {}) => {
+    EventBus.subscribe(events.TARGET_CHANGED, ({ mesh, shields, maxShields, hull, maxHull, name, designation, userId, speed, identified, faction, cargo } = {}) => {
         const label = designation || name || userId;
         const nameEl = document.getElementById('target-name');
         if(nameEl) {
@@ -157,7 +157,32 @@ export function initHUD(playerConfig) {
         updateBar('target-hull-bar', hull || 0, maxHull || 1, false);
 
         const speedEl = document.getElementById('target-speed-readout');
-        if(speedEl) speedEl.textContent = (label && speed !== undefined) ? speed.toFixed(1) : '--';
+        if(speedEl) speedEl.textContent = mesh && mesh.disabled ? 'DISABLED'
+            : (label && speed !== undefined) ? speed.toFixed(1) : '--';
+    });
+
+    const isCurrentTarget = (userId, designation) => {
+        const nameEl = document.getElementById('target-name');
+        const current = nameEl && nameEl.dataset.targetUserId;
+        return !!current && (current === userId || current === designation);
+    };
+
+    // ion cannons have left a ship dead in space
+    EventBus.subscribe(events.SHIP_DISABLED, ({ userId, designation } = {}) => {
+        logMessage(`${designation || 'CONTACT'} DISABLED`);
+        if(!isCurrentTarget(userId, designation)) return;
+        const speedEl = document.getElementById('target-speed-readout');
+        if(speedEl) speedEl.textContent = 'DISABLED';
+    });
+
+    // boarded and taken: it is on the boarders' side now
+    EventBus.subscribe(events.SHIP_CAPTURED, ({ designation, faction } = {}) => {
+        logMessage(`${designation || 'CONTACT'} CAPTURED`);
+        const nameEl = document.getElementById('target-name');
+        if(nameEl && isCurrentTarget(designation, designation)) {
+            nameEl.classList.remove('hostile', 'friendly', 'neutral');
+            nameEl.classList.add(faction === 'REBELLION' ? 'hostile' : 'friendly');
+        }
     });
 
     // fires once a targeted ship is flown close enough to identify — see InspectionManager

@@ -57,7 +57,7 @@ const battles = [
         },
         missions: [
             { title: 'Patrol Jump Point D-34', craft: 'TIE FIGHTER', key: 'missionOne' },
-            { title: 'Red Alert', craft: 'TIE FIGHTER' },
+            { title: 'Red Alert', craft: 'TIE FIGHTER', key: 'missionRedAlert' },
             { title: 'Counter-Attack', craft: 'TIE BOMBER' },
             { title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR' },
             { title: 'Attack Rebel Lt. Cruiser', craft: 'ASSAULT GUNBOAT' },

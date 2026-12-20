@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { boltStrike, CANNON_OFFSET } from './boltHit.js';
+import { boxOf } from "../../utils/shipBox.js";
 
 // Laser bolts in flight, for every ship in the scene. A bolt that misses flies
 // on to the edge of the map, so a dogfight has dozens in the air at once: keep
@@ -7,9 +8,12 @@ import { boltStrike, CANNON_OFFSET } from './boltHit.js';
 
 const LASER_TYPES = {
     IMPERIAL: "green",
-    REBELLION: "red"
+    REBELLION: "red",
+    // ion cannons (an Assault Gunboat disabling a craft): systems, not hull
+    ION: 0x4fb8ff,
 };
 const BOLT_DRAWN_RADIUS = 0.2;
+const TURBOLASER_SCALE = 4;   // a starship's turbolaser bolt, drawn this much bigger
 
 // How far outside a ship's bounding box a bolt is still given the precise test:
 // enough not to miss fast-moving bolts
@@ -42,7 +46,10 @@ export default (scene, config, collisionManager, audio) => {
         return materials[laserType];
     }
 
+    // A ship whose ionCannons flag is set (an Assault Gunboat out to disable
+    // its target) fires ion bolts instead of lasers.
     function fire(sourceShipMesh, numberOfLasers, laserType) {
+        if(sourceShipMesh.ionCannons) laserType = 'ION';
         // built from .rotation, NOT .matrix — .matrix is only refreshed by the
         // render pass, so it lags one tick behind .rotation
         const rotation = new THREE.Matrix4().makeRotationFromEuler(sourceShipMesh.rotation);
@@ -56,15 +63,36 @@ export default (scene, config, collisionManager, audio) => {
             mesh.position.copy(sourceShipMesh.position)
                 .addScaledVector(right, l === 0 ? -CANNON_OFFSET : CANNON_OFFSET);
             scene.add(mesh);
-            fired.push({
-                mesh,
-                direction,
-                shooterId: sourceShipMesh.userId,
-                shooterName: sourceShipMesh.name,   // craft type, sets the damage
-            });
+            fired.push(bolt(mesh, direction, sourceShipMesh, laserType));
         }
         bolts.push(...fired);
         audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
+    }
+
+    function bolt(mesh, direction, sourceShipMesh, laserType, heavy = false) {
+        return {
+            mesh,
+            direction,
+            shooterId: sourceShipMesh.userId,
+            shooterName: sourceShipMesh.name,   // craft type, sets the damage
+            // the AI's bolts pass through its own side: a flight chasing one
+            // target would otherwise fly into its leader's bolts. The
+            // player's hit anyone.
+            shooterFaction: sourceShipMesh.playerName ? null : sourceShipMesh.faction,
+            ion: laserType === 'ION',
+            ...(heavy ? { weapon: 'TURBOLASER' } : {}),
+        };
+    }
+
+    // one bolt from a point in any direction: a capital ship's turret
+    // ({ heavy }: a turbolaser, drawn bigger and doing the original's double damage)
+    function fireFrom(sourceShipMesh, origin, direction, laserType, { heavy = false } = {}) {
+        const mesh = new THREE.Mesh(geometry, materialFor(laserType));
+        mesh.position.copy(origin);
+        if(heavy) mesh.scale.setScalar(TURBOLASER_SCALE);
+        scene.add(mesh);
+        bolts.push(bolt(mesh, direction.clone().normalize(), sourceShipMesh, laserType, heavy));
+        audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", mesh);
     }
 
     function update() {
@@ -86,10 +114,11 @@ export default (scene, config, collisionManager, audio) => {
         for(let i=0; i<bolts.length; i++) {
             const bolt = bolts[i];
             if(bolt.shooterId === ship.userId) continue;
+            if(bolt.shooterFaction && bolt.shooterFaction === ship.faction) continue;
 
             if(!box) {
                 const padding = PADDING[ship.name] !== undefined ? PADDING[ship.name] : DEFAULT_PADDING;
-                box = new THREE.Box3().setFromObject(ship).expandByScalar(padding);
+                box = boxOf(ship).expandByScalar(padding);
             }
             if(!box.containsPoint(bolt.mesh.position)) continue;
 
@@ -107,6 +136,8 @@ export default (scene, config, collisionManager, audio) => {
                 hitPoint: strike.point.clone(),
                 shooterName: bolt.shooterName,
                 shooterId: bolt.shooterId,
+                ...(bolt.ion ? { ion: true } : {}),
+                ...(bolt.weapon ? { weapon: bolt.weapon } : {}),
             };
         }
         return { collision: false };
@@ -114,6 +145,7 @@ export default (scene, config, collisionManager, audio) => {
 
     return {
         fire,
+        fireFrom,
         checkCollision,
         update,
         // distance a bolt travels per frame (the aim reticle leads targets with it)

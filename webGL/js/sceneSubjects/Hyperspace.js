@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { FX_LAYER, glowTexture } from '../utils/glow.js';
+import { boxOf } from "../utils/shipBox.js";
 
 // Ships jumping to and from hyperspace. A departing ship surges ahead along its
 // nose, trailing streaks of light, and is gone in a flash; an arriving one
@@ -84,7 +85,7 @@ export default (scene, audio) => {
     function begin(jump) {
         jump.started = true;
         jump.ship.visible = true;
-        jump.radius = new THREE.Box3().setFromObject(jump.ship).getSize(new THREE.Vector3()).length() / 2;
+        jump.radius = boxOf(jump.ship).getSize(new THREE.Vector3()).length() / 2;
         jump.streaks = buildStreaks(jump.radius);
         jump.streaks.quaternion.copy(jump.ship.quaternion);
         scene.add(jump.streaks);

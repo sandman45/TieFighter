@@ -7,6 +7,7 @@
 // when everything it names holds:
 //   destroy: [designations]         all destroyed (by anyone)
 //   inspect: [designations]         all identified
+//   captured: [designations]        all boarded and taken (SHIP_CAPTURED)
 //   survive: [designations]         none destroyed
 //   killedByPlayer: [designations]  all destroyed by the player's own fire
 //   within: seconds                 the primary objectives met within this time
@@ -25,7 +26,7 @@ let latestRunId = 0;
 let latest = null;
 
 const all = (list, set) => (list || []).every(name => set.has(name));
-const SETTLED = ['destroy', 'inspect', 'killedByPlayer'];   // can't come undone once met
+const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured'];   // can't come undone once met
 
 export default ({ config = {}, playerUserId }) => {
     const runId = ++latestRunId;
@@ -35,6 +36,7 @@ export default ({ config = {}, playerUserId }) => {
     ];
     const destroyed = new Set();
     const identified = new Set();
+    const captured = new Set();
     const playerKills = new Set();
     const stats = { laserShots: 0, laserHits: 0, warheadsFired: 0, warheadsHit: 0 };
     let damaged = false;
@@ -48,6 +50,7 @@ export default ({ config = {}, playerUserId }) => {
     function isMet(goal) {
         if (!all(goal.destroy, destroyed)) return false;
         if (!all(goal.inspect, identified)) return false;
+        if (!all(goal.captured, captured)) return false;
         if (!all(goal.killedByPlayer, playerKills)) return false;
         if ((goal.survive || []).some(name => destroyed.has(name))) return false;
         if (goal.within !== undefined && !(metAfter !== null && metAfter <= goal.within)) return false;
@@ -92,6 +95,11 @@ export default ({ config = {}, playerUserId }) => {
         identified.add(designation);
         report(true);
     });
+    EventBus.subscribe(events.SHIP_CAPTURED, ({ designation } = {}) => {
+        if (!mine() || !designation) return;
+        captured.add(designation);
+        report(true);
+    });
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
         if (!mine() || metAfter !== null) return;
         metAfter = startedAt === null ? 0 : now - startedAt;
@@ -128,11 +136,12 @@ export function missionGoalResults() {
     return latest ? latest() : { secondary: null, bonus: null, goals: [], stats: {} };
 }
 
-// the briefing's SECONDARY OBJECTIVES page, from the same lists
-export function goalsBriefing({ secondary = [], bonus = [] } = {}) {
+// the briefing's SECONDARY OBJECTIVES page, from the same lists, after the
+// briefing's own words on them if it has any (intro, HTML: Red Alert's envoy)
+export function goalsBriefing({ secondary = [], bonus = [] } = {}, intro = '') {
     const item = (marker, color, text) =>
         `<div class="objective-item"><span class="obj-marker" style="color:${color}">${marker}</span><span>${text}</span></div>`;
-    let html = '';
+    let html = intro;
     if (secondary.length) {
         html += secondary.map(goal => item('◆', '#9fe0a0', goal.text)).join('');
     }

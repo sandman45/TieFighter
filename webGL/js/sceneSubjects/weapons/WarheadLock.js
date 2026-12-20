@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { LOCK_SECONDS, lockQuality, lockRange, lockCone, minLaunchRange } from '../../data/warheadStats.js';
+import { boxOf } from "../../utils/shipBox.js";
 
 // Warhead lock-on, as in the original (0x2CDD0, sight test 0x60080). Used for
 // the player and for AI ships alike.
@@ -11,7 +12,7 @@ import { LOCK_SECONDS, lockQuality, lockRange, lockCone, minLaunchRange } from '
 
 // is target in shooter's sights: ahead, and its centre within lockCone() of the boresight
 export function inSights(shooter, target) {
-    const box = new THREE.Box3().setFromObject(target);
+    const box = boxOf(target);
     const centre = box.getCenter(new THREE.Vector3());
     const toTarget = centre.sub(shooter.position);
     const distance = toTarget.length();
@@ -28,7 +29,7 @@ export function inSights(shooter, target) {
 // the nearest side of the target's bounds). The lock is kept meanwhile.
 export function tooCloseToLaunch(shooter, target) {
     if (!shooter || !target) return false;
-    const box = new THREE.Box3().setFromObject(target);
+    const box = boxOf(target);
     return box.distanceToPoint(shooter.position) < minLaunchRange(target.name);
 }
 
