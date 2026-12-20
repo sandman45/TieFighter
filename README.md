@@ -74,12 +74,19 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 
 ### Controls
 
-- **Mouse** — move to steer (no need to hold a button), click to fire lasers
-  (limited energy pool that recharges over time)
-- **W / S** — throttle up / down
+- **Mouse** — move to steer (no need to hold a button), left click to fire
+  lasers (they drain a charge that the laser power setting refills)
+- **Right mouse** — launch a warhead (concussion missile or proton torpedo,
+  if your craft carries any) once the lock completes; not inside 50 of a
+  fighter or 150 of a big ship
+- **W / S** (or **+ / -**) — throttle up / down
 - **Q / E** — roll
-- **T** — cycle target
+- **T / Y** — next / previous target
+- **R** — target the ship nearest the centre of your view
+- **F9 / F10** — laser / shield power (0–4, as in the original: above 2
+  recharges, below drains, and each step costs or gives speed)
 - **G** — dock (when near a friendly ship that accepts docking)
+- **Esc** — pause menu
 
 ### Testing
 
