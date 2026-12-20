@@ -45,6 +45,25 @@ export const wingsArt = () => `
         <circle cx="60" cy="21" r="3" fill="#d6a640"/>
     </svg>`;
 
+// Distinguished Graduate (ours): the wings in gold, a laurel wreath about a
+// star, for every academy bonus goal
+export const distinguishedArt = () => `
+    <svg class="award-distinguished" viewBox="0 0 120 48" aria-label="distinguished graduate">
+        <path d="M60 24 L8 12 L20 20 L4 20 L20 26 L10 30 L60 28 Z" fill="#e2b84f" stroke="#8a6a1c" stroke-width="1"/>
+        <path d="M60 24 L112 12 L100 20 L116 20 L100 26 L110 30 L60 28 Z" fill="#e2b84f" stroke="#8a6a1c" stroke-width="1"/>
+        <g fill="#8fbf63" stroke="#2f4a1f" stroke-width="0.7">
+            ${[105, 125, 145, 165, 185, 205].flatMap(left => [left, 180 - left]).map(deg => {
+                // leaves up both sides of a circle about the star (y is down)
+                const a = deg * Math.PI / 180;
+                const x = (60 + 14 * Math.cos(a)).toFixed(1), y = (25 + 14 * Math.sin(a)).toFixed(1);
+                return `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="1.9" transform="rotate(${deg + 90 + (deg > 90 ? -25 : 25)} ${x} ${y})"/>`;
+            }).join('')}
+        </g>
+        <path d="M54 38 L60 40 L66 38 L64 43 L60 41.5 L56 43 Z" fill="#b8323a" stroke="#5a1418" stroke-width="0.6"/>
+        <circle cx="60" cy="25" r="9" fill="#1a1d22" stroke="#e2b84f" stroke-width="2"/>
+        <path d="M60 18.5 L61.9 23 L66.6 23.2 L62.9 26.1 L64.2 30.6 L60 28 L55.8 30.6 L57.1 26.1 L53.4 23.2 L58.1 23 Z" fill="#e2b84f"/>
+    </svg>`;
+
 // the rank insignia (ours): five squares, one lit for each step above cadet
 export const rankArt = rank => `<span class="award-rank">${
     Array.from({ length: 5 }, (_, i) => `<i class="${i < rank ? 'lit' : ''}"></i>`).join('')}</span>`;
@@ -54,6 +73,7 @@ export function awardArt(award) {
     switch (award.kind) {
         case 'rank': return rankArt(award.rank === undefined ? 1 : award.rank);
         case 'wings': return wingsArt();
+        case 'distinguished': return distinguishedArt();
         case 'medal': return medalArt(award.battle, award.name);
         case 'pin': return pinArt(award.pin);
         case 'patch': return patchArt(award.craft);

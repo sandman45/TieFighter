@@ -31,6 +31,7 @@ test('a new pilot is a cadet with nothing yet', () => {
     const record = serviceRecord({});
     assert.equal(record.rankName, 'FLT. CADET');
     assert.equal(record.wings, false);
+    assert.equal(record.distinguished, false);
     assert.equal(record.medals.length, 13);
     assert.deepEqual(record.medals.map(m => m.name), MEDALS);
     assert.ok(record.medals.every(m => !m.earned));
@@ -92,9 +93,8 @@ test('the debrief is told what a mission earned, with the original\'s lines', ()
     const after = serviceRecord({ completedMissions: ACADEMY, missionGoals: { missionAcademyExam: { secondary: true, bonus: true } } });
     const awards = newAwards(before, after);
     const kinds = awards.map(a => a.kind);
-    assert.deepEqual(kinds, ['rank', 'wings', 'pin', 'pin', 'secretOrder']);
+    assert.deepEqual(kinds, ['rank', 'wings', 'pin', 'pin']);   // an academy bonus is no step in the Secret Order
     assert.equal(awards[0].text, 'You advanced to FLT. OFFICER.');
-    assert.equal(awards[4].name, 'FIRST INITIATE');
 
     const one = newAwards(serviceRecord({ completedMissions: [] }), serviceRecord({ completedMissions: ['missionAcademyCourse'] }));
     assert.deepEqual(one.map(a => [a.kind, a.text]), [['patch', 'You received a training patch!']]);
@@ -115,8 +115,30 @@ test('the pilot store keeps the best goals of each mission and adds up the caree
     pilots.awardKillScore();
     const record = pilots.getServiceRecord();
     assert.deepEqual(record.career, { laserShots: 16, laserHits: 6, craftLost: 1, warheadsFired: 2, warheadsHit: 1, kills: 1 });
-    assert.equal(record.secretOrder.title, 'FIRST INITIATE');
+    assert.equal(record.pins[0].bonus, true);
+    assert.equal(record.secretOrder.level, 0);   // an academy mission's
     assert.equal(pilots.getActivePilot().rank, 'FLT. CADET');
+});
+
+test('every academy bonus goal makes a Distinguished Graduate; the Secret Order waits for Battle 1', () => {
+    const allBonus = keys => Object.fromEntries(keys.map(key => [key, { secondary: false, bonus: true }]));
+    const academy = serviceRecord({ completedMissions: ACADEMY, missionGoals: allBonus(ACADEMY) });
+    assert.deepEqual([academy.wings, academy.distinguished, academy.secretOrder.level, academy.secretOrder.bonuses], [true, true, 0, 0]);
+    // one academy bonus short, or not yet graduated: not yet
+    assert.equal(serviceRecord({ completedMissions: ACADEMY, missionGoals: allBonus(ACADEMY.slice(1)) }).distinguished, false);
+    assert.equal(serviceRecord({ completedMissions: ACADEMY.slice(1), missionGoals: allBonus(ACADEMY) }).distinguished, false);
+
+    const before = serviceRecord({ completedMissions: ACADEMY, missionGoals: allBonus(ACADEMY.slice(1)) });
+    const awards = newAwards(before, academy);
+    assert.deepEqual(awards.map(a => [a.kind, a.name, a.text]), [
+        ['distinguished', 'DISTINGUISHED GRADUATE', 'You graduated with distinction!'],
+        ['pin', battles[0].missions[0].title, 'All Bonus goals completed'],
+    ]);
+
+    // a battle's bonus is the first step in the Order
+    const battle = serviceRecord({ completedMissions: [...ACADEMY, 'missionOne'], missionGoals: allBonus([...ACADEMY, 'missionOne']) });
+    assert.deepEqual([battle.secretOrder.title, battle.secretOrder.bonuses], ['FIRST INITIATE', 1]);
+    assert.deepEqual(newAwards(academy, battle).map(a => a.kind), ['pin', 'medallion', 'secretOrder']);
 });
 
 test('secondary and bonus goals are judged from the mission\'s events', () => {
