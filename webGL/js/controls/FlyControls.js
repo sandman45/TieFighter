@@ -10,6 +10,7 @@ import { createWarheadLock, tooCloseToLaunch } from "../sceneSubjects/weapons/Wa
 import { WARHEADS } from "../data/warheadStats.js";
 import { handling } from "../data/handling.js";
 import { easing, gainSpeed, steer, turn } from "./flight.js";
+import { boxOf } from "../utils/shipBox.js";
 
 // shortest gap between two warhead launches (a design choice: the original's
 // launcher reload time is not established)
@@ -19,6 +20,9 @@ const WARHEAD_RELOAD_MS = 500;
 const KNOCK_FADE = 0.94;
 const TUMBLE_FRAMES = 70;
 const LEAN_SECONDS = 0.35;     // for the model to lean into a turn, or come level
+
+// R targets the ship nearest the nose, within this angle of it
+const TARGET_AHEAD_CONE = THREE.MathUtils.degToRad(20);
 
 function bind( scope, fn ) {
     return function () {
@@ -115,25 +119,10 @@ export default class FlyControls {
             this.ships.splice(idx, 1);
 
             if (this.hud && this.hud.getCurrentTarget() === destroyedMesh) {
-                // only ships on the scope: not ones still waiting to arrive, nor the player
-                const targetable = this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
+                const targetable = this.targetable();
                 const nextTarget = targetable[targetable.length - 1] || null;
                 if (nextTarget) {
-                    this.hud.acquireNewTarget(nextTarget);
-                    eventBus.post(eventBusEvents.TARGET_CHANGED, {
-                        mesh: nextTarget,
-                        shields: nextTarget.shields,
-                        maxShields: nextTarget.maxShields,
-                        hull: nextTarget.hull,
-                        maxHull: nextTarget.maxHull,
-                        name: nextTarget.name,
-                        designation: nextTarget.designation,
-                        userId: nextTarget.userId,
-                        speed: nextTarget.speed,
-                        identified: nextTarget.identified,
-                        faction: nextTarget.faction,
-                        cargo: nextTarget.cargo,
-                    });
+                    this.selectTarget(nextTarget);
                 } else {
                     this.hud.clearTarget();
                     eventBus.post(eventBusEvents.TARGET_CHANGED, { mesh: null });
@@ -305,7 +294,9 @@ export default class FlyControls {
             case 189: /*-*/
                 this.throttleDown();
                 break;
-            case 84: this.acquireTarget(); break;
+            case 84: /*T*/ this.acquireTarget(-1); break;
+            case 89: /*Y*/ this.acquireTarget(1); break;
+            case 82: /*R*/ this.targetAhead(); break;
             case 71: /*G*/ if(this.dockingManager) this.dockingManager.attemptDock(); break;
             case 120: /*F9*/ this.changePower(this.power.cycleLaser, 'LASER'); break;
             case 121: /*F10*/ this.changePower(this.power.cycleShield, 'SHIELD'); break;
@@ -397,58 +388,60 @@ export default class FlyControls {
 
     };
 
-    acquireTarget = () => {
-        // ships flagged arrived:false (e.g. interceptors waiting to "hyperspace
-        // in" — see InterceptorFSM/ModelLoader) aren't on the targeting scope
-        // yet. Every existing ship type defaults to arrived:true, so this is a
-        // no-op filter for anything that doesn't opt into the flag. Never the
-        // player's own ship.
-        const targetable = this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
-        if(targetable.length > -1){
-            const currentTargetIndex = targetable.indexOf(this.hud.getCurrentTarget());
-            let nextTargetIndex = targetable.indexOf(targetable[currentTargetIndex-1]);
-            const target = targetable[nextTargetIndex] || targetable[targetable.length - 1];
-            console.log(`target - userId: ${target.userId}, hull: ${target.hull}, maxHull: ${target.maxHull}, shields: ${target.shields}, maxShields: ${target.maxShields}`);
-            if( nextTargetIndex >= 0 ) {
-                this.hud.acquireNewTarget(targetable[nextTargetIndex]);
-                console.log(`Acquire Target: ${nextTargetIndex}:  ${targetable[nextTargetIndex].designation}, ${targetable[nextTargetIndex].name}`);
-                eventBus.post(eventBusEvents.TARGET_CHANGED, {
-                    mesh: targetable[nextTargetIndex],        // <-- ADD THIS
-                    shields: targetable[nextTargetIndex].shields,
-                    maxShields: targetable[nextTargetIndex].maxShields,
-                    hull: targetable[nextTargetIndex].hull,
-                    maxHull: targetable[nextTargetIndex].maxHull,
-                    name: targetable[nextTargetIndex].name,
-                    designation: targetable[nextTargetIndex].designation,
-                    userId: targetable[nextTargetIndex].userId,  // add this
-                    speed: targetable[nextTargetIndex].speed,
-                    identified: targetable[nextTargetIndex].identified,
-                    faction: targetable[nextTargetIndex].faction,
-                    cargo: targetable[nextTargetIndex].cargo,
-                });
-            } else {
-                nextTargetIndex = targetable.length - 1;
-                if(nextTargetIndex > -1){
-                    let nextTarget = targetable[nextTargetIndex];
-                    console.log(`Acquire Target: ${nextTargetIndex}:  ${nextTarget.designation}, ${nextTarget.name}`);
-                    this.hud.acquireNewTarget(nextTarget);
-                    eventBus.post(eventBusEvents.TARGET_CHANGED, {
-                        mesh: nextTarget,                         // <-- ADD THIS
-                        shields: nextTarget.shields,
-                        maxShields: nextTarget.maxShields,
-                        hull: nextTarget.hull,
-                        maxHull: nextTarget.maxHull,
-                        name: nextTarget.name,
-                        designation: nextTarget.designation,
-                        userId: nextTarget.userId,  // add this
-                        speed: nextTarget.speed,
-                        identified: nextTarget.identified,
-                        faction: nextTarget.faction,
-                        cargo: nextTarget.cargo,
-                    });
-                }
+    // the ships on the targeting scope: not ones flagged arrived:false (waiting
+    // to hyperspace in, jumped out, put away), never the player's own ship
+    targetable = () => this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
+
+    selectTarget = (target) => {
+        this.hud.acquireNewTarget(target);
+        eventBus.post(eventBusEvents.TARGET_CHANGED, {
+            mesh: target,
+            shields: target.shields,
+            maxShields: target.maxShields,
+            hull: target.hull,
+            maxHull: target.maxHull,
+            name: target.name,
+            designation: target.designation,
+            userId: target.userId,
+            speed: target.speed,
+            identified: target.identified,
+            faction: target.faction,
+            cargo: target.cargo,
+        });
+    };
+
+    // T steps one way through the scope (from the last ship back), Y the other
+    // (from the first on), each going round at the end
+    acquireTarget = (step = -1) => {
+        const targetable = this.targetable();
+        if(!targetable.length) return;
+        const current = targetable.indexOf(this.hud.getCurrentTarget());
+        const index = current < 0
+            ? (step < 0 ? targetable.length - 1 : 0)
+            : (current + step + targetable.length) % targetable.length;
+        this.selectTarget(targetable[index]);
+    };
+
+    // R: the ship nearest the nose, by the angle off it to the middle of its
+    // hull, less the hull's own size there (so a Star Destroyer filling the
+    // view counts as dead ahead); none if nothing is within TARGET_AHEAD_CONE
+    targetAhead = () => {
+        const from = this.object.getWorldPosition(new THREE.Vector3());
+        const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(this.object.getWorldQuaternion(new THREE.Quaternion()));
+        let best = null, bestOff = TARGET_AHEAD_CONE, bestRange = Infinity;
+        for(const ship of this.targetable()) {
+            const box = boxOf(ship);
+            const toShip = box.getCenter(new THREE.Vector3()).sub(from);
+            const range = toShip.length();
+            if(range === 0) continue;
+            const size = Math.atan2(box.getBoundingSphere(new THREE.Sphere()).radius, range);
+            const off = Math.max(0, nose.angleTo(toShip) - size);
+            if(off < bestOff || (off === bestOff && range < bestRange)) {
+                best = ship; bestOff = off; bestRange = range;
             }
         }
+        if(best) this.selectTarget(best);
+        else logMessage('NO TARGET AHEAD');
     };
 
     fireCannons = function(mesh) {

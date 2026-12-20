@@ -8,9 +8,11 @@ import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
 import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack from "./warheadAttack.js";
-import { findPlayer, shipContact } from "./shipContact.js";
+import { findPlayer, shipContact, isEnemy, fighterInFight } from "./shipContact.js";
+import { createTracker, boltLead, onTarget } from "./gunnery.js";
 import { firstHit } from "../utils/meshRaycast.js";
-import { sizeClass } from "../data/shipStats.js";
+import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
+import { boxOf } from "../utils/shipBox.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -95,7 +97,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // alive. Once it is gone the flight escapes (escortLost); the player is
     // only a stopgap for the step in between.
     function pickTarget() {
-        if(modelConfiguration.dogfight) return nearestImperial();
+        // an Assault Gunboat sent to disable a craft: ion cannons on it until
+        // it is dead in space, then on to the fight
+        const disable = getShipByDesignation(modelConfiguration.disableTarget);
+        // (and once it is captured, it is ours: its systems come back, and it is left alone)
+        const disabling = !!disable && isAlive(disable) && !disable.disabled && !disable.captured && disable.arrived !== false && !disable.jumping;
+        modelGroup.ionCannons = disabling;
+        if(disabling) return disable;
+        if(modelConfiguration.dogfight || modelConfiguration.disableTarget) return nearestEnemy();
         const escort = getShipByDesignation(modelConfiguration.escortTarget);
         if(isAlive(escort)) return escort;
 
@@ -109,6 +118,46 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const EGRESS_ARRIVE_THRESHOLD = 40;
     const EGRESS_RADIUS = 180; // just far enough to break the pass and turn back in, not a long disengage
 
+    // As in the original, a pass is given up once the craft has taken
+    // hitsToBreakOff hits on it (an X-wing 4, a TIE 2, a gunboat 5): it breaks
+    // away on a random heading at full throttle for 2-5 of the original's
+    // 236-tick units (its clock is 250 Hz), counted here in steps at 60 a
+    // second, then turns back in
+    const RUN_HITS = hitsToBreakOff(modelConfiguration.name || modelGroup.name);
+    const BREAK_STEPS = [2 * 236 / 250 * 60, 3 * 236 / 250 * 60];   // [least, more]
+    let hitsThisRun = 0;
+    let breakSteps = 0;   // steps of break-away left; egress is a break-away while above 0
+    EventBus.subscribe(events.SHOT_HIT, ({ designation } = {}) => {
+        if(runId === latestRunIdByDesignation.get(modelGroup.designation) && designation === modelGroup.designation) hitsThisRun++;
+    });
+    function breakawayPoint(target) {
+        const direction = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.5, Math.random() - 0.5).normalize();
+        // a random heading, but not back into the one it was attacking
+        if(target) {
+            const toTarget = target.position.clone().sub(modelGroup.position).normalize();
+            const into = direction.dot(toTarget);
+            if(into > 0) direction.addScaledVector(toTarget, -2 * into);
+        }
+        return modelGroup.position.clone().addScaledVector(direction, 2000);
+    }
+
+    // An Assault Gunboat disabling a craft, and a dogfighter, shoot to hit
+    // (gunnery.js): steer for where the bolts will meet the target and fire
+    // only when they would strike it, from within GUN_RANGE. (A 37-degree
+    // cone, as the others have, put under 1% of Red Alert's TIEs' bolts on a
+    // Y-wing; the original's AI fires inside 11.25 degrees.)
+    const GUN_RANGE = 400;
+    const shootsToHit = () => !!(modelGroup.ionCannons || modelConfiguration.dogfight);
+    const gunsight = createTracker();
+    const boltSpeed = (laser && laser.boltSpeed) || 2.2;
+    function gunsOn(target) {
+        if(!shootsToHit()) return isAimedAt(target);
+        if(!onTarget(modelGroup, target, gunsight.motion(), boltSpeed, GUN_RANGE)) return false;
+        const forward = new THREE.Vector3(0, 0, -1)
+            .applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation)).normalize();
+        return lineOfFireClear(target, forward);
+    }
+
     function isAimedAt(target) {
         if(!target || distanceTo(modelGroup, target) > FIRE_RANGE) return false;
 
@@ -117,7 +166,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         // ship (pilot.js). +Z here tested the tail
         const forward = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
         // aim at the ship itself (its bounding-box centre), not its model origin
-        const centre = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+        const centre = boxOf(target).getCenter(new THREE.Vector3());
         const toTarget = new THREE.Vector3().subVectors(centre, modelGroup.position).normalize();
 
         return forward.dot(toTarget) > FIRE_COS_ANGLE && lineOfFireClear(target, forward);
@@ -134,24 +183,27 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         fireRay.far = targetHit ? targetHit.distance : distanceTo(modelGroup, target);
         const blocked = scene.children.some(other => other !== target && other !== modelGroup
             && other.userId && other.visible && other.hull > 0 && !other.jumping
-            && fireRay.ray.intersectsSphere(new THREE.Box3().setFromObject(other).getBoundingSphere(sphere))
+            && fireRay.ray.intersectsSphere(boxOf(other).getBoundingSphere(sphere))
             && firstHit(other, fireRay));
         fireRay.far = Infinity;
         return !blocked;
     }
 
-    // A dogfighter (modelConfiguration.dogfight: the academy's combat exam)
-    // has no shuttle to chase: it fights from the start, whoever is nearest
-    // of the player and the Imperial fighters with them
-    function nearestImperial() {
-        let best = null, bestRange = Infinity;
+    // A dogfighter (modelConfiguration.dogfight: the academy's combat exam,
+    // Red Alert's squadrons on both sides) has no shuttle to chase: it fights
+    // from the start, whichever enemy fighter is nearest; with
+    // interceptWarheads (Red Alert's squadrons: "stop all Y-wings from
+    // making torpedo runs") the nearest still carrying warheads comes first
+    function nearestEnemy() {
+        let best = null, bestRange = Infinity, armed = null, armedRange = Infinity;
         scene.children.forEach(ship => {
-            if(ship.faction !== 'IMPERIAL' || !isAlive(ship) || ship.visible === false || ship.arrived === false) return;
-            if(sizeClass(ship.name) !== 0) return;   // fighters and shuttles, not the station
+            if(!isEnemy(modelGroup.faction, ship) || !fighterInFight(ship)) return;
+            if(sizeClass(ship.name) !== 0) return;   // fighters, not the station
             const range = distanceTo(modelGroup, ship);
             if(range < bestRange) { best = ship; bestRange = range; }
+            if(ship.warheads > 0 && range < armedRange) { armed = ship; armedRange = range; }
         });
-        return best;
+        return (modelConfiguration.interceptWarheads && armed) || best;
     }
     // (in hyperspace, or not brought in yet). A dogfighter is in the fight
     // from the start: S-foils to attack position as it first flies (not
@@ -166,7 +218,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // its job is over once the shuttle it is after is gone: it breaks off
     // and escapes, rather than going on to whatever else is about
     function escortLost() {
-        if(modelConfiguration.dogfight) return false;
+        if(modelConfiguration.dogfight || modelConfiguration.disableTarget) return false;
         if(isAlive(getShipByDesignation(modelConfiguration.escortTarget))) return false;
         fsm.transition('withdraw');
         return true;
@@ -234,6 +286,23 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
     let egressWaypoint = null;
 
+    // No one to fight: fly the patrol (modelConfiguration.patrol, waypoints
+    // looped, as the original's squadrons circle their station), or else
+    // circle where it started
+    const patrolPoints = (modelConfiguration.patrol || []).map(point => new THREE.Vector3(...point));
+    let patrolLeg = 0;
+    function patrol() {
+        if(handleShipCollision()) return;
+        if(!patrolPoints.length) {
+            const home = modelConfiguration.position;
+            fly(new THREE.Vector3(home.x, home.y, home.z), 0.5);
+            return;
+        }
+        const point = patrolPoints[patrolLeg % patrolPoints.length];
+        fly(point, 0.75);
+        if(modelGroup.position.distanceTo(point) < 60) patrolLeg++;
+    }
+
     fsm = new FiniteStateMachine({
 
         // holds station off at the system's edge, hidden and off the
@@ -281,6 +350,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 console.log(`${modelGroup.designation} X-WING entering ATTACK`);
                 attackWaypoint = null;
                 tracked = null;
+                gunsight.update(null);
+                hitsThisRun = 0;
+                breakSteps = 0;
             },
             update: () => {
                 if(waiting()) return;
@@ -288,7 +360,13 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(handleShipCollision()) return;
 
                 const target = pickTarget();
-                if(!target) return;
+                if(!target) { patrol(); return; }
+
+                if(hitsThisRun >= RUN_HITS) {
+                    breakSteps = Math.round(BREAK_STEPS[0] + Math.random() * BREAK_STEPS[1]);
+                    fsm.transition("egress");
+                    return;
+                }
 
                 const range = distanceTo(modelGroup, target);
                 // close in on where the target is going, then fly on through
@@ -296,21 +374,24 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // passed rather than circled, and a moving one is still caught
                 const lead = attackWaypoint ? null : leadPoint(target, range);
                 if(lead && range < PASS_RANGE) attackWaypoint = getAttackWaypoint(target, lead);
-                const aim = attackWaypoint || lead;
+                gunsight.update(target);
+                const aim = attackWaypoint
+                    || (shootsToHit() && range < GUN_RANGE ? boltLead(modelGroup, target, gunsight.motion(), boltSpeed) : lead);
 
                 // 75% within range with warheads to launch, as in the original;
                 // full speed to catch up
                 fly(aim, modelGroup.warheads > 0 && range < FIRE_RANGE ? 0.75 : 1);
 
-                if(warheadAttack.update(target)) {
+                // (no warheads at a craft that is to be taken alive)
+                if(!modelGroup.ionCannons && warheadAttack.update(target)) {
                     console.log(`${modelGroup.designation} X-WING warhead away at ${target.designation || target.name} — ${modelGroup.warheads} left`);
                 }
 
-                if(isAimedAt(target)) {
+                if(gunsOn(target)) {
                     // re-checked before each shot in the burst, so it stops firing
                     // if the target slips out of the cone mid-burst
                     NpcControls(scene, modelGroup, modelConfiguration, "burstFire", -1, cm, audio, laser,
-                        () => isAimedAt(target));
+                        () => gunsOn(target));
                 }
 
                 if(attackWaypoint && modelGroup.position.distanceTo(attackWaypoint) < ATTACK_ARRIVE_THRESHOLD) {
@@ -322,12 +403,19 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         egress: {
             enter: () => {
                 console.log(`${modelGroup.designation} X-WING entering EGRESS`);
-                egressWaypoint = getEgressWaypoint(pickTarget());
+                egressWaypoint = breakSteps > 0 ? breakawayPoint(pickTarget()) : getEgressWaypoint(pickTarget());
             },
             update: () => {
                 if(waiting()) return;
                 if(escortLost()) return;
                 if(handleShipCollision()) return;
+
+                // hit too often on the pass: away at full throttle until the time is up
+                if(breakSteps > 0) {
+                    fly(egressWaypoint);
+                    if(--breakSteps <= 0) fsm.transition("attack");
+                    return;
+                }
 
                 if(!egressWaypoint) {
                     fsm.transition("attack");
@@ -392,7 +480,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             update: () => {}
         },
 
-    }, modelConfiguration.dogfight ? "attack" : "holding");
+    }, modelConfiguration.dogfight || modelConfiguration.disableTarget ? "attack" : "holding");
 
 
     EventBus.subscribe(events.SHUTTLE_DOCKED, ({ designation }) => {

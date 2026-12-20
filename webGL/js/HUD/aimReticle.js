@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { boltStrike, CANNON_OFFSET, BOLT_RADIUS } from '../sceneSubjects/weapons/boltHit.js';
+import { boxOf } from "../utils/shipBox.js";
 
 // Laser aim point: a crosshair on the line the player's bolts actually fly
 // (straight off the nose, see LaserCannons.js), which turns neon green when a
@@ -106,7 +107,7 @@ export class AimReticle {
             // the ship forward to where it will be
             const shiftedOrigin = origin.clone().addScaledVector(velocity, -travel);
 
-            box.setFromObject(ship).expandByScalar(BOLT_RADIUS);
+            boxOf(ship, box).expandByScalar(BOLT_RADIUS);
             for (const side of [-CANNON_OFFSET, CANNON_OFFSET]) {
                 const cannon = shiftedOrigin.clone().addScaledVector(right, side);
                 if (!new THREE.Ray(cannon, dir).intersectsBox(box)) continue;

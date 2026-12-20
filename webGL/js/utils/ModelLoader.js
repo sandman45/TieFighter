@@ -5,10 +5,11 @@ import createShuttleFSM from "../ai/ShuttleFSM.js";
 import createInterceptorFSM from "../ai/InterceptorFSM.js";
 import createWingmanFSM from "../ai/WingmanFSM.js";
 import createDroneFSM from "../ai/DroneFSM.js";
+import createCraftFSM from "../ai/CraftFSM.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
-import { SHIELD_CAP_MULTIPLIER } from "../data/shipStats.js";
+import { SHIELD_CAP_MULTIPLIER, systemThreshold } from "../data/shipStats.js";
 import { warheadLoadout } from "../data/warheadStats.js";
 import { prepareForRays } from "./meshRaycast.js";
 
@@ -29,11 +30,30 @@ export const Model = {
     PLATFORM: "models/platform-space-station/star_wars_xq6_platform.glb",
     FREIGHTER: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
     LITE_FREIGHTER: "models/lite-freighter/star_wars_yt-2400_light_freighter.glb",
+    // the Assault Gunboat (its Sketchfab name is its class: Alpha-class Xg-1 Star Wing)
+    GUN_BOAT: "models/gun-boat/star_wars_alpha-class_xg-1_star_wing.glb",
+    CORVETTE: "models/corvette/star_wars_cr-90.glb",
 };
 
 // craft that fly no AI of their own: capital ships, stations, freighters and
 // transports, which keep their own scripted movement (or none)
-const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER'];
+const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE'];
+
+// a ship config with a flight plan of its own, flown by CraftFSM whatever the craft
+const flightPlan = config => !!(config.route || config.board || config.turrets);
+
+// which computer pilot flies a ship (null: none, the player or a capital ship).
+// Interceptors fight other craft: X-wings, dogfighters, and gunboats sent to
+// disable one; fighters make attack runs on a big target.
+export function pilotFor(config) {
+    if(config.playerName || !(flightPlan(config) || !UNPILOTED.includes(config.name))) return null;
+    if(config.drone) return 'drone';
+    if(flightPlan(config)) return 'craft';
+    if(config.name === 'SHUTTLE') return 'shuttle';
+    if(config.wingman) return 'wingman';
+    if(config.name === 'X_WING' || config.dogfight || config.disableTarget) return 'interceptor';
+    return 'fighter';
+}
 
 export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads, hyperspace) => {
     let fsm;
@@ -54,9 +74,12 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // shields can recharge past their base strength, up to twice it, as in
     // the original; maxShields stays the base so the HUD reads 100% at base
     group.shieldCap = modelConfiguration.shields * SHIELD_CAP_MULTIPLIER;
+    // ion damage taken, and how much disables it (WeaponsCollisionManager)
+    group.ionDamage = 0;
+    group.systemThreshold = systemThreshold(modelConfiguration.name);
     // warheads: the config's `warhead` picks the type (as a mission's flight
     // group does in the original); the craft's launchers set how many
-    const loadout = warheadLoadout(modelConfiguration.name, modelConfiguration.warhead);
+    const loadout = warheadLoadout(modelConfiguration.name, modelConfiguration.warhead, modelConfiguration.launchers);
     group.warheadType = loadout.type;
     group.warheads = loadout.count;
     group.maxWarheads = loadout.count;
@@ -78,7 +101,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // whole mission just waiting far away. Every other ship defaults to
     // arrived:true so this has no effect on existing behavior.
     // (and ships a training mission brings in at one of its steps: hidden)
-    group.arrived = !modelConfiguration.spawnTrigger && !modelConfiguration.hidden;
+    // (and ships a mission brings in later by its arrival triggers: MissionArrivals)
+    group.arrived = !modelConfiguration.spawnTrigger && !modelConfiguration.hidden && !modelConfiguration.arrival;
     if(!group.arrived) group.visible = false;
     group.position.set(modelConfiguration.position.x, modelConfiguration.position.y, modelConfiguration.position.z);
 
@@ -88,19 +112,19 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         loadGLTFModel(Model[modelConfiguration.name]);
     }
 
-    if(!modelConfiguration.playerName && collisionManager && audio && laser
-        && !UNPILOTED.includes(modelConfiguration.name)) {
-        if(modelConfiguration.drone) {
-            fsm = createDroneFSM({ modelGroup: group, modelConfiguration, collisionManager: cm });
-        } else if(modelConfiguration.name === 'SHUTTLE') {
-            fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
-        } else if(modelConfiguration.wingman) {
-            fsm = createWingmanFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser });
-        } else if(modelConfiguration.name === 'X_WING' || modelConfiguration.dogfight) {
-            fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
-        } else {
-            fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
-        }
+    const pilot = collisionManager && audio && laser ? pilotFor(modelConfiguration) : null;
+    if(pilot === 'drone') {
+        fsm = createDroneFSM({ modelGroup: group, modelConfiguration, collisionManager: cm });
+    } else if(pilot === 'craft') {
+        fsm = createCraftFSM({ scene, modelGroup: group, modelConfiguration, laser, hyperspace });
+    } else if(pilot === 'shuttle') {
+        fsm = createShuttleFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown });
+    } else if(pilot === 'wingman') {
+        fsm = createWingmanFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads });
+    } else if(pilot === 'interceptor') {
+        fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
+    } else if(pilot === 'fighter') {
+        fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
     }
     scene.add(group);
 
@@ -145,6 +169,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     function animations(gltf) {
         mixer = new THREE.AnimationMixer(gltf.scene);
         clip = THREE.AnimationClip.findByName(gltf.animations, 'Take 01');
+        // (the wing clip; other clips, such as the gunboat's Landing, aren't played)
+        if(!clip) return;
         action = mixer.clipAction(clip);
         action.clampWhenFinished = true;
         action.timeScale = 1/15;
@@ -199,6 +225,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
             mixer.update(delta);
         }
         lastTime = time;
+        // a disabled ship is dead in space: no pilot, no shields charging
+        if(group.disabled) return;
         if(fsm) {
             fsm.update();
         }
@@ -212,6 +240,11 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         // a ship flown with FlyControls sets its own shield power (PowerSystem)
         if(group.powerManaged) return;
         if(group.shieldRechargeRate <= 0 || group.hull <= 0 || group.shields >= group.shieldCap) return;
+        // ion fire that got through the shields knocked out their generator
+        // (the original recharges only while that system works)
+        if(group.ionDamage > 0) return;
+        // not in the battle yet: it comes in at its base strength, as in the original
+        if(group.arrived === false) return;
 
         // the original AI's own shield power: full recharge below a quarter of
         // the cap, half rate above it, holding once full

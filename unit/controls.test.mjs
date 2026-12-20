@@ -89,7 +89,7 @@ function cockpit({ others = [], ...player } = {}) {
     const fly = frames => { for (let i = 0; i < frames; i++) { controls.update(i / 60); scene.updateMatrixWorld(true); } };
     return { scene, ship, ships, hud, controls, shots, click, fly };
 }
-const KEY = { W: 87, S: 83, Q: 81, T: 84, F9: 120, F10: 121 };
+const KEY = { W: 87, S: 83, Q: 81, R: 82, T: 84, Y: 89, F9: 120, F10: 121 };
 
 test('F9 steps laser power, and F10 reports no shields on a TIE Fighter', () => {
     const { controls } = cockpit();
@@ -231,6 +231,47 @@ test('T cycles through ships on the scope, and a lost target is replaced', t => 
     assert.equal(hud.getCurrentTarget(), two);
     bus.post('SHIP_DEPARTED', { designation: 'RED_TWO' });
     assert.equal(hud.getCurrentTarget(), null);   // not the hidden ship, nor the player
+});
+
+test('Y cycles the other way from T, round at the end, and starts from the first ship', () => {
+    const { controls, hud, ships } = cockpit({ others: [
+        { designation: 'RED_ONE' }, { designation: 'RED_TWO' }, { designation: 'RED_THREE' }] });
+    const [, one, two, three] = ships;
+    controls.onKeyDown(KEY.Y);
+    assert.equal(hud.getCurrentTarget(), one);
+    controls.onKeyDown(KEY.Y);
+    assert.equal(hud.getCurrentTarget(), two);
+    controls.onKeyDown(KEY.T);
+    assert.equal(hud.getCurrentTarget(), one);   // T goes back the way Y came
+    controls.onKeyDown(KEY.T);
+    assert.equal(hud.getCurrentTarget(), three);
+    controls.onKeyDown(KEY.Y);
+    assert.equal(hud.getCurrentTarget(), one);   // round again, never to the player's own ship
+});
+
+test('R targets the ship nearest the nose, a big hull by its size, and nothing outside the cone', () => {
+    const changes = record('TARGET_CHANGED');
+    const { controls, hud, ships } = cockpit({ others: [
+        { designation: 'NEAR_OFF_AXIS', x: 30, z: -60 },          // nearer, but 27° off
+        { designation: 'AHEAD', x: 5, z: -400 },                   // under 1° off
+        { designation: 'BEHIND', z: 100 },
+        { designation: 'HIDDEN', z: -200, arrived: false }] });
+    const [, , ahead] = ships;
+    controls.onKeyDown(KEY.R);
+    assert.equal(hud.getCurrentTarget(), ahead);
+    assert.equal(changes.at(-1).designation, 'AHEAD');
+    // a Star Destroyer filling the view off to the side counts as ahead
+    const isd = makeShip(ships[0].parent, { designation: 'ISD', x: 300, z: -500, size: 600 });
+    ships.push(isd);
+    controls.onKeyDown(KEY.R);
+    assert.equal(hud.getCurrentTarget(), isd);
+    // turned away from all of them: the target stays as it was
+    ships.splice(ships.indexOf(isd), 1);
+    controls.object.rotation.y = Math.PI / 2;   // nose to -X
+    controls.object.parent.updateMatrixWorld(true);
+    controls.onKeyDown(KEY.R);
+    assert.equal(hud.getCurrentTarget(), isd);
+    assert.equal(logLines().at(-1), 'NO TARGET AHEAD');
 });
 
 test('the player is warned of a warhead homing on them, and only them', () => {

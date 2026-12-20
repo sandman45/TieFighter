@@ -1,11 +1,12 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
+import { boxOf } from "../utils/shipBox.js";
 
 const INSPECT_RANGE = 200;
 
 function getBoxCenter(mesh) {
-    const box = new THREE.Box3().setFromObject(mesh);
+    const box = boxOf(mesh);
     const center = new THREE.Vector3();
     box.getCenter(center);
     return center;

@@ -26,6 +26,8 @@ export default (scene, config) => {
     const cube = new THREE.Mesh(cubeGeometry, cubeMaterials);
     // render skybox behind everything else
     cube.renderOrder = -1;
+    // and never in the depth buffer, so ships farther off than its walls are still drawn
+    cubeMaterials.forEach(material => { material.depthWrite = false; });
     // layer 1 only — main camera opts in (see buildCamera in the scene files),
     // the target-computer camera stays on the default layer and never sees it
     cube.layers.set(1);

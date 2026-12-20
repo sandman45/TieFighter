@@ -1,12 +1,13 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
+import { boxOf } from "../utils/shipBox.js";
 
 const DOCK_RANGE = 150;
 export const DOCK_THROTTLE_THRESHOLD = 0.15;   // the ship's speed, which may lag behind its throttle
 
 function getBoxCenter(mesh) {
-    const box = new THREE.Box3().setFromObject(mesh);
+    const box = boxOf(mesh);
     const center = new THREE.Vector3();
     box.getCenter(center);
     return center;
@@ -35,9 +36,11 @@ export default ({ playerMesh, targetMesh, flyControls, isdDesignation, reach = n
     });
 
     function isEligible() {
-        if((!objectivesMet && !failed) || docked || !targetMesh || playerMesh.hull <= 0 || targetMesh.hull <= 0) return false;
+        // (nor at a ship that has yet to arrive: Red Alert's Hammer)
+        if((!objectivesMet && !failed) || docked || !targetMesh || playerMesh.hull <= 0 || targetMesh.hull <= 0
+            || targetMesh.arrived === false) return false;
         const near = reach !== null
-            ? new THREE.Box3().setFromObject(targetMesh).distanceToPoint(playerMesh.position) < reach
+            ? boxOf(targetMesh).distanceToPoint(playerMesh.position) < reach
             : playerMesh.position.distanceTo(getBoxCenter(targetMesh)) < DOCK_RANGE;
         return near && flyControls.speed <= DOCK_THROTTLE_THRESHOLD;
     }

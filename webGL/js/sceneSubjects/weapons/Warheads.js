@@ -8,6 +8,7 @@ import {
 import { sizeClassDivisor } from '../../data/shipStats.js';
 import { firstHit } from '../../utils/meshRaycast.js';
 import { FX_LAYER, glowTexture } from '../../utils/glow.js';
+import { boxOf } from "../../utils/shipBox.js";
 
 // Concussion missiles and proton torpedoes in flight, for every ship in the
 // scene. Like LaserCannons it is a scene subject (update(elapsedTime)) and a
@@ -162,7 +163,7 @@ function aimPointFor(shooter, target, direction) {
             best = i;
         }
     }
-    if (best === -1) return target.worldToLocal(new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3()));
+    if (best === -1) return target.worldToLocal(boxOf(target).getCenter(new THREE.Vector3()));
     return new THREE.Vector3(points[best], points[best + 1], points[best + 2]);
 }
 
@@ -329,7 +330,7 @@ export default (scene, audio) => {
             if (fused) {
                 hitPoint = aim;
             } else {
-                if (!box) box = new THREE.Box3().setFromObject(mesh);
+                if (!box) box = boxOf(mesh);
                 const entry = box.containsPoint(start)
                     ? start.clone()
                     : new THREE.Ray(start, direction).intersectBox(box, new THREE.Vector3());

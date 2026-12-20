@@ -65,7 +65,7 @@ test('a bolt has thickness against small craft, but not against capital ships', 
 
 test('laser bolts fly along the nose and strike the ship ahead, not the one that fired', () => {
     const scene = new THREE.Scene();
-    const shooter = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'P' });
+    const shooter = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'P', faction: 'IMPERIAL' });
     const target = makeShip(scene, { designation: 'T', z: -30 });
     const lasers = LaserCannons(scene, { speed: 2.2 }, open, silentAudio);
     lasers.fire(shooter, 2, 'IMPERIAL');
@@ -80,6 +80,46 @@ test('laser bolts fly along the nose and strike the ship ahead, not the one that
     assert.equal(hits.length, 2);   // one from each cannon, each spent on its hit
     assert.equal(hits[0].shooterName, 'TIE_FIGHTER');
     assert.equal(scene.children.length, 2);
+});
+
+test('both cannons\' bolts landing in the same step flash on the near side of the ship', () => {
+    // wherever the hull falls in a bolt's step (3 units a step here)
+    for (const z of [-30, -29.5, -29, -28.5, -28, -27.5]) {
+        const scene = new THREE.Scene();
+        const shooter = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'P', faction: 'IMPERIAL', playerName: 'PLAYER1' });
+        const target = makeShip(scene, { designation: 'T', z, size: 6, hull: 1000, maxHull: 1000, shields: 0 });
+        const lasers = LaserCannons(scene, { speed: 3 }, open, silentAudio);
+        const flashes = [];
+        const effects = { name: 'EXPLOSION', trigger: position => flashes.push(position.clone()) };
+        const manager = WeaponsCollisionManager([lasers], 'P', scene, { multiPlayer: { active: false } });
+        lasers.fire(shooter, 2, 'IMPERIAL');
+        const nearSide = new THREE.Box3().setFromObject(target).max.z;
+        for (let step = 0; step < 20; step++) {
+            scene.updateMatrixWorld(true);
+            manager.checkCollision([effects, { mesh: target }]);
+            lasers.update();
+        }
+        assert.equal(flashes.length, 2, `hull at z ${z}`);   // the pair arrives together: both count
+        flashes.forEach(point => assert.ok(Math.abs(point.z - nearSide) < 0.01, `hull at z ${z}: flash at z ${point.z}, near side ${nearSide}`));
+    }
+});
+
+test('the AI\'s bolts pass through its own side; the player\'s hit anyone', () => {
+    const scene = new THREE.Scene();
+    const lead = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'BETA_2', faction: 'IMPERIAL', z: -30 });
+    const strikes = shooter => {
+        const lasers = LaserCannons(scene, { speed: 2.2 }, open, silentAudio);
+        lasers.fire(shooter, 2, 'IMPERIAL');
+        let hits = 0;
+        for (let frame = 0; frame < 40; frame++) {
+            lasers.update();
+            scene.updateMatrixWorld(true);
+            if (lasers.checkCollision(lead).collision) hits++;
+        }
+        return hits;
+    };
+    assert.equal(strikes(makeShip(scene, { name: 'TIE_FIGHTER', designation: 'BETA_1', faction: 'IMPERIAL' })), 0);
+    assert.equal(strikes(makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_1', faction: 'IMPERIAL', playerName: 'PLAYER1', x: 0.01 })), 2);
 });
 
 test('laser bolts end at the edge of the map', () => {
@@ -203,18 +243,36 @@ test('AI ships launch once locked, then pause before the next', t => {
     assert.ok(times[1] - times[0] >= 4 - 1e-6);
 });
 
-test('nobody launches a warhead at a target too close: 100 from a fighter, 150 from a transport or capital ship', t => {
+test('a fighter on a run at a big ship launches a pair, then waits for its next pass', t => {
+    const clock = controlClock(t);
+    const scene = new THREE.Scene();
+    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'T', z: -200 });
+    const times = [];
+    const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: () => true }, perPass: 2, gapMs: 1000 });
+    const fly = seconds => { for (let s = 0; s < seconds; s += 0.1) { if (attack.update(target)) times.push(performance.now()); clock.advance(0.1); } };
+    fly(12);
+    assert.equal(times.length, 2, 'two this pass, however long it stays locked');
+    assert.ok(times[1] - times[0] >= 1000 - 1e-6 && times[1] - times[0] < 1200);
+    // the next pass locks on afresh, then two more
+    attack.newPass();
+    const passStart = performance.now();
+    fly(7);
+    assert.equal(times.length, 4, 'and two more on the next');
+    assert.ok(times[2] - passStart >= 4700, `next pass launched ${times[2] - passStart} ms in`);
+});
+
+test('nobody launches a warhead at a target too close: 50 from a fighter, 150 from a transport or capital ship', t => {
     const scene = new THREE.Scene();
     const shooter = makeShip(scene, armed);
     const at = (z, fields = {}) => tooCloseToLaunch(shooter, makeShip(scene, { designation: 'T' + z, z, ...fields }));
-    assert.deepEqual([at(-90), at(-110)], [true, false]);   // measured to the near side of a 2-unit ship
+    assert.deepEqual([at(-40), at(-60)], [true, false]);   // measured to the near side of a 2-unit ship
     assert.deepEqual([at(-140, { name: 'TRANSPORT' }), at(-160, { name: 'TRANSPORT' })], [true, false]);
     assert.deepEqual([at(-140, { name: 'ISD' }), at(-160, { name: 'ISD' })], [true, false]);
     assert.equal(tooCloseToLaunch(shooter, null), false);
 
     // the AI keeps its lock while too close and launches once it is far enough out
     const clock = controlClock(t);
-    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'NEAR', z: -60 });
+    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'NEAR', z: -30 });
     let launched = 0;
     const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: () => ++launched } });
     for (let s = 0; s < 8; s += 0.1) { attack.update(target); clock.advance(0.1); }

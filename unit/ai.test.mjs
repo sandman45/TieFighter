@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { element } from './support/page.mjs';
-import { THREE, bus, controlClock, makeShip, open, record, silentAudio } from './support/world.mjs';
+import { THREE, bus, controlClock, handIntervals, makeShip, open, record, silentAudio } from './support/world.mjs';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import NpcControls from '../webGL/js/controls/NpcControls.js';
 import CollisionManager from '../webGL/js/controls/CollisionManager.js';
@@ -16,6 +16,9 @@ import WingmanFSM, { slotOffset } from '../webGL/js/ai/WingmanFSM.js';
 import { findPlayer, shipContact } from '../webGL/js/ai/shipContact.js';
 import { flightOf } from '../webGL/js/controls/pilot.js';
 import { stepSeconds } from '../webGL/js/data/handling.js';
+import { createTracker, boltLead, onTarget } from '../webGL/js/ai/gunnery.js';
+import { boxOf } from '../webGL/js/utils/shipBox.js';
+import { warheadLoadout } from '../webGL/js/data/warheadStats.js';
 
 const roster = [...campaign.missionOne.imperials, ...campaign.missionOne.rebels];
 const fromRoster = designation => JSON.parse(JSON.stringify(roster.find(ship => ship.designation === designation)));
@@ -480,6 +483,34 @@ test('a wingman leaves rebels far from the flight alone, and never fires through
     assert.equal(shots.length, 0);
 });
 
+test('a wingman given missiles locks on to the fighter it chases and launches; one without never does', t => {
+    t.mock.method(console, 'log', () => {});
+    const flight = armed => {
+        const world = wingman(t);
+        const launched = [];
+        if (armed) world.ship.warheads = 4;
+        const fsm = WingmanFSM({
+            scene: world.scene, modelGroup: world.ship, modelConfiguration: world.config, audio: silentAudio,
+            collisionManager: CollisionManager([]), laser: { fire() {} },
+            warheads: { launch: (from, at) => { from.warheads--; launched.push([from, at]); return {}; } },
+        });
+        const yWing = makeShip(world.scene, { name: 'Y_WING', designation: 'GOLD_' + armed, x: 0, y: 30, z: -400 });
+        world.run(25, () => { yWing.position.z -= 0.2; fsm.update(); });
+        return { launched, ship: world.ship, yWing };
+    };
+    const { launched, ship, yWing } = flight(true);
+    assert.ok(launched.length >= 1, 'launched');
+    assert.ok(launched.every(([from, at]) => from === ship && at === yWing));
+    assert.equal(ship.warheads, 4 - launched.length);
+    assert.equal(flight(false).launched.length, 0);
+});
+
+test("Red Alert's wingmen carry Alpha's missiles, as the original's flight group does", () => {
+    const alpha = campaign.missionRedAlert.imperials.filter(ship => ship.wingman);
+    assert.deepEqual(alpha.map(ship => ship.designation), ['ALPHA_2', 'ALPHA_3']);
+    alpha.forEach(ship => assert.deepEqual(warheadLoadout(ship.name, ship.warhead, ship.launchers), { type: 'MISSILE', count: 4 }));
+});
+
 test('wingmen wait in their slots while the player sits still at the start', t => {
     const { fsm, leader, ship, run, config } = wingman(t);
     ship.position.copy(slotOffset(config.wingman.slot).add(leader.position));
@@ -517,4 +548,66 @@ test('a dogfighting X-wing (the academy exam) attacks the nearest Imperial fight
     });
     world.run(2, () => idle.update());
     assert.equal(later.position.z, -1200);
+});
+
+test('a ship\'s box, cheaply: the same as three.js gives square to the axes, and around the whole ship when turned', () => {
+    const scene = new THREE.Scene();
+    const ship = makeShip(scene, { x: 10, y: -4, z: 30 });
+    const nose = new THREE.Mesh(new THREE.BoxBufferGeometry(1, 1, 6));
+    nose.position.z = -3;
+    ship.add(nose);
+    assert.deepEqual(boxOf(ship), new THREE.Box3().setFromObject(ship));
+    ship.rotation.set(0.4, 1.1, -0.3);
+    ship.position.x = 50;   // moved since the last updateMatrixWorld: as setFromObject, it goes by where it is now
+    const exact = new THREE.Box3().setFromObject(ship);
+    const cheap = boxOf(ship);
+    assert.ok(cheap.containsBox(exact));
+    assert.ok(cheap.getSize(new THREE.Vector3()).length() < exact.getSize(new THREE.Vector3()).length() * 1.5);
+});
+
+test('gunnery: fire where a crossing fighter will be when the bolts get there, not where it is', () => {
+    const scene = new THREE.Scene();
+    const shooter = makeShip(scene, { name: 'TIE_FIGHTER' });   // nose down -Z
+    const target = makeShip(scene, { z: -300 });
+    const sight = createTracker();
+    sight.update(target);
+    target.position.x += 0.6;   // crossing at a TIE's top speed, a step
+    scene.updateMatrixWorld(true);
+    sight.update(target);
+    // dead ahead now, but some 80 units on by the time a 2.2 bolt covers 300
+    assert.equal(onTarget(shooter, target, sight.motion(), 2.2, 500), false);
+    const lead = boltLead(shooter, target, sight.motion(), 2.2);
+    assert.ok(Math.abs(lead.x - (0.6 + 0.6 * 300 / 2.2)) < 1, `lead at ${lead.x}`);
+    shooter.lookAt(lead);
+    shooter.rotateY(Math.PI);   // lookAt points +Z at it; the nose is -Z
+    assert.equal(onTarget(shooter, target, sight.motion(), 2.2, 500), true);
+    assert.equal(onTarget(shooter, target, sight.motion(), 2.2, 200), false);   // out of range
+    sight.update(null);
+    assert.equal(sight.motion().length(), 0);
+});
+
+test('wingmen pause less between bursts than other fighters, so they fire more often', t => {
+    const timers = handIntervals(t);
+    const clock = controlClock(t);
+    const scene = new THREE.Scene();
+    const fired = weapons => {
+        const ship = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'T' + Math.random() });
+        const config = { weapons };
+        let shots = 0;
+        const laser = { fire: () => { shots++; } };
+        for (let ms = 0; ms < 6000; ms += 100) {
+            NpcControls(scene, ship, config, 'burstFire', -1, null, silentAudio, laser, () => true);
+            clock.advance(0.1);
+            timers.tick(100);
+        }
+        return shots;
+    };
+    const wingman = { firing: false };
+    WingmanFSM({ scene, modelGroup: makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_2' }),
+        modelConfiguration: { speed: 0.6, weapons: wingman, wingman: { leader: 'ALPHA_1', slot: 1 } },
+        collisionManager: CollisionManager([]), audio: silentAudio, laser: { fire() {} } });
+    assert.deepEqual(wingman.burstPause, [400, 400]);
+    const others = fired({}), wingmen = fired({ burstPause: wingman.burstPause });
+    assert.ok(others >= 3 && others <= 9, `others ${others}`);
+    assert.ok(wingmen >= 2 * others, `wingmen ${wingmen} against ${others}`);
 });

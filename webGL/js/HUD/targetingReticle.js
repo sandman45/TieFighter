@@ -1,4 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { boxOf } from "../utils/shipBox.js";
 
 const RETICLE_COLOR       = '#00ff44';
 const RETICLE_ALPHA       = 0.85;
@@ -54,7 +55,7 @@ export class TargetingReticle {
         this._clock += dt;
 
         // use Box3 center for accurate position on large models like ISD
-        const box = new THREE.Box3().setFromObject(this.target);
+        const box = boxOf(this.target);
         const worldPos = new THREE.Vector3();
         box.getCenter(worldPos);
 

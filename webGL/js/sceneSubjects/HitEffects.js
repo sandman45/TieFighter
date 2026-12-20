@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import eventType from '../eventBus/events.js';
 import { FX_LAYER, glowTexture } from '../utils/glow.js';
+import { boxOf } from "../utils/shipBox.js";
 
 // What a laser bolt or warhead does where it lands: a flash, and sparks thrown
 // off the surface. Bare hull burns orange and throws embers; a shield flares
@@ -67,7 +68,7 @@ export default (scene, audio, camera) => {
         const style = warhead ? WARHEAD : LASER;
         const colors = shielded ? SHIELD : HULL;
         const outward = ship
-            ? new THREE.Box3().setFromObject(ship).getCenter(new THREE.Vector3()).sub(position).negate()
+            ? boxOf(ship).getCenter(new THREE.Vector3()).sub(position).negate()
             : new THREE.Vector3();
         outward.normalize();
 

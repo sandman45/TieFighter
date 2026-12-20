@@ -122,7 +122,7 @@ const topics = ({ situation, goals, craft, threats }) => ({
 });
 
 const goal = text => `<div class="objective-item"><span class="obj-marker">►</span><span>${text}</span></div>`;
-const KEYS = '<p style="margin-top:8px; color: var(--text-dim); font-size:12px;">W / S THROTTLE · MOUSE STEER · Q / E ROLL · T TARGET · G DOCK</p>';
+const KEYS = '<p style="margin-top:8px; color: var(--text-dim); font-size:12px;">W / S THROTTLE · MOUSE STEER · Q / E ROLL · T / Y TARGET · R TARGET AHEAD · G DOCK</p>';
 const TIE_CRAFT = `<p>ASSIGNED CRAFT: <span class="highlight">TIE/LN FIGHTER</span></p><p>DESIGNATION: <span class="highlight">ALPHA ONE</span></p>${KEYS}`;
 
 // ── 1. FLIGHT COURSE ──────────────────────────────────────────────────────────
@@ -219,7 +219,7 @@ const missionAcademyGunnery = {
             { name: 'PLATFORM', label: 'SKYSTRIKE STATION', side: 'friendly', status: 'HOME' },
         ],
         topics: topics({
-            situation: '<p>Three drones hold still ahead of the station. Once they are down, three more launch and fly the range.</p><p>Press <span class="highlight">T</span> to target. The crosshair turns <span class="highlight">green</span> when a shot fired now would hit: against a moving drone, that means aiming where it is going, not where it is.</p>',
+            situation: '<p>Three drones hold still ahead of the station. Once they are down, three more launch and fly the range.</p><p>Point your nose at a drone and press <span class="highlight">R</span> to target it; <span class="highlight">T</span> and <span class="highlight">Y</span> step through the targets one way and the other. The crosshair turns <span class="highlight">green</span> when a shot fired now would hit: against a moving drone, that means aiming where it is going, not where it is.</p>',
             goals: goal('Destroy the three stationary drones') + goal('Destroy the three moving drones inside <span class="highlight">3:00</span>') + goal('Return to <span class="highlight">SKYSTRIKE STATION</span> and dock'),
             craft: TIE_CRAFT,
             threats: '<p>None. The drones are unarmed.</p>',
@@ -234,7 +234,7 @@ const missionAcademyGunnery = {
     training: {
         instructor: INSTRUCTOR,
         steps: [
-            { say: 'Three drones ahead, holding still. Press T to target them, and fire when the crosshair turns green.',
+            { say: 'Three drones ahead, holding still. Point your nose at one and press R to target it (T and Y step through the targets), and fire when the crosshair turns green.',
                 until: { destroyed: ['DRONE_1', 'DRONE_2', 'DRONE_3'] } },
             { say: 'Moving drones launched. Lead them: aim where they are going.', reveal: ['DRONE_4', 'DRONE_5', 'DRONE_6'],
                 until: { destroyed: ['DRONE_4', 'DRONE_5', 'DRONE_6'] }, within: 180, failReason: 'The moving drones outlasted you.' },
@@ -344,7 +344,7 @@ const missionAcademyWarheads = {
             { name: 'PLATFORM', label: 'SKYSTRIKE STATION', side: 'friendly', status: 'HOME' },
         ],
         topics: topics({
-            situation: '<p>Target a drone and keep it in your sights: the lock builds for about five seconds. When it holds, <span class="highlight">RIGHT MOUSE</span> fires a proton torpedo. Torpedoes will not launch inside 100 of their target, or 150 of a big ship.</p><p>Then the freighter hulk. Big ships shrug off lasers; torpedoes are what they fear.</p>',
+            situation: '<p>Target a drone and keep it in your sights: the lock builds for about five seconds. When it holds, <span class="highlight">RIGHT MOUSE</span> fires a proton torpedo. Torpedoes will not launch inside 50 of their target, or 150 of a big ship.</p><p>Then the freighter hulk. Big ships shrug off lasers; torpedoes are what they fear.</p>',
             goals: goal('Destroy the three drones with torpedoes') + goal('Destroy the <span class="highlight">FREIGHTER HULK</span>') + goal('Return to <span class="highlight">SKYSTRIKE STATION</span> and dock'),
             craft: `<p>ASSIGNED CRAFT: <span class="highlight">TIE/SA BOMBER</span></p><p>DESIGNATION: <span class="highlight">ALPHA ONE</span></p><p>LOADOUT: <span class="highlight">8 PROTON TORPEDOES</span> · LASER CANNONS</p>${KEYS}`,
             threats: '<p>None. The drones are unarmed and the hulk is empty.</p>',
@@ -402,7 +402,7 @@ const missionAcademyInspection = {
             { name: 'PLATFORM', label: 'SKYSTRIKE STATION', side: 'friendly', status: 'HOME' },
         ],
         topics: topics({
-            situation: '<p>Four impounded craft wait in a line ahead. Target each one with <span class="highlight">T</span> and fly within <span class="highlight">200</span> of it: your sensors identify its cargo.</p><p>Then dock: come in to the station\'s hull, throttle almost to a stop (under 15%), and press <span class="highlight">G</span>.</p>',
+            situation: '<p>Four impounded craft wait in a line ahead. Step along the line with <span class="highlight">T</span> and <span class="highlight">Y</span>, or point at one and press <span class="highlight">R</span>, and fly within <span class="highlight">200</span> of it: your sensors identify its cargo.</p><p>Then dock: come in to the station\'s hull, throttle almost to a stop (under 15%), and press <span class="highlight">G</span>.</p>',
             goals: goal('Inspect all four craft') + goal('Find the one carrying contraband') + goal('Dock at <span class="highlight">SKYSTRIKE STATION</span>'),
             craft: TIE_CRAFT,
             threats: '<p>None. The craft are unmanned.</p>',
@@ -417,7 +417,7 @@ const missionAcademyInspection = {
     training: {
         instructor: INSTRUCTOR,
         steps: [
-            { say: 'Four craft in the line ahead. Target each with T and fly within 200 until its cargo is identified.',
+            { say: 'Four craft in the line ahead. Step along it with T and Y, or point at one and press R, and fly within 200 of each until its cargo is identified.',
                 until: { identified: lineUp.map(c => c.designation) } },
         ],
         complete: 'All four inspected, and the spice found. Now dock: close in on the station, throttle under 15%, and press G.',

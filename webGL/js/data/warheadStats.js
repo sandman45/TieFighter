@@ -57,14 +57,18 @@ const LAUNCHERS = {
     TIE_BOMBER:   { launchers: 2, perLauncher: 4, type: 'TORPEDO' },
     TIE_ADVANCED: { launchers: 2, perLauncher: 4, type: 'MISSILE' },
     TIE_DEFENDER: { launchers: 2, perLauncher: 4, type: 'MISSILE' },
+    // not read from the craft table: the manual's 16 concussion missiles
+    GUN_BOAT:     { launchers: 2, perLauncher: 8, type: 'MISSILE' },
 };
 
 // What a craft carries. `requested` is the ship config's `warhead` (as a
 // mission's flight group chooses it in the original): a WARHEADS key, or
 // null / 'NONE' for none; left out, the craft's own default is used.
-// A craft without launchers never carries any.
-export function warheadLoadout(craftName, requested) {
-    const launcher = LAUNCHERS[craftName];
+// A craft without launchers never carries any, unless the mission fits
+// some: `fitted` ({ launchers, perLauncher }), as Red Alert's TIE Fighters
+// carry 2 concussion-missile launchers of 2 missiles each.
+export function warheadLoadout(craftName, requested, fitted) {
+    const launcher = fitted ? { type: 'MISSILE', ...fitted } : LAUNCHERS[craftName];
     if (!launcher) return { type: null, count: 0 };
     const type = requested === undefined ? launcher.type : requested;
     const warhead = WARHEADS[type];
@@ -99,7 +103,7 @@ export function lockRange(targetName) {
 // capital ship (0x3A364), and its player has no limit. These distances are
 // this game's own, longer than those (about 18-57 here), because its ships
 // are scaled differently, and they hold for the player as well.
-export const MIN_LAUNCH_RANGE_SMALL = 100;
+export const MIN_LAUNCH_RANGE_SMALL = 50;    // fighters and shuttles (was 100: too far to close in for a missile)
 export const MIN_LAUNCH_RANGE_LARGE = 150;   // transports and capital ships
 
 export function minLaunchRange(targetName) {
