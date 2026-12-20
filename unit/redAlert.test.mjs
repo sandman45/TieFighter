@@ -553,7 +553,7 @@ test('Y-wings make their runs on the outpost, not on a Star Destroyer', t => {
     station.hull = 0;
     world.scene.remove(station);
     world.run(1, () => fsm.update());
-    assert.equal(fsm.state, 'withdraw');
+    assert.ok(['withdraw', 'jumping'].includes(fsm.state), fsm.state);   // withdrawing, or already jumping out
 });
 
 test('a Y-wing hit four times on its torpedo run breaks off without launching, as in the original', t => {

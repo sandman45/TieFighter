@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { element } from './support/page.mjs';
-import { THREE, bus, controlClock, makeShip, open, record, silentAudio } from './support/world.mjs';
+import { THREE, bus, controlClock, handIntervals, makeShip, open, record, silentAudio } from './support/world.mjs';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import NpcControls from '../webGL/js/controls/NpcControls.js';
 import CollisionManager from '../webGL/js/controls/CollisionManager.js';
@@ -587,7 +587,7 @@ test('gunnery: fire where a crossing fighter will be when the bolts get there, n
 });
 
 test('wingmen pause less between bursts than other fighters, so they fire more often', t => {
-    t.mock.timers.enable({ apis: ['setInterval'] });
+    const timers = handIntervals(t);
     const clock = controlClock(t);
     const scene = new THREE.Scene();
     const fired = weapons => {
@@ -598,7 +598,7 @@ test('wingmen pause less between bursts than other fighters, so they fire more o
         for (let ms = 0; ms < 6000; ms += 100) {
             NpcControls(scene, ship, config, 'burstFire', -1, null, silentAudio, laser, () => true);
             clock.advance(0.1);
-            t.mock.timers.tick(100);
+            timers.tick(100);
         }
         return shots;
     };
