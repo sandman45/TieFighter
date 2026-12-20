@@ -5,7 +5,7 @@
 
 import PilotStore from "./PilotStore.js";
 import { RANKS, MEDALLIONS, PATCH_MISSIONS } from "./awards.js";
-import { medalArt, pinArt, patchArt, medallionArt, tattooArt, wingsArt, rankArt } from "./awardArt.js";
+import { medalArt, pinArt, patchArt, medallionArt, tattooArt, wingsArt, distinguishedArt, rankArt } from "./awardArt.js";
 
 const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -18,9 +18,11 @@ function header(pilot, record) {
         <div class="sr-header">
             <div class="sr-name">${escape(pilot.name || 'UNNAMED PILOT')}</div>
             <div class="sr-rank">${rankArt(record.rank)} <span>${record.rankName}</span></div>
-            <div class="sr-wings">${record.wings
-                ? `${wingsArt()}<span>SKYSTRIKE ACADEMY WINGS</span>`
-                : '<span class="sr-dim">WINGS: COMPLETE FLIGHT TRAINING AT SKYSTRIKE ACADEMY</span>'}</div>
+            <div class="sr-wings">${record.distinguished
+                ? `${distinguishedArt()}<span>DISTINGUISHED GRADUATE · SKYSTRIKE ACADEMY</span>`
+                : record.wings
+                    ? `${wingsArt()}<span>SKYSTRIKE ACADEMY WINGS<br><span class="sr-dim">DISTINGUISHED GRADUATE: MEET EVERY ACADEMY BONUS GOAL</span></span>`
+                    : '<span class="sr-dim">WINGS: COMPLETE FLIGHT TRAINING AT SKYSTRIKE ACADEMY</span>'}</div>
             <div class="sr-next">${nextText}</div>
         </div>`;
 }
@@ -67,7 +69,7 @@ function secretOrder(record) {
             <span class="sr-order-mark">${order.level ? tattooArt(order.level) : ''}</span>
             <span class="sr-order-text">
                 <span class="sr-order-title">${order.level ? order.title : 'NOT INDUCTED'}</span>
-                <span class="sr-dim">${order.level ? next : 'MEET EVERY BONUS GOAL OF A MISSION TO DRAW THE EMPEROR\'S EYE'}</span>
+                <span class="sr-dim">${order.level ? next : 'MEET EVERY BONUS GOAL OF A BATTLE MISSION TO DRAW THE EMPEROR\'S EYE'}</span>
             </span>
         </div>`;
 }

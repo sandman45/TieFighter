@@ -13,7 +13,10 @@
 // - mission pins: a silver star for all secondary goals, a gold one for all
 //   bonus goals (record +0x391 / +0x3A5, per mission).
 // - the Secret Order of the Emperor (record +0x0A), reached through bonus
-//   goals; the original's thresholds are not traced, these are ours.
+//   goals of the battles; the original's thresholds are not traced, these
+//   are ours. The academy's don't count (the original's training was apart
+//   from the campaign): every academy bonus goal makes a Distinguished
+//   Graduate instead, which is ours, as the academy is.
 // - per craft a training patch and Bronze, Silver and Gold Combat Medallions
 //   (TIETEXT 157, 232–235); the original gave them for its Training
 //   Simulator and Combat Chamber, here for missions completed in the craft.
@@ -134,10 +137,13 @@ export function serviceRecord(pilot = {}, list = battles) {
         const result = mission.key && goals[mission.key];
         if (!result || !completed.includes(mission.key)) return;
         if (result.secondary || result.bonus) {
-            pins.push({ key: mission.key, title: mission.title, battle: battle.name, secondary: !!result.secondary, bonus: !!result.bonus });
+            pins.push({ key: mission.key, title: mission.title, battle: battle.name, academy: !!battle.prologue, secondary: !!result.secondary, bonus: !!result.bonus });
         }
     }));
-    const bonuses = pins.filter(pin => pin.bonus).length;
+    // the Secret Order looks only at the battles; the academy has its own honour
+    const bonuses = pins.filter(pin => pin.bonus && !pin.academy).length;
+    const academyMissions = academy ? academy.missions.filter(playable) : [];
+    const distinguished = wings && academyMissions.every(m => pins.some(pin => pin.key === m.key && pin.bonus));
 
     const certs = CRAFT.map(craft => {
         let missions = 0;
@@ -152,6 +158,7 @@ export function serviceRecord(pilot = {}, list = battles) {
         rankName: RANKS[rank],
         nextPromotion: PROMOTIONS.find(p => p.rank > rank) || null,
         wings,
+        distinguished,
         medals,
         pins,
         secretOrder: secretOrderFor(bonuses),
@@ -171,6 +178,9 @@ export function newAwards(before, after) {
     }
     if (after.wings && !before.wings) {
         awards.push({ kind: 'wings', name: 'SKYSTRIKE ACADEMY WINGS', text: 'You earned your pilot\'s wings!' });
+    }
+    if (after.distinguished && !before.distinguished) {
+        awards.push({ kind: 'distinguished', name: 'DISTINGUISHED GRADUATE', text: 'You graduated with distinction!' });
     }
     after.medals.forEach((medal, i) => {
         if (medal.earned && !before.medals[i].earned) {

@@ -285,6 +285,7 @@
 .award-tattoo .tattoo-piece-b { left: 74px; top: 22px; width: 18px; }
 .award-tattoo .tattoo-piece-c { left: 18px; top: 74px; width: 60px; }
 .award-wings { width: 96px; height: 32px; vertical-align: middle; }
+.award-distinguished { width: 96px; height: 38px; vertical-align: middle; filter: drop-shadow(0 0 4px rgba(226,184,79,0.5)); }
 .award-rank { display: inline-flex; gap: 3px; vertical-align: middle; }
 .award-rank i { width: 9px; height: 9px; border: 1px solid #d6a640; display: inline-block; }
 .award-rank i.lit { background: #d6a640; box-shadow: 0 0 5px #d6a640; }
