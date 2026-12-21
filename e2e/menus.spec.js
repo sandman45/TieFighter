@@ -74,12 +74,13 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await clickById(page, 'campaignPrevBtn');
     await clickById(page, 'campaignEnterBtn');
 
-    // Battle 1's missions: the first open, Red Alert after it, the rest to come
+    // Battle 1's missions: the first open, Red Alert after it, the rest to come (Counter-Attack too, for now)
     await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
     await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
     await expect(page.locator('.campaign-mission-row').first()).toHaveClass(/state-available/);
     await expect(page.locator('.campaign-mission-row').nth(1)).toHaveClass(/state-locked/);
     await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-comingSoon/);
+    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-comingSoon/);
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingHeader')).toHaveText('SITUATION REPORT');
@@ -229,5 +230,40 @@ test('Red Alert opens once Mission One is flown: the outpost to hold, and the st
     await expect(page.locator('#briefingText')).toContainText('special envoy of the Emperor');
     await expect(page.locator('#briefingText')).toContainText('SCUTZ');
     await expect(page.locator('#briefingText')).toContainText('UBOTE');
+    expect(errors).toEqual([]);
+});
+
+test('Counter-Attack stays COMING SOON after Red Alert, until it has been flown and checked', async ({ page }) => {
+    await openMainMenu(page);
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert']);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(2)).toContainText('Counter-Attack');
+    await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-comingSoon/);
+});
+
+// (on again once Counter-Attack has its key back in battles.js)
+test.skip('Counter-Attack opens once Red Alert is flown: the cargo craft to destroy, and only bonus goals', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await openMainMenu(page);
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert']);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-available/);
+    await expect(page.locator('.campaign-mission-row').nth(2)).toContainText('Counter-Attack');
+    await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionCounterAttack');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await expect(page.locator('#briefingText')).toContainText('TUNGRA SECTOR');
+    await page.locator('.question-btn[data-topic="secondary"]').click();
+    await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');
+    await expect(page.locator('#briefingText')).toContainText('DAWN');
     expect(errors).toEqual([]);
 });

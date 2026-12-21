@@ -13,6 +13,7 @@ import { createTracker, boltLead, onTarget } from "./gunnery.js";
 import { firstHit } from "../utils/meshRaycast.js";
 import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
+import { spaced, chase, takenByOther, TAKEN } from "./spacing.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -89,7 +90,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // of top speed
     function fly(target, throttle = 1) {
         modelConfiguration.throttle = throttle;
-        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, target);
+        // (turned away first from any of its own side too near: spacing.js)
+        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, spaced(scene, modelGroup, target));
     }
 
     // the escorted shuttle is the fixed intercept target — that's the whole
@@ -194,16 +196,25 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // from the start, whichever enemy fighter is nearest; with
     // interceptWarheads (Red Alert's squadrons: "stop all Y-wings from
     // making torpedo runs") the nearest still carrying warheads comes first
+    // engageRange: guards (Counter-Attack's Mugaari Y-wings, on the original's
+    // patrol order) fly their patrol until an enemy fighter comes this close
+    const ENGAGE_RANGE = modelConfiguration.engageRange || Infinity;
+    // (one another fighter of its side is already after counts as TAKEN
+    // further off, so a squadron shares its enemies out: spacing.js)
     function nearestEnemy() {
         let best = null, bestRange = Infinity, armed = null, armedRange = Infinity;
         scene.children.forEach(ship => {
             if(!isEnemy(modelGroup.faction, ship) || !fighterInFight(ship)) return;
             if(sizeClass(ship.name) !== 0) return;   // fighters, not the station
-            const range = distanceTo(modelGroup, ship);
+            const distance = distanceTo(modelGroup, ship);
+            if(distance >= ENGAGE_RANGE) return;
+            const range = distance + (takenByOther(scene, modelGroup, ship) ? TAKEN : 0);
             if(range < bestRange) { best = ship; bestRange = range; }
             if(ship.warheads > 0 && range < armedRange) { armed = ship; armedRange = range; }
         });
-        return (modelConfiguration.interceptWarheads && armed) || best;
+        const found = (modelConfiguration.interceptWarheads && armed) || best;
+        chase(modelGroup, found);
+        return found;
     }
     // (in hyperspace, or not brought in yet). A dogfighter is in the fight
     // from the start: S-foils to attack position as it first flies (not

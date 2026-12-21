@@ -33,14 +33,17 @@ export const Model = {
     // the Assault Gunboat (its Sketchfab name is its class: Alpha-class Xg-1 Star Wing)
     GUN_BOAT: "models/gun-boat/star_wars_alpha-class_xg-1_star_wing.glb",
     CORVETTE: "models/corvette/star_wars_cr-90.glb",
+    FRIGATE: "models/frigate/star_wars_nebulon_b_frigate.glb",
+    // the original's Cargo Ferry, on the bulk freighter's model
+    CARGO_FERRY: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
 };
 
 // craft that fly no AI of their own: capital ships, stations, freighters and
 // transports, which keep their own scripted movement (or none)
-const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE'];
+const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE', 'FRIGATE', 'CARGO_FERRY'];
 
 // a ship config with a flight plan of its own, flown by CraftFSM whatever the craft
-const flightPlan = config => !!(config.route || config.board || config.turrets);
+const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst || config.turrets);
 
 // which computer pilot flies a ship (null: none, the player or a capital ship).
 // Interceptors fight other craft: X-wings, dogfighters, and gunboats sent to
@@ -105,6 +108,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     group.arrived = !modelConfiguration.spawnTrigger && !modelConfiguration.hidden && !modelConfiguration.arrival;
     if(!group.arrived) group.visible = false;
     group.position.set(modelConfiguration.position.x, modelConfiguration.position.y, modelConfiguration.position.z);
+    // heading: the craft itself turned (radians, about Y, from flying toward -Z),
+    // unlike rotation, which only turns the model inside it
+    if(modelConfiguration.heading) group.rotation.y = modelConfiguration.heading;
 
     if(modelGltf) {
         configureGLTFObject(modelGltf);

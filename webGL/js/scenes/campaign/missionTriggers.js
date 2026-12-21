@@ -12,12 +12,17 @@ import events from "../../eventBus/events.js";
 //                                            flees doesn't hold up the next)
 //   { arrived | inspected | attacked | disabled | captured: [designations] }
 //                                            all of them
+//   { outOfWarheads: [designations] }        all of them have launched their
+//                                            last warhead (a resupply's cue)
+//   with count: n                            at least n of each list, not all
+//                                            (the original's trigger amounts:
+//                                            "50% destroyed", "any attacked")
 //   { any: [triggers] } / { all: [triggers] }
 //   { not: trigger }                         that one not met (now)
 // each with an optional delay: seconds after it is first met (the original's
 // arrival delay).
 
-const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured'];
+const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads'];
 
 // EventBus has no unsubscribe: only the latest mission's tracker listens
 let latestRunId = 0;
@@ -28,7 +33,12 @@ export function conditionMet(trigger, state) {
     if (trigger.any && !trigger.any.some(sub => isMet(sub, state))) return false;
     if (trigger.all && !trigger.all.every(sub => isMet(sub, state))) return false;
     if (trigger.not && conditionMet(trigger.not, state)) return false;
-    return KINDS.every(kind => !trigger[kind] || trigger[kind].every(designation => state[kind].has(designation)));
+    return KINDS.every(kind => {
+        const list = trigger[kind];
+        if (!list) return true;
+        const met = list.filter(designation => state[kind].has(designation)).length;
+        return met >= (trigger.count === undefined ? list.length : Math.min(trigger.count, list.length));
+    });
 }
 
 // met, counting its delay from the time it was first met (kept on the state)
@@ -78,6 +88,7 @@ export default function MissionTriggers({ present = [] } = {}) {
     EventBus.subscribe(events.SHOT_HIT, mark('attacked'));
     EventBus.subscribe(events.SHIP_DISABLED, mark('disabled'));
     EventBus.subscribe(events.SHIP_CAPTURED, mark('captured'));
+    EventBus.subscribe(events.WARHEADS_EMPTY, mark('outOfWarheads'));
 
     return {
         state,

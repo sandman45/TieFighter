@@ -3,6 +3,7 @@ import { glowTexture } from '../utils/glow.js';
 import { STATE } from './campaignProgress.js';
 import GalaxyFleet from './galaxyFleet.js';
 import { buildBattleScene } from './battleScene.js';
+import { missionSetting } from './battles.js';
 
 const FADE_MS = 350;   // the canvas fades out and in between the galaxy and a battle (campaignMenu.css)
 
@@ -217,18 +218,23 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
         battleScenes.forEach(setting => setting.resize(width, height));
     }
 
-    function battleSceneOf(index) {
-        if (!battleScenes.has(index)) {
-            const setting = buildBattleScene(battles[index].setting, { seed: index + 11 });
+    // one scene for each setting shown (a battle's, or a mission's own), made
+    // the first time; the seed is the battle's, so its sky and planet don't
+    // change from mission to mission
+    function battleSceneOf(index, missionIndex) {
+        const spec = missionSetting(battles[index], missionIndex);
+        if (!battleScenes.has(spec)) {
+            const setting = buildBattleScene(spec, { seed: index + 11 });
             setting.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
-            battleScenes.set(index, setting);
+            battleScenes.set(spec, setting);
         }
-        return battleScenes.get(index);
+        return battleScenes.get(spec);
     }
 
-    // fade to a battle's setting (index), or back to the galaxy (-1)
-    function showBattle(index) {
-        const next = index >= 0 && battles[index].setting ? battleSceneOf(index) : null;
+    // fade to a battle's setting (index) with one of its missions picked, or
+    // back to the galaxy (-1)
+    function showBattle(index, missionIndex = 0) {
+        const next = index >= 0 && battles[index].setting ? battleSceneOf(index, missionIndex) : null;
         if (next === battle && !fadeTimer) return;
         clearTimeout(fadeTimer);
         canvas.style.opacity = '0';

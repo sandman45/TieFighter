@@ -16,7 +16,8 @@ const source = path => readFileSync(webGL(path), 'utf8');
 const active = Object.entries(campaign).filter(([, mission]) => mission.active);
 
 test('every ship model the game names is there', () => {
-    const named = new Set([...Object.values(Model), ...source('js/utils/Manager.js').match(/models\/[^"']+\.glb/g)]);
+    const named = new Set([...Object.values(Model), ...source('js/utils/Manager.js').match(/models\/[^"']+\.glb/g),
+        ...source('js/campaignMenu/backdropModels.js').match(/models\/[^"']+\.glb/g)]);
     for (const model of named) {
         const start = Buffer.alloc(4), file = openSync(webGL(model), 'r');
         readSync(file, start, 0, 4, 0);
@@ -56,14 +57,16 @@ for (const [key, mission] of active) {
 
     test(`${key}: objectives and scripts name ships that are in the mission`, () => {
         const { destroyDesignations = [], protectDesignations = [], inspectDesignations = [], escortDesignations = [],
-            arriveDesignations = [], dockDesignation, secondary = [], bonus = [] } = mission.objectives;
+            arriveDesignations = [], dockDesignation, secondary = [], bonus = [], noEscape = [], fallbackDock } = mission.objectives;
         const goalNames = [...secondary, ...bonus].flatMap(goal =>
             ['destroy', 'inspect', 'survive', 'killedByPlayer', 'captured'].flatMap(kind => goal[kind] || []));
         const named = [mission.player.designation, dockDesignation, ...destroyDesignations, ...protectDesignations,
-            ...inspectDesignations, ...escortDesignations, ...arriveDesignations, ...goalNames,
+            ...inspectDesignations, ...escortDesignations, ...arriveDesignations, ...goalNames, ...noEscape,
+            fallbackDock && fallbackDock.designation,
             ...(mission.messages || []).flatMap(message => namedIn(message.when)),
             ...ships.flatMap(ship => [ship.homeDesignation, ship.dockTarget, ship.spawnTrigger, ship.escortTarget,
-                ship.disableTarget, ship.board && ship.board.target, ship.wingman && ship.wingman.leader,
+                ship.disableTarget, ship.board && ship.board.target, ship.rearm && ship.rearm.target,
+                ship.arrival && ship.arrival.near && ship.arrival.near.target, ship.wingman && ship.wingman.leader,
                 ...[].concat(ship.attackTarget || []),
                 ...(ship.arrival ? namedIn(ship.arrival.when) : []),
                 ...(ship.arrival && typeof ship.arrival.toward === 'string' ? [ship.arrival.toward] : []),

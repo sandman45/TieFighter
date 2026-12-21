@@ -51,6 +51,8 @@ function selectBattle(index) {
 function selectMission(index) {
     const count = battles[battleIndex].missions.length;
     missionIndex = Math.max(0, Math.min(count - 1, index));
+    // the scene behind the list shows the picked mission's ships
+    if (map && mode === 'battle') map.showBattle(battleIndex, missionIndex);
     render();
 }
 
@@ -64,7 +66,7 @@ function enterBattle(index = battleIndex) {
     missionIndex = next >= 0 ? next : 0;
     if (map) {
         map.select(battleIndex, { close: true });
-        map.showBattle(battleIndex);
+        map.showBattle(battleIndex, missionIndex);
     }
     render();
 }

@@ -110,7 +110,8 @@ test('a mission that lists no craft gets them from its ships: its own, its side,
 
     assert.deepEqual(craftFacts({ name: 'TIE_FIGHTER' }), { title: 'TIE/LN FIGHTER', speed: 100, hull: 100, shields: 0 });
     assert.equal(craftFacts({ name: 'Y_WING' }).speed, 80);
-    assert.equal(craftFacts({ name: 'FRIGATE' }).speed, null);   // not in the original's fighter table
+    assert.equal(craftFacts({ name: 'FREIGHTER' }).speed, null);   // not in the original's craft table here
+    assert.equal(craftFacts({ name: 'FRIGATE' }).speed, 18);       // the Nebulon B's 17.8 MGLT
 });
 
 test('the craft viewer shows flat fighters about as big as the TIE, and nothing longer than fits', () => {
@@ -125,9 +126,9 @@ test('the craft viewer shows flat fighters about as big as the TIE, and nothing 
     assert.ok(showScale(size([6.5, 6.5, 6.5])) >= 1);                       // never shrunk
 });
 
-test('the briefing shows the X-wing and the shuttle with their wings open, as they fly', async () => {
+test('the briefing shows the X-wing, the shuttle and the B-wing with their wings open, as they fly', async () => {
     // a model whose wing rises and falls again over its 'Take 01' clip, as the
-    // X-wing's S-foils and the shuttle's wings do
+    // X-wing's S-foils, the shuttle's and the B-wing's wings do
     setModelLoader(async () => {
         const scene = new THREE.Group();
         const wing = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
@@ -137,9 +138,10 @@ test('the briefing shows the X-wing and the shuttle with their wings open, as th
         return { scene, animations: [new THREE.AnimationClip('Take 01', 2, [track])] };
     });
     const wingOf = ship => ship.getObjectByName('wing').position.y;
-    assert.deepEqual(Object.keys(OPEN_POSE).sort(), ['SHUTTLE', 'X_WING']);
+    assert.deepEqual(Object.keys(OPEN_POSE).sort(), ['B_WING', 'SHUTTLE', 'X_WING']);
     assert.ok(near(wingOf(await craft('X_WING', 6, { open: true })), 5));
     assert.ok(near(wingOf(await craft('SHUTTLE', 6, { open: true })), 5));
+    assert.ok(near(wingOf(await craft('B_WING', 6, { open: true })), 5));
     // only when asked, only for those craft, and the shared model is left as it was
     assert.equal(wingOf(await craft('X_WING', 6)), 0);
     assert.equal(wingOf(await craft('Y_WING', 6, { open: true })), 0);

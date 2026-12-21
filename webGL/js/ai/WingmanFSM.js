@@ -10,6 +10,7 @@ import { firstHit } from "../utils/meshRaycast.js";
 import { createTracker, boltLead, onTarget } from "./gunnery.js";
 import { boxOf } from "../utils/shipBox.js";
 import createWarheadAttack from "./warheadAttack.js";
+import { spaced, chase as markChasing, takenByOther as takenByOtherOf, TAKEN } from "./spacing.js";
 
 // An Imperial wingman (modelConfiguration.wingman: { leader, slot }): flies a
 // V on its leader, the player, slot 1 off the left wing and slot 2 off the
@@ -58,7 +59,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
     function fly(point, throttle = 1) {
         modelConfiguration.throttle = throttle;
-        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, collisionManager, audio, laser, point);
+        // (after a rebel, turned away first from any of its own side too near:
+        // spacing.js; not in the V, which is meant to be close)
+        const chasing = fsm && fsm.state === 'engage';
+        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, collisionManager, audio, laser,
+            chasing ? spaced(scene, modelGroup, point) : point);
     }
 
     function bumped() {
@@ -75,7 +80,15 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return slotOffset(slot).applyQuaternion(lead.quaternion).add(lead.position);
     }
 
-    // the nearest enemy fighter near enough the flight to go after
+    // what it is after, for its flightmates to see (null: in the V)
+    function chase(ship) {
+        target = ship;
+        markChasing(modelGroup, ship);
+    }
+    const takenByOther = ship => takenByOtherOf(scene, modelGroup, ship);
+
+    // the nearest enemy fighter near enough the flight to go after, one no
+    // flightmate is after preferred
     function findTarget(lead) {
         const centre = lead ? lead.position : modelGroup.position;
         let best = null, bestRange = Infinity;
@@ -83,7 +96,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             // enemy fighters: not a shuttle to be taken alive, nor a capital ship
             if(!isEnemy(modelGroup.faction, ship) || !fighterInFight(ship) || sizeClass(ship.name) !== 0) return;
             if(ship.position.distanceTo(centre) > ENGAGE_RANGE) return;
-            const range = ship.position.distanceTo(modelGroup.position);
+            const range = ship.position.distanceTo(modelGroup.position) + (takenByOther(ship) ? TAKEN : 0);
             if(range < bestRange) { best = ship; bestRange = range; }
         });
         return best;
@@ -126,12 +139,12 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
         // in the V on the leader, matching its speed
         form: {
-            enter: () => { target = null; },
+            enter: () => { chase(null); },
             update: () => {
                 if(bumped()) return;
                 const lead = leader();
                 const found = findTarget(lead);
-                if(found) { target = found; fsm.transition('engage'); return; }
+                if(found) { chase(found); fsm.transition('engage'); return; }
                 if(!lead) { fly(modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 100), 0.5); return; }
 
                 const leaderSpeed = lastLeader ? lead.position.distanceTo(lastLeader) : 0;
@@ -165,7 +178,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 const tooFar = lead && modelGroup.position.distanceTo(lead.position) > LEASH;
                 if(!alive(target) || tooFar || (lead && target.position.distanceTo(lead.position) > ENGAGE_RANGE * 1.5)) {
                     const next = tooFar ? null : findTarget(lead);
-                    if(next) target = next; else { fsm.transition('form'); return; }
+                    if(next) chase(next); else { fsm.transition('form'); return; }
+                } else if(takenByOther(target)) {
+                    // a flightmate is after it too: another rebel, if there is one near enough
+                    const other = findTarget(lead);
+                    if(other && other !== target) { chase(other); gunsight.update(null); }
                 }
 
                 gunsight.update(target);

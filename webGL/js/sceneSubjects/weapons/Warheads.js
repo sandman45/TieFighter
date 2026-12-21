@@ -190,6 +190,8 @@ export default (scene, audio) => {
         if (!remote) {
             if (!(shooter.warheads > 0)) return null;
             shooter.warheads -= 1;
+            // (the original's trigger for a resupply: Counter-Attack's Thor)
+            if (shooter.warheads === 0) eventBus.post(eventBusEvents.WARHEADS_EMPTY, { designation: shooter.designation });
         }
 
         // alternate launchers, as the original does

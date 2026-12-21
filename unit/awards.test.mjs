@@ -15,6 +15,8 @@ import MissionGoals, { missionGoalResults, goalsBriefing } from '../webGL/js/sce
 beforeEach(() => localStorage.clear());
 
 const ACADEMY = battles[0].missions.map(mission => mission.key);
+// Battle 1's missions made so far
+const BATTLE_1 = battles[1].missions.map(mission => mission.key).filter(Boolean);
 const cert = (record, name) => record.certs.find(c => c.name === name);
 
 // a small campaign: the academy, then numbered battles of one mission each
@@ -53,9 +55,9 @@ test('graduating the academy gives wings, FLT. OFFICER and the craft certificati
 test('a battle\'s medal comes when its missions are done, and shows how far along it is', () => {
     const halfway = serviceRecord({ completedMissions: [...ACADEMY, 'missionOne'] }).medals[0];
     assert.deepEqual([halfway.done, halfway.earned], [1, false]);
-    const record = serviceRecord({ completedMissions: [...ACADEMY, 'missionOne', 'missionRedAlert'] });
+    const record = serviceRecord({ completedMissions: [...ACADEMY, ...BATTLE_1] });
     const first = record.medals[0];
-    assert.deepEqual([first.battle, first.name, first.done, first.earned], [1, 'MEDAL OF REDEMPTION', 2, true]);
+    assert.deepEqual([first.battle, first.name, first.done, first.earned], [1, 'MEDAL OF REDEMPTION', BATTLE_1.length, true]);
     assert.equal(first.missions, battles[1].missions.length);
     assert.equal(record.medals[1].earned, false);
     assert.equal(cert(record, 'TIE FIGHTER').medallion, 'SILVER');   // seven TIE/ln missions
@@ -98,7 +100,7 @@ test('the debrief is told what a mission earned, with the original\'s lines', ()
 
     const one = newAwards(serviceRecord({ completedMissions: [] }), serviceRecord({ completedMissions: ['missionAcademyCourse'] }));
     assert.deepEqual(one.map(a => [a.kind, a.text]), [['patch', 'You received a training patch!']]);
-    const medal = newAwards(after, serviceRecord({ completedMissions: [...ACADEMY, 'missionOne', 'missionRedAlert'] }));
+    const medal = newAwards(after, serviceRecord({ completedMissions: [...ACADEMY, ...BATTLE_1] }));
     assert.deepEqual(medal.map(a => a.kind), ['medal', 'medallion']);
     assert.equal(medal[1].text, 'You received a new medallion!');
     assert.equal(medal[1].medallion, 'SILVER');
@@ -196,13 +198,17 @@ test('objectives met too late miss a time goal; a mission without goals has none
     assert.deepEqual([missionGoalResults().secondary, missionGoalResults().bonus], [null, null]);
 });
 
-test('every playable mission has secondary and bonus goals, and they make the briefing page', () => {
+// (secondary goals only where the original has them: Counter-Attack has none)
+test('every playable mission has bonus goals, and secondary ones where the original does; they make the briefing page', () => {
     const keys = battles.flatMap(b => b.missions.map(m => m.key)).filter(Boolean);
     for (const key of keys) {
-        const { secondary, bonus } = campaign[key].objectives;
-        assert.ok(secondary.length && bonus.length, key);
+        const { secondary = [], bonus } = campaign[key].objectives;
+        assert.ok(bonus.length, key);
         for (const goal of [...secondary, ...bonus]) assert.ok(goal.text && Object.keys(goal).length > 1, key);
         const html = goalsBriefing(campaign[key].objectives);
-        assert.ok(html.includes(secondary[0].text) && html.includes('BONUS GOALS') && html.includes(bonus[0].text), key);
+        assert.ok(html.includes('BONUS GOALS') && html.includes(bonus[0].text), key);
+        if (secondary.length) assert.ok(html.includes(secondary[0].text), key);
     }
+    assert.equal(campaign.missionCounterAttack.objectives.secondary, undefined);
+    assert.ok(!goalsBriefing(campaign.missionCounterAttack.objectives).includes('◆'));   // no secondary goal's marker
 });

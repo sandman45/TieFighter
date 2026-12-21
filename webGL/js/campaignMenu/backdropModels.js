@@ -23,6 +23,8 @@ export const URLS = {
     FREIGHTER: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
     LITE_FREIGHTER: 'models/lite-freighter/star_wars_yt-2400_light_freighter.glb',
     FRIGATE: 'models/frigate/star_wars_nebulon_b_frigate.glb',
+    LIGHT_CRUISER: 'models/light-cruiser/arquitens-class_light_cruiser.glb',
+    CARGO_FERRY: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
     CORVETTE: 'models/corvette/star_wars_cr-90.glb',
     PLATFORM: 'models/platform-space-station/star_wars_xq6_platform.glb',
 };
@@ -49,18 +51,25 @@ function file(name) {
 
 // Craft whose wings move ('Take 01', as the missions play it: ModelLoader's
 // wingsDown) and where in that clip they are open: the X-wing's S-foils in
-// attack position, the shuttle's wings lowered for flight
-export const OPEN_POSE = { X_WING: 0.5, SHUTTLE: 0.5 };
+// attack position, the shuttle's wings lowered for flight, the B-wing's wings
+// out across its cockpit
+export const OPEN_POSE = { X_WING: 0.5, SHUTTLE: 0.5, B_WING: 0.5 };
 
-// sets a model to a share of its wing clip
-export function pose(model, animations, share) {
+// a model's wing clip, to set to any share of it (null: it has none)
+function wingClip(model, animations) {
     const clip = THREE.AnimationClip.findByName(animations || [], 'Take 01');
-    if (!clip) return false;
+    if (!clip) return null;
     const mixer = new THREE.AnimationMixer(model);
     const action = mixer.clipAction(clip);
     action.play();
-    action.time = clip.duration * share;
-    mixer.update(0);
+    return share => { action.time = clip.duration * share; mixer.update(0); };
+}
+
+// sets a model to a share of its wing clip
+export function pose(model, animations, share) {
+    const set = wingClip(model, animations);
+    if (!set) return false;
+    set(share);
     return true;
 }
 
@@ -85,12 +94,16 @@ export async function craft(name, length, { open = false } = {}) {
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
     model.scale.set(1, 1, 1);
-    if (open && name in OPEN_POSE) pose(model, gltf.animations, OPEN_POSE[name]);
+    const set = name in OPEN_POSE ? wingClip(model, gltf.animations) : null;
+    if (open && set) set(OPEN_POSE[name]);
     const fitted = fitModel(model, length);
     fitted.rotation.y = facing(name);
     const ship = new THREE.Group();
     ship.name = name;
     ship.add(fitted);
+    // wings(share): 0 closed (as the clip starts: the shuttle's up for
+    // landing), 1 open as in flight; for craft whose wings move
+    if (set) ship.userData.wings = share => set(OPEN_POSE[name] * Math.min(1, Math.max(0, share)));
     return ship;
 }
 
@@ -105,6 +118,11 @@ const ENGINES = {
         { u: -0.206, v: -0.233, r: 0.043, d: 0.079 }, { u: 0, v: -0.233, r: 0.043, d: 0.079 }, { u: 0.206, v: -0.233, r: 0.043, d: 0.079 },
         { u: -0.103, v: -0.14, r: 0.025, d: 0.054 }, { u: 0.103, v: -0.14, r: 0.025, d: 0.054 },
         { u: -0.103, v: -0.317, r: 0.025, d: 0.054 }, { u: 0.103, v: -0.317, r: 0.025, d: 0.054 },
+    ],
+    // three main nozzles across the stern (the hull is rolled a little, so the
+    // outer two are not level)
+    LIGHT_CRUISER: [
+        { u: 0, v: -0.04, r: 0.08, d: 0.005 }, { u: -0.342, v: 0.062, r: 0.08, d: 0.005 }, { u: 0.342, v: -0.143, r: 0.08, d: 0.005 },
     ],
 };
 const DEFAULT_ENGINE = [{ u: 0, v: 0, r: 0.06 }];

@@ -131,6 +131,7 @@ These models are used under CC BY 4.0:
 - "[Star Wars: Nebulon B Frigate](https://sketchfab.com/3d-models/star-wars-nebulon-b-frigate-1986f7b0dee647b3b2374eb80dbd1faf)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/frigate/star_wars_nebulon_b_frigate.glb`)
 - "[Star Wars: BFF-1 Bulk Freighter](https://sketchfab.com/3d-models/star-wars-bff-1-bulk-freighter-2131f750afff479588a46321d17ee25f)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/freighter/star_wars_bff-1_bulk_freighter.glb`)
 - "[Star Wars: YT-2400 Light Freighter](https://sketchfab.com/3d-models/star-wars-yt-2400-light-freighter-ccd2749df33641fba7a5326500abdbfb)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/lite-freighter/star_wars_yt-2400_light_freighter.glb`)
+- "[Arquitens-Class Light Cruiser](https://sketchfab.com/3d-models/arquitens-class-light-cruiser-802fa70fb8cd46f5b741cb6b99f66229)" by [A308 Digital](https://sketchfab.com/A308), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/light-cruiser/arquitens-class_light_cruiser.glb`; packed into one file with smaller textures)
 
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
 
