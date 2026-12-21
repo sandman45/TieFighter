@@ -13,6 +13,7 @@ import { firstHit } from '../utils/meshRaycast.js';
 import { findPlayer, shipContact } from "./shipContact.js";
 import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
+import { spaced } from "./spacing.js";
 
 // EventBus has no unsubscribe and this factory runs again on every mission
 // replay, so each subscription checks it belongs to the latest run for its
@@ -292,7 +293,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // of top speed
     function fly(target, throttle = 1) {
         modelConfiguration.throttle = throttle;
-        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, target);
+        // (turned away first from any of its own side too near: a flight making
+        // the same run doesn't merge; spacing.js)
+        return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, spaced(scene, modelGroup, target));
     }
     // its targets are yet to arrive: circle where it came in, at an easy pace
     function holdStation() {
@@ -629,7 +632,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         goToLast:      { update: () => {} },
         follow:        { update: () => {} }
 
-    }, hyperspace ? "arrive" : "form");
+    // (present: in the battle from the start, as Counter-Attack's Beta and
+    // Theta are, rather than jumping in a moment after it begins)
+    }, hyperspace && !modelConfiguration.present ? "arrive" : "form");
 
     // When the flight leader is destroyed, whichever wingmen are still flying
     // (even a lone one) give up the attack and retreat (as the X-wings do once the

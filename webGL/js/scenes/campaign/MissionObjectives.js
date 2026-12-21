@@ -37,6 +37,8 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // ships that must have arrived (Red Alert: hold out until the ISD Hammer
     // comes; MissionArrivals posts SHIP_ARRIVED)
     const remainingArrivals = new Set(config.arriveDesignations);
+    // ships that fail the mission by getting away (SHIP_DEPARTED)
+    const noEscape = new Set(config.noEscape);
     let missionEnded = false;
     // what failed the mission, if anything did: the player still has to fly
     // home and dock, and the ship they dock at can still be lost meanwhile
@@ -83,6 +85,14 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // longer has to be destroyed, but it earns no kill score either
     EventBus.subscribe(events.SHIP_DEPARTED, ({ designation }) => {
         if(runId !== latestRunId || missionEnded || !designation) return;
+        // unless the mission is to stop it (Counter-Attack's cargo ferries,
+        // which "must not escape with their contraband")
+        if(noEscape.has(designation)) {
+            missionEnded = true;
+            failedBy = designation;
+            EventBus.post(events.MISSION_FAILED, { reason: `${toDisplayName(designation)} escaped.`, designation });
+            return;
+        }
         if(remainingEnemies.has(designation)) {
             remainingEnemies.delete(designation);
             logMessage(`ENEMY RETREATED — ${toDisplayName(designation).toUpperCase()} JUMPED TO HYPERSPACE`);
@@ -102,7 +112,9 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         // losing the dock ship after another failure still has to end the
         // mission (MissionFailureManager): there is nothing left to dock at
         if(missionEnded) {
-            if(designation === config.dockDesignation && failedBy && failedBy !== playerDesignation && failedBy !== designation) {
+            // (not while another ship is coming to take the TIEs off: fallbackDock)
+            if(designation === config.dockDesignation && !config.fallbackDock
+                && failedBy && failedBy !== playerDesignation && failedBy !== designation) {
                 failedBy = designation;
                 EventBus.post(events.MISSION_FAILED, { reason: `${toDisplayName(designation)} was destroyed.`, designation });
             }

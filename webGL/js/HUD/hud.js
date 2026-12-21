@@ -114,6 +114,14 @@ export function initHUD(playerConfig) {
         el.textContent = type ? `${short[type] || type} ${count}` : 'NONE';
     });
 
+    // a supply craft rearmed someone (Counter-Attack's Thor); CraftFSM posts
+    // WARHEADS_CHANGED as well when it is the player
+    EventBus.subscribe(events.WARHEADS_RELOADED, ({ designation, by, count } = {}) => {
+        const text = `${String(designation).replace(/_/g, ' ')} REARMED BY ${String(by).replace(/_/g, ' ')} — ${count} WARHEADS`;
+        logMessage(text);
+        showToast(text);
+    });
+
     EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {
         const label = designation || name || userId || 'UNKNOWN CONTACT';
         const side = faction === 'REBELLION' ? 'ENEMY' : 'FRIENDLY';

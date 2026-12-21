@@ -31,6 +31,8 @@ const ORIGINAL = {
     GUN_BOAT:        { shields: 5000,  hull: 3000,  speed: 203, turn: [10560, 16384, 3840] },
     CORVETTE:        { shields: 5000,  hull: 5000,  speed: 50,  turn: [3072, 6144, 1024] },
     PLATFORM:        { shields: 10000, hull: 10000, speed: 0,   turn: [0, 0, 0] },   // the XQ platforms
+    FRIGATE:         { shields: 8000,  hull: 10000, speed: 40,  turn: [1536, 2048, 512] },   // Nebulon B (FRG)
+    CARGO_FERRY:     { shields: 3000,  hull: 3500,  speed: 50,  turn: [4096, 4608, 2048] },  // CARG
 };
 
 // Model scale: each craft's .glb scaled so its size matches the original's
@@ -43,6 +45,9 @@ const SCALE = {
     TIE_FIGHTER: 0.25, TIE_INTERCEPTOR: 3.3, TIE_BOMBER: 2.9, TIE_ADVANCED: 2.85,
     TIE_DEFENDER: 2.2, X_WING: 2.9, Y_WING: 3.9, A_WING: 2.8, B_WING: 2.85, SHUTTLE: 2.7,
     GUN_BOAT: 0.4,   // a little under three TIEs long (no size in the original's table for it)
+    // (sized beside this game's ISD and transports, which are smaller than life)
+    FRIGATE: 0.2,       // about 120 long
+    CARGO_FERRY: 0.25,  // the BFF-1 model, about 31 long
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -86,6 +91,7 @@ const LASER_TYPE = {
     TIE_FIGHTER: 'IMPERIAL', TIE_INTERCEPTOR: 'IMPERIAL', TIE_BOMBER: 'IMPERIAL',
     TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL', GUN_BOAT: 'IMPERIAL',
     X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL', CORVETTE: 'REBEL',
+    FRIGATE: 'IMPERIAL', CARGO_FERRY: 'REBEL',
 };
 export const DEFAULT_LASER_DAMAGE = 25;
 
@@ -100,7 +106,9 @@ export function laserDamage(shooterName) {
 // for classes 4 and 5 (Star Destroyers, cruisers, stations). Fighters, the
 // shuttle (class 0) and transports (class 1) take full damage.
 // (the academy's station is class 5; a bulk freighter class 3, a light one 1)
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3 };
+// (the frigate is class 3 with the corvettes; a cargo ferry 1, as the
+// transports: one torpedo apiece, as Counter-Attack's 12 are meant for)
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
 // the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
@@ -173,7 +181,7 @@ export function applyShipStats(configs = []) {
 const SYSTEMS = {
     X_WING: 700, Y_WING: 3000, A_WING: 500, B_WING: 4500, TIE_FIGHTER: 500, TIE_INTERCEPTOR: 1000,
     TIE_BOMBER: 1500, TIE_ADVANCED: 1250, GUN_BOAT: 2500, SHUTTLE: 2000, TRANSPORT: 3500,
-    CORVETTE: 4000, ISD: 12500, PLATFORM: 6000,
+    CORVETTE: 4000, ISD: 12500, PLATFORM: 6000, FRIGATE: 8000, CARGO_FERRY: 3000,
 };
 
 // how much ion damage disables a craft of this type, in game units

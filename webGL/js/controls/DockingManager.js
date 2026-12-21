@@ -15,7 +15,17 @@ function getBoxCenter(mesh) {
 
 // reach: when given, how near the dock ship's hull (its box) the player must
 // be, rather than DOCK_RANGE from its centre: for a station wider than that
-export default ({ playerMesh, targetMesh, flyControls, isdDesignation, reach = null }) => {
+// fallback: { mesh, designation, onSwitch } a second dock ship for when the
+// first is lost (Counter-Attack: the frigate Fogger, then the ISD Hammer that
+// comes to recover the TIEs): the player docks there once it has arrived
+export default ({ playerMesh, targetMesh, flyControls, isdDesignation, reach = null, fallback = null }) => {
+    if(fallback && fallback.mesh) {
+        EventBus.subscribe(events.SHIP_ARRIVED, ({ designation } = {}) => {
+            if(designation !== fallback.designation || (targetMesh && targetMesh.hull > 0)) return;
+            targetMesh = fallback.mesh;
+            if(fallback.onSwitch) fallback.onSwitch();
+        });
+    }
     const promptElement = document.getElementById('dock-prompt');
     let objectivesMet = false;
     // a failure that leaves the ISD itself intact (e.g. losing the shuttle or

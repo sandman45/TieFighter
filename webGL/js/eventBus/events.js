@@ -15,6 +15,8 @@ export default {
     SHIP_CAPTURED: "SHIP_CAPTURED",  // boarded and taken by the other side
     WEAPON_ENERGY_CHANGED: "WEAPON_ENERGY_CHANGED",
     WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD
+    WARHEADS_EMPTY: "WARHEADS_EMPTY",         // a craft launched its last warhead: { designation }
+    WARHEADS_RELOADED: "WARHEADS_RELOADED",   // a supply craft rearmed one: { designation, by, count }
     WARHEAD_LOCK: "WARHEAD_LOCK",             // player lock state: none | locking | locked
     WARHEAD_INCOMING: "WARHEAD_INCOMING",     // a homing warhead was launched at someone
     PLAYER_FIRED: "PLAYER_FIRED",       // the player fired: { weapon: 'laser' | 'warhead', shots }

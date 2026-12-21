@@ -483,6 +483,53 @@ test('a wingman leaves rebels far from the flight alone, and never fires through
     assert.equal(shots.length, 0);
 });
 
+// Alpha Two and Three together, on their leader at the origin
+function flight(t) {
+    const world = wingman(t, 'ALPHA_TWO');
+    const { scene } = world;
+    const three = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_THREE', faction: 'IMPERIAL', x: 60, z: 80 });
+    const fsm3 = WingmanFSM({
+        scene, modelGroup: three, modelConfiguration: fromRoster('ALPHA_THREE'), audio: silentAudio,
+        collisionManager: CollisionManager([]), laser: { fire() {} },
+    });
+    return { ...world, two: world.ship, three, fsms: [world.fsm, fsm3] };
+}
+
+test('two wingmen go after two rebels, one each, rather than both after the nearer', t => {
+    t.mock.method(console, 'log', () => {});
+    const { run, scene, two, three, fsms } = flight(t);
+    run(1, () => fsms.forEach(fsm => fsm.update()));
+    // both nearer the first, the second not far behind it
+    const first = makeShip(scene, { name: 'Y_WING', designation: 'GOLD_ONE', x: 0, y: 30, z: -300 });
+    const second = makeShip(scene, { name: 'Y_WING', designation: 'GOLD_TWO', x: 120, y: 30, z: -420 });
+    run(0.5, () => fsms.forEach(fsm => fsm.update()));
+    assert.deepEqual(fsms.map(fsm => fsm.state), ['engage', 'engage']);
+    assert.notEqual(two.userData.chasing, three.userData.chasing);
+    assert.deepEqual(new Set([two.userData.chasing, three.userData.chasing]), new Set([first, second]));
+    // and in the V nobody is chased
+    first.hull = second.hull = 0;
+    run(0.2, () => fsms.forEach(fsm => fsm.update()));
+    assert.deepEqual([two.userData.chasing, three.userData.chasing], [null, null]);
+});
+
+test('two wingmen after the same rebel keep apart: they never fly into each other', t => {
+    t.mock.method(console, 'log', () => {});
+    const { run, scene, two, three, fsms } = flight(t);
+    run(1, () => fsms.forEach(fsm => fsm.update()));
+    const yWing = makeShip(scene, { name: 'Y_WING', designation: 'GOLD_ONE', x: 0, y: 30, z: -400 });
+    let closest = Infinity, chasing = 0;
+    run(40, time => {
+        // weaving across the flight's nose
+        yWing.position.x += 0.3 * Math.sin(time * 0.4);
+        yWing.position.z -= 0.1;
+        fsms.forEach(fsm => fsm.update());
+        if (fsms.every(fsm => fsm.state === 'engage')) chasing++;
+        closest = Math.min(closest, two.position.distanceTo(three.position));
+    });
+    assert.ok(chasing > 60, 'both went after it');
+    assert.ok(closest > 12, `came within ${closest.toFixed(1)} of each other`);
+});
+
 test('a wingman given missiles locks on to the fighter it chases and launches; one without never does', t => {
     t.mock.method(console, 'log', () => {});
     const flight = armed => {

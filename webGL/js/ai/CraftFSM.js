@@ -11,6 +11,14 @@ import { boxOf } from "../utils/shipBox.js";
 // shuttles, transports and capital ships (fly to waypoints, wait, board,
 // go home by hyperspace). A ship config gives, in the order they are flown:
 //
+//   waitFirst: seconds to sit where it arrived before setting off (the
+//           original's wait orders 19/20 given first: Counter-Attack's cargo
+//           craft loading before they leave)
+//   rearm:  { target, seconds = 10 }
+//           come alongside `target` and, once it has held still beside it for
+//           `seconds`, refill its warheads (WARHEADS_RELOADED). Counter-
+//           Attack's Thor, which the original sends when Alpha has spent its
+//           torpedoes (its boarding order 12: dock with the craft)
 //   board:  { target, seconds = 12, capture = true }
 //           fly alongside `target` (once it is disabled: dead in space), hold
 //           there for `seconds`, and take it: it changes to this craft's side
@@ -42,6 +50,9 @@ const DEFAULT_TURN = 0.01;        // radians a step
 // a captured craft waits this long, while its boarders back off, before it
 // goes home (the original sends it at once)
 const GO_HOME_DELAY = 3;
+// a craft being rearmed counts as holding still below this speed a step (the
+// player's docking speed is DockingManager's 0.15)
+const REARM_STILL = 0.15;
 
 const centreOf = mesh => boxOf(mesh).getCenter(new THREE.Vector3());
 const radiusOf = mesh => boxOf(mesh).getBoundingSphere(new THREE.Sphere()).radius;
@@ -55,6 +66,7 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     const turrets = [].concat(config.turrets || [])
         .map(battery => ({ range: 700, interval: 0.5, spread: 0.005, targets: 'fighters', heavy: false, ...battery, ready: 0 }));
     const board = config.board ? { seconds: 12, capture: true, ...config.board } : null;
+    const rearm = config.rearm ? { seconds: 10, ...config.rearm } : null;
     // which side it comes alongside: board.side (-1 the target's left, 1 its
     // right), else odd-numbered craft of a flight left and even ones right
     const flightNumber = Number(((modelGroup.designation || '').match(/_(\d+)$/) || [])[1]) || 1;
@@ -63,12 +75,16 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     let leg = 0;
     let waited = 0;
     let boarded = 0;
+    let rearmed = 0;
+    const rearmLast = new THREE.Vector3();
+    let rearmSeen = false;
     // where each target was a step ago (or when last seen, and the step), to
     // lead it by its motion per step
     const lastSeen = new Map();
     let stepCount = 0;
 
-    const machine = { state: board ? 'board' : (route.length ? 'route' : 'hold'), update };
+    const afterStart = () => (rearm ? 'rearm' : board ? 'board' : (route.length ? 'route' : 'hold'));
+    const machine = { state: config.waitFirst ? 'waitFirst' : afterStart(), update };
 
     const shipNamed = designation => scene.children.find(child => child.designation === designation);
     // Ion damage through the shields knocks out systems, as in the original:
@@ -149,6 +165,31 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         next(route.length ? 'route' : 'afterRoute');
     }
 
+    // alongside a craft, as boarding does, and wait for it to hold still there
+    function rearming() {
+        const target = shipNamed(rearm.target);
+        if(!target || !(target.hull > 0) || target.arrived === false) { next(route.length ? 'route' : 'afterRoute'); return; }
+        const reach = radiusOf(target) * 0.6 + radiusOf(modelGroup) * 0.6 + BOARD_GAP;
+        const berth = centreOf(target).addScaledVector(sideways.set(1, 0, 0).applyQuaternion(target.quaternion), boardSide * reach);
+        const range = modelGroup.position.distanceTo(berth);
+        const moved = rearmSeen ? target.position.distanceTo(rearmLast) : Infinity;
+        rearmLast.copy(target.position);
+        rearmSeen = true;
+        if(range > BERTH_RANGE * 2) {
+            flyToward(berth, range < reach * 3 ? throttle * 0.25 : throttle);
+            rearmed = 0;
+            return;
+        }
+        // (the craft being rearmed has to stop for it, as for docking)
+        if(moved > REARM_STILL) { rearmed = 0; return; }
+        rearmed += stepSeconds();
+        if(rearmed < rearm.seconds) return;
+        target.warheads = target.maxWarheads || target.warheads;
+        EventBus.post(events.WARHEADS_RELOADED, { designation: target.designation, by: modelGroup.designation, count: target.warheads });
+        if(target.playerName) EventBus.post(events.WARHEADS_CHANGED, { count: target.warheads, type: target.warheadType || null });
+        next(route.length ? 'route' : 'afterRoute');
+    }
+
     function flyRoute() {
         const point = route[leg];
         if(!point) { next('afterRoute'); return; }
@@ -207,6 +248,11 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
                 waited += stepSeconds();
                 if(waited >= GO_HOME_DELAY) depart();
                 break;
+            case 'waitFirst':
+                waited += stepSeconds();
+                if(waited >= config.waitFirst) next(afterStart());
+                break;
+            case 'rearm': rearming(); break;
             case 'board': boarding(); break;
             case 'route': flyRoute(); break;
             case 'afterRoute': afterRoute(); break;

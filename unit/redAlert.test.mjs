@@ -464,6 +464,60 @@ test('Imperial squadrons go after the nearest rebel fighter, leave the stolen sh
     assert.ok(Array.isArray(patrolStart));
 });
 
+test('a TIE squadron shares its rebels out, one each, rather than all after the nearest', t => {
+    t.mock.method(console, 'log', () => {});
+    const world = space(t);
+    const betas = [dogfighter(world, 'BETA_1', { at: { x: -20 } }), dogfighter(world, 'BETA_2', { at: { x: 20 } })];
+    // both nearer the first; the second not much further
+    const first = makeShip(world.scene, { name: 'Y_WING', designation: 'GOLD_1', faction: 'REBELLION', z: -300 });
+    const second = makeShip(world.scene, { name: 'Y_WING', designation: 'GOLD_2', faction: 'REBELLION', x: 150, z: -380 });
+    world.run(1, () => betas.forEach(beta => beta.fsm.update()));
+    assert.deepEqual(new Set(betas.map(beta => beta.ship.userData.chasing)), new Set([first, second]));
+});
+
+test('fighters of one side after the same rebel never fly into each other', t => {
+    t.mock.method(console, 'log', () => {});
+    const world = space(t);
+    // two TIEs after one weaving Y-wing
+    const betas = [dogfighter(world, 'BETA_1', { at: { x: -10 } }), dogfighter(world, 'BETA_2', { at: { x: 10 } })];
+    const y = makeShip(world.scene, { name: 'Y_WING', designation: 'GOLD_3', faction: 'REBELLION', z: -400 });
+    let closest = Infinity;
+    world.run(40, time => {
+        y.position.x += 0.3 * Math.sin(time * 0.4);
+        y.position.z -= 0.1;
+        betas.forEach(beta => beta.fsm.update());
+        closest = Math.min(closest, betas[0].ship.position.distanceTo(betas[1].ship.position));
+    });
+    assert.ok(closest > 10, `TIEs came within ${closest.toFixed(1)} of each other`);
+});
+
+test('a flight making the same run on a capital ship keeps apart', t => {
+    t.mock.method(console, 'log', () => {});
+    const world = space(t);
+    let closest = Infinity;
+    // two Y-wings starting side by side on a run at the outpost
+    const station = makeShip(world.scene, { name: 'PLATFORM', designation: 'D_34', faction: 'IMPERIAL', size: 60, x: 3000 });
+    const yWing = (designation, x) => {
+        const start = new THREE.Vector3(x, 0, 700);
+        const ship = makeShip(world.scene, { name: 'Y_WING', designation, faction: 'REBELLION', x, z: start.z });
+        const fsm = FighterFSM({
+            scene: world.scene, modelGroup: ship, modelConfiguration: { ...config('GOLD_1'), designation, arrival: undefined, position: start.clone() },
+            hyperspace: world.hyperspace, warheads: null, audio: silentAudio, collisionManager: CollisionManager([]), laser: { fire() {} },
+        });
+        return { ship, fsm };
+    };
+    // starting nearly on top of each other
+    const golds = [yWing('GOLD_4', 2998), yWing('GOLD_5', 3002)];
+    world.run(40, time => {
+        golds.forEach(gold => gold.fsm.update());
+        // (once they have had time to open out)
+        if (time > 20) closest = Math.min(closest, golds[0].ship.position.distanceTo(golds[1].ship.position));
+    });
+    assert.deepEqual(golds.map(gold => gold.fsm.state), ['attack', 'attack'], 'on their runs');
+    assert.ok(golds.every(gold => gold.ship.position.distanceTo(station.position) < 700));
+    assert.ok(closest > 17, `Y-wings came within ${closest.toFixed(1)} of each other`);
+});
+
 test('the TIE squadrons go first for the Y-wings still carrying torpedoes, then for the nearest', t => {
     const world = space(t);
     assert.equal(config('BETA_1').interceptWarheads, true);

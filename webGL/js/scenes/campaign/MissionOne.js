@@ -127,7 +127,18 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         sceneSubjects.push(MissionGoals({ config: campaignConfiguration.objectives, playerUserId: playerShip.mesh.userId }));
 
         const dockTarget = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.dockDesignation);
+        // a second dock ship, for when the first is lost (objectives.fallbackDock)
+        const fallbackDock = objectives.fallbackDock;
+        const fallbackShip = fallbackDock && ships.find(ship => ship.mesh.designation === fallbackDock.designation);
         const dockingManager = DockingManager({
+            fallback: fallbackShip ? {
+                mesh: fallbackShip.mesh,
+                designation: fallbackDock.designation,
+                onSwitch: () => {
+                    setDockName(fallbackDock.name);
+                    if(banner) banner.textContent = `MISSION COMPLETE — PLEASE RETURN TO ${fallbackDock.name} AND DOCK`;
+                },
+            } : null,
             playerMesh: playerShip.mesh,
             targetMesh: dockTarget && dockTarget.mesh,
             flyControls: controls,

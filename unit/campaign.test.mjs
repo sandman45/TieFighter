@@ -3,13 +3,13 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { element } from './support/page.mjs';
 import { THREE } from './support/world.mjs';
-import battles, { battleOfMission, BATTLE_COUNT } from '../webGL/js/campaignMenu/battles.js';
+import battles, { battleOfMission, missionSetting, BATTLE_COUNT } from '../webGL/js/campaignMenu/battles.js';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import { STATE, battleState, missionState, currentBattleIndex } from '../webGL/js/campaignMenu/campaignProgress.js';
 import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
 import GalaxyFleet, { fleetSlots, sail, settle, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
 import { URLS, craft, fitModel, setModelLoader, addEngines, flickerEngines } from '../webGL/js/campaignMenu/backdropModels.js';
-import { buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS } from '../webGL/js/campaignMenu/battleScene.js';
+import { buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS, createFerry, trainingRings, lightRings, createGunfire } from '../webGL/js/campaignMenu/battleScene.js';
 
 // stand-in models: a long box per file, nose to +Z like most of the real ones
 let fetched = [];
@@ -43,6 +43,8 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     // SceneManager knows a mission by "mission" in its key
     const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key).map(mission => mission.key));
     assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert']);
+    // Counter-Attack is built but COMING SOON in the menu until it has been flown
+    assert.equal(campaign.missionCounterAttack.active, true);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
     keys.forEach(key => assert.ok(key.search('mission') >= 0, key));
     assert.equal(battleOfMission('missionOne'), battles[1]);
@@ -92,6 +94,9 @@ test('missions open in order, and a battle opens once the one before it is done'
     // Red Alert follows Mission One; the battle is done with both, the missions made so far
     assert.equal(missionState(battles, 1, 1, ACADEMY), STATE.LOCKED);
     assert.equal(missionState(battles, 1, 1, [...ACADEMY, 'missionOne']), STATE.AVAILABLE);
+    // Counter-Attack is COMING SOON for now, so the battle is done with the two
+    assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.COMING_SOON);
+    assert.equal(battleState(battles, 1, ['missionOne']), STATE.AVAILABLE);
     assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert']), STATE.COMPLETED);
 });
 
@@ -182,7 +187,8 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     assert.match(rows[0].innerHTML, /Patrol Jump Point D-34/);
     assert.ok(rows[0].className.includes('state-available') && rows[0].className.includes('selected'));
     assert.ok(rows[1].className.includes('state-locked'));   // Red Alert, after Mission One
-    assert.ok(rows[2].className.includes('state-comingSoon'));
+    assert.ok(rows[2].className.includes('state-comingSoon'));   // Counter-Attack, for now
+    assert.ok(rows[3].className.includes('state-comingSoon'));
     assert.equal(element('campaignJoinBtn').disabled, false);
     let named = null;
     element('campaignJoinBtn').setAttribute = (name, value) => { named = value; };
@@ -258,13 +264,16 @@ test('backdrop craft: each file fetched once, every craft its own, at its length
     await assert.rejects(craft('DEATH_STAR', 10));
 });
 
-test('each battle has a setting made of craft the game has, which builds with every ship in it', async () => {
-    for (const battle of battles) {
-        const { setting } = battle;
+test('each battle has a setting made of craft the game has, which builds with every ship in it; so does each mission\'s own', async () => {
+    const settings = battles.flatMap(battle => [
+        { battle, setting: battle.setting },
+        ...battle.missions.filter(mission => mission.setting).map(mission => ({ battle: { id: `${battle.id} ${mission.title}` }, setting: { ...battle.setting, ...mission.setting } })),
+    ]);
+    for (const { battle, setting } of settings) {
         assert.ok(setting && setting.sky && setting.ships.length >= 2, battle.id);
         setting.ships.forEach(ship => {
             assert.ok(URLS[ship.model] && LENGTHS[ship.model], `${battle.id} ${ship.model}`);
-            assert.ok(['station', 'patrol', undefined].includes(ship.behaviour));
+            assert.ok(['station', 'patrol', 'ferry', undefined].includes(ship.behaviour));
         });
         assert.ok(setting.ships.some(ship => ship.behaviour === 'patrol'), `${battle.id} has fighters about`);
 
@@ -277,6 +286,71 @@ test('each battle has a setting made of craft the game has, which builds with ev
         built.resize(1600, 900);
         for (let i = 0; i < 120; i++) built.update(1 / 60);
         ships.forEach(ship => assert.ok(Number.isFinite(ship.position.x) && ship.position.length() < 1000, battle.id));
+    }
+});
+
+test('Battle 1\'s scene shows the picked mission: its own ships under the battle\'s sky, the Star Destroyer in each', () => {
+    const b1 = battles[1];
+    const models = i => missionSetting(b1, i).ships.map(ship => ship.model);
+    // Mission One's are the battle's own
+    assert.equal(missionSetting(b1, 0), b1.setting);
+    b1.missions.forEach((mission, i) => {
+        assert.ok(i === 0 || mission.setting, mission.title);
+        const setting = missionSetting(b1, i);
+        assert.equal(setting.sky, b1.setting.sky);
+        assert.equal(setting.planet, b1.setting.planet);
+        assert.ok(models(i).includes('ISD'), mission.title);
+    });
+    // Red Alert: Outpost D-34 and the corvettes at it; Counter-Attack: Fogger and a bomber squadron
+    assert.ok(models(1).includes('PLATFORM') && models(1).includes('CORVETTE'));
+    assert.ok(models(2).includes('FRIGATE') && models(2).filter(model => model === 'TIE_BOMBER').length >= 2);
+    assert.ok(models(3).includes('TIE_INTERCEPTOR'));
+    assert.ok(models(4).includes('GUN_BOAT') && models(5).includes('GUN_BOAT'));
+    // the Rebel light cruisers (the original's CRL), the Lulsla among them
+    assert.ok(models(4).includes('LIGHT_CRUISER') && models(5).includes('LIGHT_CRUISER'));
+    // a battle without missions of its own shows its setting for any of them
+    assert.equal(missionSetting(battles[2], 3), battles[2].setting);
+});
+
+// a parked ship's box, as shares of its length (measured from the models:
+// fitModel makes the largest side the length)
+const BOX_SHARE = {
+    ISD: [0.656, 0.297, 1], FRIGATE: [0.243, 0.557, 1], LIGHT_CRUISER: [0.446, 0.217, 1],
+    CORVETTE: [0.323, 0.216, 1], PLATFORM: [1, 0.418, 0.932], SHUTTLE: [0.726, 1, 0.844],
+    // (the X-wing with its S-foils open)
+    X_WING: [0.906, 0.4, 1], Y_WING: [0.49, 0.143, 1], TRANSPORT: [0.307, 0.202, 1], FREIGHTER: [0.638, 0.287, 1], LITE_FREIGHTER: [1, 0.283, 0.624],
+};
+
+// how far a point is outside a parked ship's box (negative: inside it)
+function clearance(point, station) {
+    const length = station.length || LENGTHS[station.model];
+    const half = BOX_SHARE[station.model].map(share => share * length / 2);
+    const local = point.clone().sub(new THREE.Vector3(...station.at))
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(station.heading || 0));
+    const out = [local.x, local.y, local.z].map((v, i) => Math.abs(v) - half[i]);
+    const outside = Math.hypot(...out.map(v => Math.max(v, 0)));
+    return outside > 0 ? outside : Math.max(...out);
+}
+
+test('in the missions\' own scenes, no patrol flies through a ship on station (its wingmen neither)', () => {
+    for (const battle of battles) {
+        battle.missions.filter(mission => mission.setting).forEach(mission => {
+            const { ships } = mission.setting;
+            const stations = ships.filter(ship => !['patrol', 'ferry'].includes(ship.behaviour));
+            ships.filter(ship => ship.behaviour === 'patrol').forEach(entry => {
+                const length = entry.length || LENGTHS[entry.model];
+                const patrol = { ...patrolRoute(entry), spacing: length * 1.6 };
+                const vee = Array.from({ length: entry.count || 3 }, () => new THREE.Object3D());
+                for (let i = 0; i < 400; i++) {
+                    poseFormation(vee, patrol, i / 400);
+                    vee.forEach(ship => stations.forEach(station => {
+                        // room for the fighter itself, and the station's easing to and fro
+                        const room = clearance(ship.position, station) - length / 2 - (station.length || LENGTHS[station.model]) * 0.03;
+                        assert.ok(room > 2, `${mission.title}: a ${entry.model} through the ${station.model} (${room.toFixed(1)})`);
+                    }));
+                }
+            });
+        });
     }
 });
 
@@ -353,4 +427,172 @@ test('Star Destroyers have a glow on each of their seven engines, on the stern',
     halos.forEach(halo => assert.equal(halo.material.opacity, 0));
     const one = await craft('CORVETTE', 45);
     assert.equal(addEngines(one, 'CORVETTE').length, 2);
+});
+
+test('a ferry shuttle lowers out of the hangar wings up, flies across wings down, lands wings up, waits, and rises back in', () => {
+    // its two ships, turned and placed: its points are in their own frames
+    const isd = new THREE.Object3D(), platform = new THREE.Object3D();
+    isd.position.set(-25, -8, -40); isd.rotation.y = -0.5;
+    platform.position.set(110, 0, -230); platform.rotation.y = 0.3;
+    [isd, platform].forEach(ship => ship.updateMatrixWorld());
+    const named = { ISD: isd, PLATFORM: platform };
+    const ship = new THREE.Group();
+    const wings = [];
+    ship.userData.wings = share => wings.push(share);
+    const entry = { model: 'SHUTTLE', behaviour: 'ferry', wait: 4,
+        from: { ship: 'ISD', bay: [12, -5, 15], drop: 20, out: [55, -24, 10] },
+        to: { ship: 'PLATFORM', pad: [0, 8.5, 28], above: 12 } };
+    const ferry = createFerry(entry, ship, name => named[name]);
+    const world = (host, point) => host.localToWorld(new THREE.Vector3(...point));
+    const bay = world(isd, [12, -5, 15]), drop = world(isd, [12, -25, 15]), pad = world(platform, [0, 8.5, 28]);
+
+    const seen = [];
+    let waited = 0, landed = null, yaw = null, fastest = 0;
+    for (let i = 0; i < 60 * 120; i++) {
+        ferry.update(1 / 60);
+        const part = ferry.part;
+        // it comes out facing the Star Destroyer's way and turns smoothly from there, never snaps
+        if (yaw === null) assert.ok(Math.abs(ship.rotation.y - isd.rotation.y) < 1e-6);
+        else fastest = Math.max(fastest, Math.abs(Math.atan2(Math.sin(ship.rotation.y - yaw), Math.cos(ship.rotation.y - yaw))) * 60);
+        yaw = ship.rotation.y;
+        if (seen[seen.length - 1] !== part) seen.push(part);
+        if (part === 'wait') { waited += 1 / 60; landed = landed || ship.position.distanceTo(pad); }
+        if (part === 'wingsDown') assert.ok(ship.position.distanceTo(drop) < 1e-6, 'it hovers below the hangar');
+        // its engines are out while it is in the hangar or going in or out: they glow through the hull
+        assert.equal(ferry.lit(), !['lower', 'rise', 'inside'].includes(part));
+        if (part === 'inside') assert.equal(ship.visible, false);
+        else assert.equal(ship.visible, true);
+        if (seen.length > 10) break;
+    }
+    assert.deepEqual(seen.slice(0, 11),
+        ['lower', 'wingsDown', 'out', 'land', 'wait', 'lift', 'back', 'wingsUp', 'rise', 'inside', 'lower']);
+    assert.ok(landed < 0.05, 'it sits on the pad');
+    assert.ok(fastest <= 0.5 + 1e-6, `it turns at most 0.5 rad/s (${fastest.toFixed(2)})`);
+    assert.ok(Math.abs(waited - 4) < 0.1, `it waits 4 s (${waited.toFixed(2)})`);
+    // from the hangar's mouth it starts again inside
+    ferry.update(0);
+    assert.ok(ship.position.distanceTo(bay) < 0.5);
+    // wings: up coming out, down across, up again to land
+    assert.equal(wings[0], 0);
+    assert.ok(wings.includes(1));
+    assert.ok(wings.every(share => share >= 0 && share <= 1));
+});
+
+test('a ferry shuttle keeps with its ships as they drift, and never jumps (on the way back, say)', () => {
+    const isd = new THREE.Object3D(), platform = new THREE.Object3D();
+    isd.rotation.y = -0.5; platform.rotation.y = 0.3;
+    // both drifting, faster than the battle scenes' ships ease to and fro
+    const drift = seconds => {
+        isd.position.set(-25 + Math.sin(seconds * 0.3) * 8, -8, -40 + Math.cos(seconds * 0.2) * 6);
+        platform.position.set(110 + Math.sin(seconds * 0.25) * 6, 0, -230);
+        [isd, platform].forEach(ship => ship.updateMatrixWorld());
+    };
+    drift(0);
+    const named = { ISD: isd, PLATFORM: platform };
+    const ship = new THREE.Group();
+    const ferry = createFerry({ model: 'SHUTTLE', behaviour: 'ferry',
+        from: { ship: 'ISD', bay: [0, -5, 24], drop: 22, out: [55, -26, 14] },
+        to: { ship: 'PLATFORM', pad: [0, 8.5, 28] } }, ship, name => named[name]);
+    let last = null, biggest = 0, laps = 0, part = ferry.part;
+    for (let i = 1; i < 60 * 240 && laps < 2; i++) {
+        drift(i / 60);
+        ferry.update(1 / 60);
+        if (ferry.part !== part && ferry.part === 'lower') laps++;
+        part = ferry.part;
+        if (last && part !== 'inside') biggest = Math.max(biggest, ship.position.distanceTo(last));
+        last = part === 'inside' ? null : ship.position.clone();
+    }
+    assert.equal(laps, 2);
+    // flying across at most 1.5 times its 18 a second (eased in and out): 0.45 a step
+    assert.ok(biggest < 0.6, `it moved ${biggest.toFixed(2)} in one step`);
+});
+
+test('the academy\'s scenes: rings along the course facing the way it goes, the next one lit; drones dark; chasers behind the chased', async () => {
+    const patrol = patrolRoute({ route: [[0, 0, 0], [100, 0, 0], [100, 0, -100], [0, 0, -100]] });
+    const rings = trainingRings(patrol, { count: 4, radius: 8 });
+    assert.equal(rings.length, 4);
+    rings.forEach(({ ring, share }) => {
+        assert.ok(ring.position.distanceTo(patrolPoint(patrol, share)) < 1e-6, 'on the route');
+        const along = patrolPoint(patrol, share + 0.01).sub(patrolPoint(patrol, share)).normalize();
+        const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(ring.quaternion);
+        assert.ok(Math.abs(facing.dot(along)) > 0.95, 'facing along it');
+    });
+    // the one the leader comes to next is the bright one
+    assert.equal(lightRings(rings, 0.3), rings[1]);
+    assert.ok(rings[1].ring.material.opacity > rings[0].ring.material.opacity);
+    assert.equal(lightRings(rings, 0.95), rings[0]);   // round again
+
+    // each prologue mission has its own scene; the drones' engines are dark
+    const prologue = battles.find(battle => battle.prologue);
+    prologue.missions.forEach(mission => assert.ok(mission.setting, mission.title));
+    const gunnery = buildBattleScene({ ...prologue.setting, ...prologue.missions[1].setting });
+    await gunnery.ready;
+    const drones = gunnery.stations.filter(({ ship }) => ship.name === 'X_WING');
+    assert.equal(drones.length, 3);
+    drones.forEach(({ ship }) => assert.equal(ship.getObjectByName('ENGINE'), undefined));
+    // the exam: the X-wings are a little ahead of the TIEs on the same loop
+    const exam = buildBattleScene({ ...prologue.setting, ...prologue.missions[5].setting });
+    await exam.ready;
+    const [xwings, ties] = exam.patrols;
+    assert.ok(xwings.start > ties.start && xwings.start - ties.start < 0.2);
+    assert.equal(exam.scene.getObjectByName('RINGS'), undefined);
+    const course = buildBattleScene({ ...prologue.setting, ...prologue.missions[0].setting });
+    await course.ready;
+    assert.ok(course.scene.getObjectByName('RINGS'));
+});
+
+test('cadets fire bursts of bolts only at the drones ahead of them, and the bolts end at the drone', () => {
+    const scene = new THREE.Scene();
+    const gunfire = createGunfire(scene, () => 0);
+    const cadet = new THREE.Object3D();                   // nose (-Z) toward the drone
+    const ahead = new THREE.Object3D(); ahead.position.set(0, 0, -80);
+    const behind = new THREE.Object3D(); behind.position.set(0, 0, 80);
+    let shots = 0;
+    for (let i = 0; i < 60 * 3; i++) {
+        const before = gunfire.bolts.filter(b => b.mesh.visible).length;
+        gunfire.update(1 / 60, i / 60, [cadet], [behind]); gunfire.move(1 / 60);
+        shots += gunfire.bolts.filter(b => b.mesh.visible).length - before;
+    }
+    assert.equal(gunfire.bolts.length, 0, 'none at a drone behind');
+    const fired = [];
+    for (let i = 0; i < 60 * 3; i++) {
+        gunfire.update(1 / 60, 10 + i / 60, [cadet], [ahead, behind]); gunfire.move(1 / 60);
+        gunfire.bolts.forEach(b => { if (b.mesh.visible && !fired.includes(b)) fired.push(b); });
+    }
+    assert.ok(gunfire.bolts.length >= 3, 'a burst');
+    gunfire.bolts.forEach(b => assert.ok(b.way.z < -0.99, 'toward the drone ahead'));
+    // with nothing more to shoot at, every bolt reaches the drone and goes out
+    for (let i = 0; i < 60; i++) gunfire.move(1 / 60);
+    assert.ok(gunfire.bolts.every(b => !b.mesh.visible));
+});
+
+test('a sprint\'s rings sit on its route at the points given, in order along it', () => {
+    const patrol = patrolRoute({ route: [[0, 0, 0], [0, 0, -100], [0, 0, -200], [100, 0, -200], [100, 0, 0]] });
+    const rings = trainingRings(patrol, { radius: 5, at: [[0, 0, -150], [0, 0, -50]] });
+    assert.equal(rings.length, 2);
+    assert.ok(rings[0].share < rings[1].share);
+    assert.ok(rings[0].ring.position.distanceTo(new THREE.Vector3(0, 0, -50)) < 6);   // (the closed curve bows out a little)
+    assert.ok(rings[1].ring.position.distanceTo(new THREE.Vector3(0, 0, -150)) < 6);
+});
+
+test('on the bomber range the bombers torpedo the hulk only, and in the exam the cadets fire at the X-wings', async () => {
+    const prologue = battles.find(battle => battle.prologue);
+    const range = buildBattleScene({ ...prologue.setting, ...prologue.missions[3].setting });
+    await range.ready;
+    const hulk = range.stations.find(({ ship }) => ship.name === 'FREIGHTER').ship;
+    const struck = [];
+    for (let i = 0; i < 60 * 60; i++) {
+        range.update(1 / 60);
+        // (a flash is a step old once its first step is done)
+        range.gunfire.flashes.forEach(f => { if (f.sprite.visible && f.age <= 1 / 60 + 1e-9) struck.push(f.sprite.position.clone()); });
+    }
+    assert.ok(range.gunfire.bolts.length > 0, 'torpedoes launched');
+    assert.ok(range.gunfire.bolts.every(b => b.weapon === 'torpedo'), 'no lasers');
+    assert.ok(struck.length > 0, 'and struck');
+    struck.forEach(at => assert.ok(at.distanceTo(hulk.position) < 30, 'at the hulk, never a drone'));
+
+    const exam = buildBattleScene({ ...prologue.setting, ...prologue.missions[5].setting });
+    await exam.ready;
+    for (let i = 0; i < 60 * 40; i++) exam.update(1 / 60);
+    assert.ok(exam.gunfire.bolts.length > 0 && exam.gunfire.bolts.every(b => b.weapon === 'laser'));
 });

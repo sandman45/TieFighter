@@ -35,6 +35,16 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
 
     function bringIn({ ship, config }, index) {
         if (!(ship.hull > 0)) return;
+        // near: { target, distance } comes out that far from a craft that
+        // moves about (Counter-Attack's Thor, to the bomber it rearms), on
+        // the side of its own position
+        const near = config.arrival.near;
+        const other = near && scene && scene.children.find(child => child.designation === near.target);
+        if (other) {
+            const centre = boxOf(other).getCenter(new THREE.Vector3());
+            const away = ship.position.clone().sub(centre).setLength(near.distance || 400);
+            ship.position.copy(centre).add(away);
+        }
         faceToward(ship, pointOf(config.arrival.toward, ship));
         // fighters keep flying when they come out; big ships brake to their cruise
         const speed = perSecond((config.speed || 0) * (config.arrival.throttle === undefined ? 1 : config.arrival.throttle));

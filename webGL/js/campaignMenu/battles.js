@@ -5,8 +5,22 @@
 //
 // place: the battle's location, where the original names one.
 // system: where the battle sits on the galaxy map (GalaxyMap.js), and its colour.
-// setting: the scene behind its mission list (battleScene.js describes it).
+// setting: the scene behind its mission list (battleScene.js describes it); a
+//   mission may have its own, whose ships stand in for the battle's (missionSetting).
 // prologue: comes before Battle 1 and has no battle number (the flight academy).
+
+// the academy's station, in each of the prologue's scenes
+const ACADEMY = { model: 'PLATFORM', at: [-30, 0, -60], heading: 20 };
+// the combat exam's dogfight: X-wings, and cadets after them on the same loop
+const EXAM_LOOP = [
+    [10, 42, 70], [60, 36, 15], [98, 40, -65], [80, 52, -125], [30, 58, -115],
+    [-5, 52, -40], [-25, 46, 35],
+];
+// target practice: cadets' passes at the drones, and round over the station
+const DRONE_PASSES = [
+    [-20, 34, 80], [25, 32, 25], [72, 18, -22], [105, 30, -75], [85, 48, -125],
+    [25, 54, -110], [-10, 50, -40], [-45, 42, 40],
+];
 
 const battles = [
     {
@@ -21,18 +35,84 @@ const battles = [
             sun: { color: 0xfff0d8, direction: [0.8, 0.6, 0.4] },
             planet: { color: 0xc2703a, accent: 0xe8b070, radius: 300, at: [120, -330, -520], atmosphere: 0xffb070 },
             ships: [
-                { model: 'PLATFORM', at: [-30, 0, -60], heading: 20 },
-                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 30, around: [-30, 12, -60], radius: 120 },
-                { model: 'TIE_BOMBER', behaviour: 'patrol', count: 2, speed: 22, around: [40, 40, -200], radius: 90 },
+                ACADEMY,
+                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 45, around: [-30, 12, -60], radius: 120 },
+                { model: 'TIE_BOMBER', behaviour: 'patrol', count: 2, speed: 33, around: [40, 40, -200], radius: 90 },
             ],
         },
         missions: [
-            { title: 'Flight Course', craft: 'TIE FIGHTER', key: 'missionAcademyCourse' },
-            { title: 'Target Practice', craft: 'TIE FIGHTER', key: 'missionAcademyGunnery' },
-            { title: 'Power Management', craft: 'TIE FIGHTER', key: 'missionAcademyPower' },
-            { title: 'Warheads', craft: 'TIE BOMBER', key: 'missionAcademyWarheads' },
-            { title: 'Inspect and Dock', craft: 'TIE FIGHTER', key: 'missionAcademyInspection' },
-            { title: 'Combat Exam', craft: 'TIE FIGHTER', key: 'missionAcademyExam' },
+            { title: 'Flight Course', craft: 'TIE FIGHTER', key: 'missionAcademyCourse',
+                setting: {   // a cadet flying the ring course round the station
+                    ships: [
+                        ACADEMY,
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 1, speed: 45, rings: { count: 7, radius: 8 }, route: [
+                            [40, 10, 40], [95, 22, -60], [115, 36, -180], [45, 46, -265], [-60, 36, -225],
+                            [-130, 22, -130], [-110, 12, 10], [-30, 6, 45],
+                        ] },
+                    ],
+                } },
+            { title: 'Target Practice', craft: 'TIE FIGHTER', key: 'missionAcademyGunnery',
+                setting: {   // target drones (X-wings), three hanging still and two moving, cadets making passes and firing
+                    ships: [
+                        ACADEMY,
+                        { model: 'X_WING', at: [40, 12, -32], heading: 150, length: 8, engines: false },
+                        { model: 'X_WING', at: [82, 32, -50], heading: 200, length: 8, engines: false },
+                        { model: 'X_WING', at: [50, 42, -88], heading: 120, length: 8, engines: false },
+                        // the moving drones, each slowly round a loop of its own
+                        { model: 'X_WING', behaviour: 'patrol', count: 1, speed: 12, length: 8, around: [132, 62, -160], radius: 22 },
+                        { model: 'X_WING', behaviour: 'patrol', count: 1, speed: 12, length: 8, start: 0.5, around: [70, 78, -185], radius: 22 },
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 2, speed: 40, length: 6, route: DRONE_PASSES, fires: ['X_WING'] },
+                    ],
+                } },
+            { title: 'Power Management', craft: 'TIE FIGHTER', key: 'missionAcademyPower',
+                setting: {   // the sprint: lasers to 0, a cadet racing down a straight line of rings, round wide and again
+                    ships: [
+                        ACADEMY,
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 1, speed: 85, length: 5,
+                            rings: { radius: 7, at: [[19.8, 24.4, 37], [36, 28.4, -18], [52.3, 32.4, -73], [68.5, 36.4, -128]] },
+                            route: [
+                                [10, 22, 70], [31.5, 27.3, -2.6], [53.5, 32.7, -77.4], [75, 38, -150], [80, 46, -220],
+                                [10, 52, -250], [-100, 50, -210], [-155, 40, -90], [-120, 30, 30], [-50, 22, 85],
+                            ] },
+                    ],
+                } },
+            { title: 'Warheads', craft: 'TIE BOMBER', key: 'missionAcademyWarheads',
+                setting: {   // the bomber range: Y-wing drones and the old hulk, bombers making their run
+                    ships: [
+                        ACADEMY,
+                        { model: 'Y_WING', at: [50, 22, -15], heading: 160, length: 9, engines: false },
+                        { model: 'Y_WING', at: [88, 32, -55], heading: 210, length: 9, engines: false },
+                        { model: 'Y_WING', at: [52, 44, -92], heading: 120, length: 9, engines: false },
+                        { model: 'FREIGHTER', at: [130, 20, -175], heading: -10, length: 45, engines: false },
+                        // torpedoes at the hulk only, never the drones
+                        { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, speed: 33, length: 6, fires: { at: ['FREIGHTER'], weapon: 'torpedo' }, route: [
+                            [-10, 34, 90], [30, 40, 25], [72, 42, -30], [110, 46, -100], [175, 45, -200],
+                            [150, 28, -270], [40, 14, -250], [-80, 18, -180], [-130, 24, -60], [-70, 30, 60],
+                        ] },
+                    ],
+                } },
+            { title: 'Inspect and Dock', craft: 'TIE FIGHTER', key: 'missionAcademyInspection',
+                setting: {   // the impounded craft at odd angles, a cadet flying round them to inspect each
+                    ships: [
+                        ACADEMY,
+                        { model: 'TRANSPORT', at: [50, 18, -15], heading: 140 },
+                        { model: 'TRANSPORT', at: [100, 28, -75], heading: 35 },
+                        { model: 'LITE_FREIGHTER', at: [48, 44, -105], heading: 210, length: 14 },
+                        { model: 'FREIGHTER', at: [150, 62, -230], heading: 155, length: 40 },
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 1, speed: 30, length: 6, route: [
+                            [-20, 40, 75], [35, 36, 15], [80, 44, -35], [125, 48, -110], [70, 58, -140],
+                            [10, 52, -95], [-60, 46, -5],
+                        ] },
+                    ],
+                } },
+            { title: 'Combat Exam', craft: 'TIE FIGHTER', key: 'missionAcademyExam',
+                setting: {   // the exam's simulated X-wings, cadets on their tails
+                    ships: [
+                        ACADEMY,
+                        { model: 'X_WING', behaviour: 'patrol', count: 3, speed: 45, length: 6, start: 0.07, route: EXAM_LOOP },
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 45, length: 6, start: 0, route: EXAM_LOOP, fires: ['X_WING'] },
+                    ],
+                } },
         ],
     },
     {
@@ -48,20 +128,107 @@ const battles = [
                 // fleeing Hoth: noses away from the planet, engines toward it
                 { model: 'TRANSPORT', at: [120, 30, -260], heading: -110 },
                 { model: 'TRANSPORT', at: [150, 18, -300], heading: -110 },
-                // out past the transports, round behind them and back under the Star Destroyer
-                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 34, route: [
-                    [-20, 14, 70], [40, 22, -30], [105, 40, -190], [175, 36, -290], [185, 14, -345],
-                    [120, 0, -320], [65, -22, -170], [10, -40, -45], [-45, -22, 45],
+                // out to the transports, round just behind them and back under the
+                // Star Destroyer (kept left of the mission list)
+                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 50, route: [
+                    [-20, 14, 70], [40, 22, -30], [90, 46, -190], [125, 52, -285], [130, 28, -350],
+                    [95, 0, -320], [55, -22, -170], [10, -40, -45], [-45, -22, 45],
                 ] },
             ],
         },
+        // each mission's own ships behind the list (the battle's sky and planet
+        // stay); Mission One's are the battle's. The Star Destroyer is in every one
         missions: [
             { title: 'Patrol Jump Point D-34', craft: 'TIE FIGHTER', key: 'missionOne' },
-            { title: 'Red Alert', craft: 'TIE FIGHTER', key: 'missionRedAlert' },
-            { title: 'Counter-Attack', craft: 'TIE BOMBER' },
-            { title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR' },
-            { title: 'Attack Rebel Lt. Cruiser', craft: 'ASSAULT GUNBOAT' },
-            { title: 'Destroy the Lulsla', craft: 'ASSAULT GUNBOAT' },
+            { title: 'Red Alert', craft: 'TIE FIGHTER', key: 'missionRedAlert',
+                setting: {   // Outpost D-34 in the distance, the Rebel corvettes at it, TIEs flying out to it
+                    ships: [
+                        { model: 'ISD', at: [-25, -8, -40], heading: -30 },
+                        { model: 'PLATFORM', at: [150, 10, -340], heading: 20 },
+                        // the Rebel corvettes standing off the outpost, in formation: both
+                        // heading for it, the second behind the first and off its side
+                        { model: 'CORVETTE', at: [10, 45, -520], heading: -147 },
+                        { model: 'CORVETTE', at: [-12, 35, -589], heading: -147 },
+                        // out under the Star Destroyer to the outpost, over it, round its far
+                        // side and back under the Star Destroyer (kept left of the mission list)
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 50, route: [
+                            [-40, -40, 50], [-10, -46, -60], [40, -24, -180], [75, 20, -230], [105, 58, -285], [140, 62, -360],
+                            [125, 50, -440], [60, 24, -410], [20, -8, -290], [-25, -34, -160],
+                        ] },
+                        { model: 'Y_WING', behaviour: 'patrol', count: 2, speed: 18, around: [150, 66, -340], radius: 85 },
+                    ],
+                } },
+            // COMING SOON until it has been flown and checked: its mission is built
+            // (battle1.js, missionCounterAttack); give it back key: 'missionCounterAttack' to open it
+            { title: 'Counter-Attack', craft: 'TIE BOMBER',
+                setting: {   // a TIE Bomber squadron on its way, FRG Fogger in the distance
+                    ships: [
+                        { model: 'ISD', at: [-25, -8, -40], heading: -30 },
+                        { model: 'FRIGATE', at: [165, 20, -330], heading: -60 },
+                        // the first flight keeps to the Star Destroyer's starboard side, out over
+                        // Fogger, turning back past it, then home off the right of the screen
+                        // to turn round out of sight; the second flies under it
+                        { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, speed: 40, route: [
+                            [175, 28, 130], [95, 30, 50], [120, 36, -130], [150, 50, -230], [200, 62, -320],
+                            [245, 50, -380], [230, 25, -440], [160, 10, -430], [100, 0, -300], [100, 6, -150], [150, 16, 0], [215, 24, 110],
+                        ] },
+                        { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, speed: 40, route: [
+                            // in low past the camera, under the Star Destroyer's keel, out round
+                            // Fogger's far end and back under it
+                            [-40, -30, 95], [-35, -44, 10], [-20, -48, -90], [40, -32, -210], [130, -14, -330],
+                            [210, -8, -420], [250, 0, -350], [190, -16, -240], [100, -34, -130], [20, -46, -30], [-30, -40, 60],
+                        ] },
+                    ],
+                } },
+            { title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR',
+                setting: {   // the outpost nearer, in Rebel hands: X-wings about it, an escort shuttle, Interceptors going in
+                    ships: [
+                        { model: 'ISD', at: [-25, -8, -40], heading: -30 },
+                        { model: 'PLATFORM', at: [110, 0, -230], heading: -15 },
+                        // a shuttle down out of the Star Destroyer's hangar to the station's
+                        // pad and back (points in each ship's own frame: the hangar on the keel,
+                        // where the hull is thick enough to hide it; the pad is the arm toward us)
+                        { model: 'SHUTTLE', behaviour: 'ferry', wait: 4,
+                            from: { ship: 'ISD', bay: [0, -5, 24], drop: 22, out: [55, -26, 14] },
+                            to: { ship: 'PLATFORM', pad: [0, 8.5, 28], above: 12 } },
+                        { model: 'X_WING', behaviour: 'patrol', count: 2, speed: 22, around: [110, 48, -230], radius: 90 },
+                        // out under the Star Destroyer to the station, over it,
+                        // round its far side and back under the Star Destroyer
+                        { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 58, route: [
+                            [-40, -40, 50], [-10, -46, -60], [45, -30, -120], [62, 32, -160], [88, 58, -215],
+                            [125, 56, -290], [100, 45, -345], [40, 20, -320], [0, -10, -240], [-30, -34, -130],
+                        ] },
+                    ],
+                } },
+            { title: 'Attack Rebel Lt. Cruiser', craft: 'ASSAULT GUNBOAT',
+                setting: {   // the Rebel light cruiser (the Arquitens model) and its fighter screen; gunboats going in
+                    ships: [
+                        { model: 'ISD', at: [-25, -8, -40], heading: -30 },
+                        { model: 'LIGHT_CRUISER', at: [170, 15, -350], heading: 120 },
+                        { model: 'A_WING', behaviour: 'patrol', count: 2, speed: 30, around: [170, 30, -350], radius: 85 },
+                        { model: 'B_WING', behaviour: 'patrol', count: 2, speed: 18, around: [170, -20, -350], radius: 70 },
+                        // out under the Star Destroyer to the cruiser, over it, round its far
+                        // side and back under the Star Destroyer
+                        { model: 'GUN_BOAT', behaviour: 'patrol', count: 3, speed: 42, route: [
+                            [-40, -40, 50], [-10, -46, -60], [40, -24, -180], [85, 20, -240], [125, 55, -310],
+                            [175, 58, -400], [140, 50, -460], [70, 24, -430], [25, -8, -300], [-25, -34, -160],
+                        ] },
+                    ],
+                } },
+            { title: 'Destroy the Lulsla', craft: 'ASSAULT GUNBOAT',
+                setting: {   // the Lulsla, a light cruiser, trying to get away, her last fighters, gunboats after her
+                    ships: [
+                        { model: 'ISD', at: [-25, -8, -40], heading: -30 },
+                        { model: 'LIGHT_CRUISER', at: [210, 5, -420], heading: -100 },
+                        { model: 'X_WING', behaviour: 'patrol', count: 2, speed: 24, around: [210, 40, -420], radius: 80 },
+                        // out under the Star Destroyer to the Lulsla, over her, round her far
+                        // side and back under the Star Destroyer
+                        { model: 'GUN_BOAT', behaviour: 'patrol', count: 3, speed: 42, route: [
+                            [-40, -40, 50], [-10, -46, -60], [50, -24, -200], [110, 20, -290], [165, 55, -370],
+                            [215, 58, -470], [175, 50, -530], [95, 24, -500], [35, -8, -340], [-25, -34, -170],
+                        ] },
+                    ],
+                } },
         ],
     },
     {
@@ -75,7 +242,7 @@ const battles = [
             ships: [
                 { model: 'ISD', at: [-30, -10, -60], heading: -15 },
                 { model: 'CORVETTE', at: [80, 20, -150], heading: 120 },
-                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, around: [0, 15, 45], radius: 50 },
+                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 40, around: [0, 15, 45], radius: 50 },
             ],
         },
         missions: [
@@ -97,7 +264,7 @@ const battles = [
             ships: [
                 { model: 'PLATFORM', at: [-20, -5, -40], heading: 20 },
                 { model: 'FREIGHTER', at: [90, 25, -120], heading: 80 },
-                { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, around: [0, 10, 50], radius: 55 },
+                { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, speed: 40, around: [0, 10, 50], radius: 55 },
             ],
         },
         missions: [
@@ -121,7 +288,7 @@ const battles = [
                 { model: 'CORVETTE', at: [-30, 0, -40], heading: -40 },
                 { model: 'FREIGHTER', at: [70, 10, -110], heading: 60 },
                 { model: 'LITE_FREIGHTER', at: [40, 30, -20], heading: 100 },
-                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, around: [10, 10, 45], radius: 50 },
+                { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 40, around: [10, 10, 45], radius: 50 },
             ],
         },
         missions: [
@@ -164,7 +331,7 @@ const battles = [
             ships: [
                 { model: 'PLATFORM', at: [-25, -5, -50], heading: -10 },
                 { model: 'TRANSPORT', at: [80, 25, -130], heading: 100 },
-                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, around: [0, 12, 45], radius: 50 },
+                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, speed: 40, around: [0, 12, 45], radius: 50 },
             ],
         },
         missions: [
@@ -185,7 +352,7 @@ const battles = [
             ships: [
                 { model: 'ISD', at: [-40, -10, -50], heading: -50 },
                 { model: 'ISD', at: [160, 30, -420], heading: 130 },
-                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, around: [10, 12, 45], radius: 55 },
+                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, speed: 40, around: [10, 12, 45], radius: 55 },
             ],
         },
         missions: [
@@ -207,7 +374,7 @@ const battles = [
             ships: [
                 { model: 'PLATFORM', at: [-20, -5, -50], heading: 30 },
                 { model: 'FREIGHTER', at: [-120, 30, -200], heading: -70 },
-                { model: 'TIE_DEFENDER', behaviour: 'patrol', count: 3, around: [10, 10, 45], radius: 55 },
+                { model: 'TIE_DEFENDER', behaviour: 'patrol', count: 3, speed: 40, around: [10, 10, 45], radius: 55 },
             ],
         },
         missions: [
@@ -230,7 +397,7 @@ const battles = [
             ships: [
                 { model: 'PLATFORM', at: [-15, -5, -50], heading: -20 },
                 { model: 'CORVETTE', at: [90, 20, -140], heading: 110 },
-                { model: 'TIE_DEFENDER', behaviour: 'patrol', count: 3, around: [0, 12, 45], radius: 50 },
+                { model: 'TIE_DEFENDER', behaviour: 'patrol', count: 3, speed: 40, around: [0, 12, 45], radius: 50 },
             ],
         },
         missions: [
@@ -277,7 +444,7 @@ const battles = [
                 { model: 'ISD', at: [-30, -10, -60], heading: -25 },
                 { model: 'FREIGHTER', at: [90, 20, -150], heading: 95 },
                 { model: 'FREIGHTER', at: [130, 30, -210], heading: 95 },
-                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, around: [0, 12, 45], radius: 50 },
+                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 40, around: [0, 12, 45], radius: 50 },
             ],
         },
         missions: [
@@ -325,7 +492,7 @@ const battles = [
             ships: [
                 { model: 'ISD', at: [-30, -10, -60], heading: -35 },
                 { model: 'CORVETTE', at: [90, 25, -140], heading: 120 },
-                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, around: [10, 12, 45], radius: 55 },
+                { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, speed: 40, around: [10, 12, 45], radius: 55 },
             ],
         },
         missions: [
@@ -373,4 +540,11 @@ export default battles;
 // the battle a playable mission belongs to, by its campaign.js key
 export function battleOfMission(key) {
     return battles.find(battle => battle.missions.some(mission => mission.key === key)) || null;
+}
+
+// the scene behind a battle's mission list with one of its missions picked:
+// the battle's setting, with the mission's own ships if it has them
+export function missionSetting(battle, missionIndex) {
+    const mission = battle.missions[missionIndex];
+    return mission && mission.setting ? { ...battle.setting, ...mission.setting } : battle.setting;
 }
