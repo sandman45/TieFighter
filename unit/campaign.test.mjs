@@ -98,6 +98,8 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.COMING_SOON);
     assert.equal(battleState(battles, 1, ['missionOne']), STATE.AVAILABLE);
     assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert']), STATE.COMPLETED);
+    // and the campaign then opens on Battle 1, not back at the academy
+    assert.equal(currentBattleIndex(battles, [...ACADEMY, 'missionOne', 'missionRedAlert']), 1);
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {

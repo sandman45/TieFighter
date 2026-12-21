@@ -42,11 +42,12 @@ export function missionState(battles, battleIndex, missionIndex, completed = [])
     return battleOpen && previousDone ? STATE.AVAILABLE : STATE.LOCKED;
 }
 
-// the battle to show first: the furthest one the pilot can fly
+// the battle to show first: the furthest one the pilot has reached
 export function currentBattleIndex(battles, completed = []) {
     let current = 0;
     battles.forEach((battle, index) => {
-        if (battleState(battles, index, completed) === STATE.AVAILABLE) current = index;
+        // the latest battle reached: open, or done when nothing past it is open yet
+        if ([STATE.AVAILABLE, STATE.COMPLETED].includes(battleState(battles, index, completed))) current = index;
     });
     return current;
 }
