@@ -83,9 +83,11 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 - **Q / E** — roll
 - **T / Y** — next / previous target
 - **R** — target the ship nearest the centre of your view
+- **I** — target the nearest warhead homing on you (else the nearest enemy one)
 - **F9 / F10** — laser / shield power (0–4, as in the original: above 2
   recharges, below drains, and each step costs or gives speed)
 - **G** — dock (when near a friendly ship that accepts docking)
+- **F8** — the flight tuning panel, once Settings → FLIGHT TUNING is on
 - **Esc** — pause menu
 
 ### Testing
@@ -137,6 +139,9 @@ The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star W
 
 ## More docs
 
+- [`RULES.md`](RULES.md) — the game's rules: craft stats, power, damage,
+  warheads, the computer pilots and their skill, maps and handling, with
+  where each number comes from.
 - [`server/README.md`](server/README.md) — deployment notes for the
   Node server.
 - [`infra/README.md`](infra/README.md) — Terraform-managed AWS deployment
