@@ -10,6 +10,7 @@ How the game's craft, weapons, power and computer pilots work, and where each ru
 | Durability | the original's hull and shield numbers ÷ 10 (TIE hull 1000 → 100) |
 | Speed | the original's speed × 0.6 / 225 per step; the game runs 90 steps a second (60 × pace 1.5), so a TIE at top speed does 54 units/s. MGLT = original speed ÷ 2.25 |
 | Time | the original's "second" is 236 ticks of its 250 Hz clock, 0.944 real seconds; every time here is converted to real seconds |
+| Map | 5000 across and 3000 high (2500 out each way from the middle, 1500 up and down) unless a mission sets its own: Battle 1's missions after the first are 7000 across. Over a planet (the academy flies over Montross) the height limit stops 100 short of it, so nobody can fly into it: 1700 high there. Ships start, and fly their routes, at least 500 from any edge **(ours)** |
 
 The code for all of this is in `webGL/js/data/shipStats.js`, `warheadStats.js` and `handling.js`.
 

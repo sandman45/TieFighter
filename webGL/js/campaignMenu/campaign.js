@@ -1,9 +1,10 @@
 import { withShipStats, applyShipStats } from "../data/shipStats.js";
 import academy from "./academy.js";
-import battle1 from "./battle1.js";
+import battle1, { HOTH } from "./battle1.js";
 
 const campaign = {
     missionOne: {
+        backdrop: HOTH,
         active: true,
         type: "CAMPAIGN",
         menuName: "Mission One",
@@ -143,6 +144,24 @@ const campaign = {
             autoForward: false,
             faction: "IMPERIAL"
         },
+        // the radio (MissionMessages), on top of what the AI and convoy already
+        // call out (Y-wings and X-wings detected, the convoy inbound, Gold
+        // Leader down, the shuttle home); in the original's voice
+        messages: [
+            { text: "TIE Fighter Alpha 1, hold the checkpoint at Outpost D-34", when: { at: 3 } },
+            { text: "Alpha 2 and Alpha 3, fly on your leader", when: { at: 8 } },
+            { text: "The ISD Victorious is under attack! Stop those Y-wings", when: { attacked: ["VICTORIOUS"] } },
+            { text: "Gold Squadron has taken heavy losses", when: { destroyed: ["GOLD_LEADER", "GOLD_TWO", "GOLD_THREE"], count: 2 } },
+            { text: "Freighters and transports requesting permission to pass through this sector", when: { arrived: ["TRANSPORT_A"], delay: 2 } },
+            { text: "Alpha 1, inspect the convoy for Rebel contraband", when: { arrived: ["TRANSPORT_A"], delay: 8 } },
+            { text: "Rebel sympathizers aboard! Shuttle Tyderian is launching to board the transport", when: { inspected: ["TRANSPORT_A"] } },
+            { text: "All TIE fighters, cover the Tyderian", when: { inspected: ["TRANSPORT_A"], delay: 6 } },
+            { text: "Shuttle Tyderian is under fire! Protect the shuttle", when: { attacked: ["TYDERIAN"] } },
+            { text: "Tyderian has docked with the transport. Boarding in progress", when: { boarding: ["TYDERIAN"] } },
+            { text: "Boarding complete. Tyderian is returning to the Victorious with the prisoners", when: { boarded: ["TYDERIAN"] } },
+            { text: "We've lost Alpha 2", when: { destroyed: ["ALPHA_TWO"] } },
+            { text: "We've lost Alpha 3", when: { destroyed: ["ALPHA_THREE"] } },
+        ],
         objectives: {
             destroyDesignations: ["GOLD_LEADER", "GOLD_TWO", "GOLD_THREE"],
             protectDesignations: ["VICTORIOUS", "TYDERIAN", "TRANSPORT_A"],
@@ -399,7 +418,7 @@ const campaign = {
             // (become visible/targetable) and immediately fly at TYDERIAN's
             // CURRENT live position — not a fixed point — falling back to the
             // player only once TYDERIAN's destroyed (InterceptorFSM).
-            // Keep well inside +/-1500 (floor.size is 3000x3000 — see Floor.js's
+            // Keep well inside the map (sceneConfig's floor.size — see Floor.js's
             // checkCollision): a spawn past that border is flagged as a
             // permanent "floor-border" collision, which silently blocks
             // the ship from ever moving, exactly like

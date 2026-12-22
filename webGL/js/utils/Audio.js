@@ -56,6 +56,37 @@ const AudioType = {
         url: "../assets/audio/fly-by-3.mp3",
         sound: null
     },
+    // other TIEs going past (the player's own engine is FLYBY): the TIE recordings
+    TIE_FLYBY1: {
+        name: "TIE_FLYBY1",
+        type: "SFX",
+        url: "../assets/audio/fly-by-2.mp3",
+        sound: null
+    },
+    TIE_FLYBY2: {
+        name: "TIE_FLYBY2",
+        type: "SFX",
+        url: "../assets/audio/fly-by-3.mp3",
+        sound: null
+    },
+    TIE_FLYBY3: {
+        name: "TIE_FLYBY3",
+        type: "SFX",
+        url: "../assets/audio/fly-by-4.mp3",
+        sound: null
+    },
+    TIE_FLYBY4: {
+        name: "TIE_FLYBY4",
+        type: "SFX",
+        url: "../assets/audio/fly-by-5.mp3",
+        sound: null
+    },
+    TIE_FLYBY5: {
+        name: "TIE_FLYBY5",
+        type: "SFX",
+        url: "../assets/audio/fly-by-6.mp3",
+        sound: null
+    },
     REBEL_FLYBY: {
         name: "REBEL_FLYBY",
         type: "SFX",
@@ -264,13 +295,18 @@ export function moveSound(sound, obj) {
 }
 
 const REBEL_FLYBYS = ["REBEL_FLYBY", "REBEL_FLYBY2", "REBEL_FLYBY3", "REBEL_FLYBY4", "REBEL_FLYBY5", "REBEL_FLYBY6"];
+const TIE_FLYBYS = ["TIE_FLYBY1", "TIE_FLYBY2", "TIE_FLYBY3", "TIE_FLYBY4", "TIE_FLYBY5"];
+// craft that scream as TIEs do, whoever flies them; the rest sound as X-wings
+export const TIE_CRAFT = ['TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER', 'TIE_ADVANCED', 'TIE_DEFENDER'];
 const FLYBY_REF_DISTANCE = 20;   // the camera sits about this far behind the player's ship
 
-// A rebel fighter going past: one of the recordings at random. Returns the sound,
-// for moveSound to keep with the ship, or null if none is free.
+// A fighter going past: one of its kind's recordings at random (a TIE's, or the
+// X-wing's for rebel craft). Returns the sound, for moveSound to keep with the
+// ship, or null if none is free.
 export function playFlyby(ship) {
     if (!audioReady) return null;
-    const free = REBEL_FLYBYS.map(type => AudioType[type]).filter(({ sound }) => sound && !sound.isPlaying);
+    const recordings = TIE_CRAFT.includes(ship.name) ? TIE_FLYBYS : REBEL_FLYBYS;
+    const free = recordings.map(type => AudioType[type]).filter(({ sound }) => sound && !sound.isPlaying);
     if (free.length === 0) return null;
     const entry = free[Math.floor(Math.random() * free.length)];
     play(entry, ship, FLYBY_REF_DISTANCE);

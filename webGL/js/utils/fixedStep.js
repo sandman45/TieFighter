@@ -37,7 +37,8 @@ export function createSmoothing() {
         show(objects, share) {
             objects.forEach(object => {
                 const was = before.get(object);
-                if (!was || was.position.distanceTo(object.position) > PLACED) return;
+                // (a backdrop, the skybox or a distant planet, is placed from the camera as drawn)
+                if (!was || object.userData.backdrop || was.position.distanceTo(object.position) > PLACED) return;
                 // the Euler angles are kept as they are: some ships are steered by adding to them
                 shown.push({ object, position: object.position.clone(), rotation: object.rotation.clone() });
                 const now = object.quaternion.clone();

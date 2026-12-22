@@ -185,3 +185,17 @@ test('flight tuning in Settings: off flies the standard handling, on brings back
     assert.deepEqual({ ...handling }, PRESETS.ORIGINAL);
     window.localStorage.removeItem('FLIGHT_TUNING');
 });
+
+test('smoothing leaves backdrops alone: what is placed from the camera as drawn keeps its place', () => {
+    const smoothing = createSmoothing();
+    const ship = new THREE.Object3D(), sky = new THREE.Object3D();
+    sky.userData.backdrop = true;
+    smoothing.remember([ship, sky]);
+    ship.position.set(10, 0, 0);
+    smoothing.show([ship, sky], 0.5);
+    sky.position.set(500, 0, 0);   // moved to the camera before the draw
+    assert.equal(ship.position.x, 5);
+    smoothing.restore();
+    assert.equal(ship.position.x, 10);
+    assert.equal(sky.position.x, 500);
+});

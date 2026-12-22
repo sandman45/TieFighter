@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 
 import Floor from "../../sceneSubjects/Floor.js";
+import { mapSize } from "../../utils/mapBounds.js";
 import CollisionManager from "../../controls/CollisionManager.js";
 import LaserCannons from "../../sceneSubjects/weapons/LaserCannons.js";
 import Warheads from "../../sceneSubjects/weapons/Warheads.js";
@@ -27,6 +28,8 @@ import MissionMessages from "./MissionMessages.js";
 import TrainingGates from "../../sceneSubjects/TrainingGates.js";
 import TrainingPanel from "../../HUD/trainingPanel.js";
 import { buildPlanet } from "../../campaignMenu/battleScene.js";
+import { glowTexture } from "../../utils/glow.js";
+import { flickerEngines } from "../../campaignMenu/backdropModels.js";
 
 import {parseConfiguration} from "../../utils/SceneConfigUtils.js";
 import globalConfiguration from "../../../sceneConfig.js";
@@ -37,6 +40,11 @@ import SettingsStore from "../../settings/SettingsStore.js";
 
 // how far the cameras draw: past the biggest map's corner from its middle
 const FAR_PLANE = 6000;
+// a mission's sun, unless its backdrop has its own (the way the old light was)
+const SUN = { color: 0xffffff, direction: [400, 400, 500] };
+const SUN_STRENGTH = 1.3;   // as the menus' battle scenes
+// its disc: how far off it is drawn (inside FAR_PLANE), and how big
+const SUN_DISTANCE = 4800, SUN_CORE = 260, SUN_GLOW = 1400;
 
 export default (canvas, canvas2, models, campaignConfiguration) => {
     let skyBox = null;
@@ -50,15 +58,39 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         audio.playSound("MUSIC", camera);
     });
 
-    buildLight(scene);
-    // a world below, for missions that set one (the academy's Montross)
+    // a world below, for missions that set one (the academy's Montross), and its sun
     const backdrop = campaignConfiguration.backdrop || {};
-    if(backdrop.planet) scene.add(buildPlanet(backdrop.planet));
+    const sunLight = buildLight(scene, backdrop.sun);
+    const sunDisc = buildSunDisc(scene, backdrop.sun);
+    const planet = backdrop.planet ? buildPlanet(backdrop.planet) : null;
+    if(planet) scene.add(planet);
+    // a distant one (Battle 1's Hoth) is scenery, as the skybox is: kept where
+    // it is from the camera, so it can't be reached, and only in the main view.
+    // It writes depth as anything solid does (the skybox, drawn after it, would
+    // paint over it otherwise), so a ship past it is hidden: none gets that far
+    const distant = planet && backdrop.planet.distant ? planet : null;
+    if(distant) distant.userData.backdrop = true;   // placed from the camera as drawn: not smoothed
+    if(distant) {
+        // past the mission's lights' reach: its own daylight, from `sun`,
+        // baked into its colours (lit side full, night side a fifth)
+        const world = distant.getObjectByName('PLANET');
+        const sun = new THREE.Vector3(...((backdrop.sun && backdrop.sun.direction) || SUN.direction)).normalize();
+        const colors = world.geometry.attributes.color, normals = world.geometry.attributes.normal;
+        const normal = new THREE.Vector3();
+        for(let i = 0; i < colors.count; i++) {
+            normal.fromBufferAttribute(normals, i);
+            const light = 0.2 + 0.8 * THREE.MathUtils.smoothstep(normal.dot(sun), -0.15, 0.6);
+            colors.setXYZ(i, colors.getX(i) * light, colors.getY(i) * light, colors.getZ(i) * light);
+        }
+        world.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+        distant.traverse(part => {
+            part.layers.set(1);   // the main view only, as the skybox
+        });
+    }
 
-    // the map's bounds: a mission can make its own bigger (Red Alert's Y-wings come from far out)
-    const floorConfig = campaignConfiguration.floor
-        ? { ...sceneGlobalConstants.floor, size: { ...sceneGlobalConstants.floor.size, ...campaignConfiguration.floor.size } }
-        : sceneGlobalConstants.floor;
+    // the map's bounds: a mission can make its own bigger (Red Alert's Y-wings
+    // come from far out), and none reaches down into its planet (utils/mapBounds.js)
+    const floorConfig = { ...sceneGlobalConstants.floor, size: mapSize(sceneGlobalConstants.floor.size, campaignConfiguration) };
     const floor = Floor(scene, floorConfig);
     // static collision manager
     const collisionManager = CollisionManager([floor]);
@@ -212,6 +244,24 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         hyperspace,
         ...sceneSubjects
     ];
+    // a distant planet stays put against the stars: placed from the camera as drawn
+    // the distant planet and the sun's disc stay put against the stars: placed
+    // from the camera as drawn
+    sc.push({
+        update() {},
+        beforeDraw() {
+            const eye = camera.getWorldPosition(new THREE.Vector3());
+            if(distant) distant.position.set(...backdrop.planet.at).add(eye);
+            sunDisc.position.copy(sunLight.position).multiplyScalar(SUN_DISTANCE).add(eye);
+            // big ships' engines (ModelLoader#lightEngines) waver, their halos
+            // showing only while the camera can see into the nozzles
+            const time = performance.now() / 1000;
+            ships.forEach(({ mesh }, i) => {
+                const model = mesh.children.find(child => child.userData.engines);
+                if(model) flickerEngines(model, time, i, camera);
+            });
+        },
+    });
 
     const weaponsCollision = WeaponsCollisionManager([laser, warheads], playerShip.mesh.userId, scene, sceneGlobalConstants);
     // (only the full flight controls can be knocked off course)
@@ -265,12 +315,33 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         return renderer
     }
 
-    function buildLight(scene){
-        const sphere = new THREE.SphereBufferGeometry(16,32,32);
-        const light = new THREE.PointLight( 0xffffff, 10, 1200);
-        light.add(new THREE.Mesh( sphere, new THREE.MeshBasicMaterial({color: 0xffffff})));
-        light.position.set(400,400,500);
+    // the sun: a light from one way with no reach to run out of, so a ship is
+    // lit the same anywhere on the map (the point light it replaced lit only
+    // 1200 about the middle); from the mission's backdrop, its battle's
+    function buildLight(scene, sun = SUN){
+        const light = new THREE.DirectionalLight(sun.color || SUN.color, SUN_STRENGTH);
+        light.position.set(...(sun.direction || SUN.direction)).normalize();
         scene.add(light);
+        return light;
+    }
+
+    // the sun to look at, where its light comes from: a white-hot core in a
+    // glow of its colour, far off as the distant planet is (placed from the
+    // camera each frame), on the effects layer only the main view draws
+    function buildSunDisc(scene, sun = SUN){
+        const disc = new THREE.Group();
+        disc.userData.backdrop = true;   // not smoothed: placed from the camera as drawn
+        const color = new THREE.Color(sun.color || SUN.color);
+        [[SUN_GLOW, color, 0.55], [SUN_CORE * 1.6, color, 0.9], [SUN_CORE, new THREE.Color(0xffffff), 1]].forEach(([size, tint, opacity]) => {
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: glowTexture(), color: tint, opacity, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+            }));
+            sprite.scale.setScalar(size);
+            sprite.layers.set(1);
+            disc.add(sprite);
+        });
+        scene.add(disc);
+        return disc;
     }
 
 

@@ -9,6 +9,10 @@ import portraits from '../webGL/js/pilot/portraits.js';
 import { Model } from '../webGL/js/utils/ModelLoader.js';
 import { parseConfiguration } from '../webGL/js/utils/SceneConfigUtils.js';
 import { warheadLoadout } from '../webGL/js/data/warheadStats.js';
+import { mapSize, PLANET_CLEARANCE } from '../webGL/js/utils/mapBounds.js';
+
+// how near a ship, its route or its patrol may come to a map's edge
+const EDGE_ROOM = 500;
 import { namedIn } from '../webGL/js/scenes/campaign/missionTriggers.js';
 
 const webGL = path => fileURLToPath(new URL(`../webGL/${path}`, import.meta.url));
@@ -75,12 +79,16 @@ for (const [key, mission] of active) {
         for (const name of named) assert.ok(names.includes(name), name);
     });
 
-    test(`${key}: every ship starts inside the map, where it can move`, () => {
-        const edge = (mission.floor || sceneConfig.floor).size.x / 2;   // a mission can have a bigger map
+    test(`${key}: every ship starts and flies well inside the map, away from its edges`, () => {
+        // a mission can have a bigger map, and one with a planet a lower ceiling
+        const size = mapSize(sceneConfig.floor.size, mission);
+        const room = ([x, y = 0, z]) => Math.min(size.x / 2 - Math.abs(x), size.y / 2 - Math.abs(z), size.z / 2 - Math.abs(y));
         for (const { designation, position, route = [], patrol = [] } of ships) {
-            assert.ok(Math.abs(position.x) < edge && Math.abs(position.z) < edge, designation);
-            // and flies only inside it
-            for (const [x, , z] of [...route, ...patrol]) assert.ok(Math.abs(x) < edge && Math.abs(z) < edge, `${designation} route`);
+            assert.ok(room([position.x, position.y, position.z]) >= EDGE_ROOM, `${designation}: ${room([position.x, position.y, position.z])} from an edge`);
+            for (const point of [...route, ...patrol]) {
+                const [x, y, z] = Array.isArray(point) ? point : [point.x, point.y, point.z];
+                assert.ok(room([x, y, z]) >= EDGE_ROOM, `${designation} route: ${room([x, y, z])} from an edge`);
+            }
         }
     });
 }
@@ -91,4 +99,26 @@ test('a scene configuration is copied, and refused without its floor or weapons'
     assert.notEqual(sceneConfig.floor.size.x, 1);
     assert.throws(() => parseConfiguration({ weapons: [] }), /floor not defined/);
     assert.throws(() => parseConfiguration({ floor: {} }), /weapons not defined/);
+});
+
+test('maps are 5000 across unless a mission sets its own, and never reach into a planet', () => {
+    const base = sceneConfig.floor.size;
+    assert.deepEqual(base, { x: 5000, y: 5000, z: 3000 });
+    assert.deepEqual(mapSize(base, {}), base);
+    assert.deepEqual(mapSize(base, { floor: { size: { x: 7000, y: 7000 } } }), { x: 7000, y: 7000, z: 3000 });
+    // a planet below: the floor stops PLANET_CLEARANCE above its top
+    const below = mapSize(base, { backdrop: { planet: { radius: 1000, at: [300, -1950, -900] } } });
+    assert.equal(-below.z / 2, -1950 + 1000 + PLANET_CLEARANCE);
+    // above, likewise under its bottom; and a far one changes nothing
+    assert.equal(mapSize(base, { backdrop: { planet: { radius: 500, at: [0, 1300, 0] } } }).z, 2 * (800 - PLANET_CLEARANCE));
+    assert.equal(mapSize(base, { backdrop: { planet: { radius: 500, at: [0, -9000, 0] } } }).z, 3000);
+    // a distant planet (Battle 1's Hoth) keeps its distance from the camera, so the map keeps its height
+    assert.equal(mapSize(base, { backdrop: { planet: { radius: 1100, at: [0, -1500, 0], distant: true } } }).z, 3000);
+    for (const key of ['missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen']) {
+        assert.equal(campaign[key].backdrop.planet.distant, true, key);
+        const { at, radius } = campaign[key].backdrop.planet;
+        assert.ok(Math.hypot(...at) + radius < 6000, 'inside what the cameras draw');
+    }
+    // the academy's missions all fly over Montross
+    assert.equal(mapSize(base, campaign.missionAcademyExam).z, 1700);
 });

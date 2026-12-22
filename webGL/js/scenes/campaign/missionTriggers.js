@@ -12,6 +12,8 @@ import events from "../../eventBus/events.js";
 //                                            flees doesn't hold up the next)
 //   { arrived | inspected | attacked | disabled | captured: [designations] }
 //                                            all of them
+//   { boarding | boarded: [designations] }    a shuttle has docked with the
+//                                            transport it boards / left it, done
 //   { outOfWarheads: [designations] }        all of them have launched their
 //                                            last warhead (a resupply's cue)
 //   with count: n                            at least n of each list, not all
@@ -22,7 +24,7 @@ import events from "../../eventBus/events.js";
 // each with an optional delay: seconds after it is first met (the original's
 // arrival delay).
 
-const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads'];
+const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded'];
 
 // EventBus has no unsubscribe: only the latest mission's tracker listens
 let latestRunId = 0;
@@ -88,6 +90,8 @@ export default function MissionTriggers({ present = [] } = {}) {
     EventBus.subscribe(events.SHOT_HIT, mark('attacked'));
     EventBus.subscribe(events.SHIP_DISABLED, mark('disabled'));
     EventBus.subscribe(events.SHIP_CAPTURED, mark('captured'));
+    EventBus.subscribe(events.SHUTTLE_BOARDING, mark('boarding'));
+    EventBus.subscribe(events.SHUTTLE_LEFT_TRANSPORT, mark('boarded'));
     EventBus.subscribe(events.WARHEADS_EMPTY, mark('outOfWarheads'));
 
     return {

@@ -29,7 +29,7 @@ function ownBox(object) {
     const box = new THREE.Box3();
     object.traverse(node => {
         const geometry = node.geometry;
-        if (!geometry) return;
+        if (!geometry || node.isSprite) return;   // (an engine's glow is no part of the hull)
         if (geometry.boundingBox === null) geometry.computeBoundingBox();
         if (geometry.boundingBox.isEmpty()) return;
         box.union(part.copy(geometry.boundingBox).applyMatrix4(relative.multiplyMatrices(inverse, node.matrixWorld)));

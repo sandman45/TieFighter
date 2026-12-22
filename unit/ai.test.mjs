@@ -9,6 +9,7 @@ import CollisionManager from '../webGL/js/controls/CollisionManager.js';
 import TransportArrivalManager from '../webGL/js/controls/TransportArrivalManager.js';
 import Hyperspace from '../webGL/js/sceneSubjects/Hyperspace.js';
 import FlybySounds from '../webGL/js/sceneSubjects/FlybySounds.js';
+import { TIE_CRAFT } from '../webGL/js/utils/Audio.js';
 import FighterFSM from '../webGL/js/ai/FighterFSM.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import ShuttleFSM from '../webGL/js/ai/ShuttleFSM.js';
@@ -325,8 +326,11 @@ function convoy(t) {
 test('the convoy arrives after a minute and leaves 15 seconds after the shuttle does', t => {
     const { scene, clock, transports, places, departed, fly } = convoy(t);
     assert.equal(fly(1).some(frame => frame.visible), false);
-    clock.advance(60);
+    clock.advance(600);   // the mission clock, not the wall's: a pause holds it
+    assert.equal(fly(58).some(frame => frame.visible), false);
+    const arrivals = record('SHIP_ARRIVED');
     streakedIn(fly(5));
+    assert.deepEqual(arrivals.map(ship => ship.designation), ['TRANSPORT_A', 'TRANSPORT_B', 'TRANSPORT_C']);
     transports.forEach((ship, i) => assert.ok(ship.position.distanceTo(places[i]) < 0.001));   // braked to a stop
     bus.post('SHUTTLE_LEFT_TRANSPORT', { designation: 'SOMEONE_ELSE' });
     fly(16);
@@ -338,9 +342,8 @@ test('the convoy arrives after a minute and leaves 15 seconds after the shuttle 
 });
 
 test('the convoy flees when the transport being boarded is destroyed, but not for another one', t => {
-    const { clock, transports, departed, fly } = convoy(t);
-    clock.advance(61);
-    fly(5);
+    const { transports, departed, fly } = convoy(t);
+    fly(66);
     transports[2].hull = 0;
     bus.post('SHIP_DESTROYED', { designation: 'TRANSPORT_C' });
     fly(5);
@@ -416,17 +419,19 @@ for (const loseAt of [null, 'lower', 'turnToDepart', 'depart', 'return', 'slowDo
     });
 }
 
-test('rebel fighters and shuttles are heard when they pass close by', () => {
+test('fighters of either side and shuttles are heard when they pass close by, not when keeping pace', () => {
     // plays out steps { at, z, ...changes to the ship }; the sounds so far after each
-    function heard(name, steps) {
+    function heard(name, steps, playerAlong = false) {
         const scene = new THREE.Scene();
         const player = makeShip(scene, { name: 'TIE_FIGHTER' }), ship = makeShip(scene, { name, z: -200 });
+        if (playerAlong) player.position.z = -180;   // starting alongside
         let sounds = 0, moves = 0;
         const audio = { playFlyby: () => { sounds++; return { isPlaying: true }; }, moveSound: () => { moves++; } };
         const flybys = FlybySounds({ ships: [player, ship], player, audio });
         const counts = steps.map(({ at, z, ...changes }) => {
             Object.assign(ship, changes);
             ship.position.z = z;
+            if (playerAlong) player.position.z = z + 20;   // flying with it, as a wingman in the V
             flybys.update(at);
             return sounds;
         });
@@ -435,8 +440,12 @@ test('rebel fighters and shuttles are heard when they pass close by', () => {
     }
     const pass = [{ at: 0, z: -190 }, { at: 1, z: -50 }, { at: 2, z: -40 }, { at: 7, z: -30 }];
     // silent far off, heard on coming near, not again at once, then again later
-    for (const name of ['Y_WING', 'X_WING', 'SHUTTLE']) assert.deepEqual(heard(name, pass), [0, 1, 1, 2], name);
-    for (const name of ['ISD', 'TIE_FIGHTER']) assert.deepEqual(heard(name, pass), [0, 0, 0, 0], name);
+    for (const name of ['Y_WING', 'X_WING', 'SHUTTLE', 'TIE_FIGHTER', 'TIE_INTERCEPTOR']) assert.deepEqual(heard(name, pass), [0, 1, 1, 2], name);
+    assert.deepEqual(heard('ISD', pass), [0, 0, 0, 0]);
+    // a TIE keeping station on the player is not going past
+    assert.deepEqual(heard('TIE_FIGHTER', [{ at: 0, z: -190 }, { at: 6, z: -191 }, { at: 12, z: -192 }], true), [0, 0, 0]);
+    // and TIEs scream as TIEs, whoever flies them; the rest sound as X-wings
+    assert.ok(TIE_CRAFT.includes('TIE_INTERCEPTOR') && !TIE_CRAFT.includes('X_WING') && !TIE_CRAFT.includes('SHUTTLE'));
     assert.deepEqual(heard('SHUTTLE', [0, 10, 20].map(at => ({ at, z: -30 }))), [1, 1, 1]);   // parked: silent
     assert.deepEqual(heard('X_WING', [{ at: 0, z: -50, jumping: true }, { at: 10, z: -40 }]), [0, 0]);
     assert.deepEqual(heard('X_WING', [{ at: 0, z: -50, hull: 0 }, { at: 10, z: -40 }]), [0, 0]);
