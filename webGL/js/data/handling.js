@@ -33,13 +33,24 @@ export const PRESETS = {
         pace: 0.43, speed: 1, turn: 80, climb: 67, roll: 160,
         accelerate: 14, brake: 3, ease: 0.25, bank: 1, lean: 0, viewRolls: 1, enemySkill: 1,
     },
-    MIX: {
-        pace: 1.5, speed: 1, turn: 140, climb: 120, roll: 170,
-        accelerate: 4, brake: 1, ease: 0.2, bank: 0, lean: 35, viewRolls: 0, enemySkill: 0.6,
+    // the default: the original's handling (turns, rolls, speeding up, banking,
+    // the view rolling with the ship) at a quicker pace, leaning into turns
+    DEFAULT: {
+        pace: 1.5, speed: 1, turn: 80, climb: 67, roll: 160,
+        accelerate: 14, brake: 3, ease: 0.25, bank: 1, lean: 60, viewRolls: 1, enemySkill: 0.6,
     },
 };
 
-export const handling = { ...PRESETS.MIX };
+export const handling = { ...PRESETS.DEFAULT };
+
+// The computer pilots' own turn, climb and roll rates, speeding up, braking and
+// easing (controls/pilot.js), apart from the player's, so the player's handling
+// can be tuned without changing how the missions' enemies and wingmen fly:
+// these are the rates the missions were tuned with. Pace and enemySkill still
+// come from `handling`.
+export const COMPUTER_HANDLING = Object.freeze({
+    turn: 140, climb: 120, roll: 170, accelerate: 4, brake: 1, ease: 0.2,
+});
 
 export const stepSeconds = () => 1 / (60 * handling.pace);
 

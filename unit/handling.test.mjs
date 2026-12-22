@@ -180,7 +180,7 @@ test('flight tuning in Settings: off flies the standard handling, on brings back
     assert.equal(settings.getSettings().flightTuning, false);
     window.localStorage.setItem('FLIGHT_TUNING', JSON.stringify({ ...PRESETS.ORIGINAL }));
     useTuning(false);
-    assert.deepEqual({ ...handling }, PRESETS.MIX);
+    assert.deepEqual({ ...handling }, PRESETS.DEFAULT);
     useTuning(true);
     assert.deepEqual({ ...handling }, PRESETS.ORIGINAL);
     window.localStorage.removeItem('FLIGHT_TUNING');

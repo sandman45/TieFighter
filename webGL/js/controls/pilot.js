@@ -1,5 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { handling, stepSeconds } from '../data/handling.js';
+import { handling, stepSeconds, COMPUTER_HANDLING } from '../data/handling.js';
 import { gainSpeed, steer, turn, noseOf } from './flight.js';
 
 // A computer pilot: works the stick and throttle of the same flight model the
@@ -54,6 +54,8 @@ export function aimStick(ship, point, stick = new THREE.Vector3()) {
 // One step toward `point` at `throttle` (share of top speed `top`), with the
 // craft's agility. Returns true if the collision manager stopped the move.
 export function flyToward(ship, point, { top, agility, throttle = 1, collisionManager = null }) {
+    // recharging lasers or shields costs a computer pilot speed (ai/aiPower.js)
+    if (ship.aiPower && !ship.powerManaged) top *= ship.aiPower.speedFactor();
     const flight = flightOf(ship, top);
     let goal = point;
     if (flight.clear) {
@@ -63,8 +65,8 @@ export function flyToward(ship, point, { top, agility, throttle = 1, collisionMa
     }
 
     aimStick(ship, goal, flight.stick);
-    turn(ship, steer(flight.steering, flight.stick, agility, handling.enemySkill));
-    flight.speed = gainSpeed(flight.speed, top * throttle, top);
+    turn(ship, steer(flight.steering, flight.stick, agility, handling.enemySkill, COMPUTER_HANDLING));
+    flight.speed = gainSpeed(flight.speed, top * throttle, top, COMPUTER_HANDLING);
 
     const next = ship.position.clone().addScaledVector(noseOf(ship), flight.speed);
     if (collisionManager && collisionManager.checkCollision({ position: next, name: ship.name })) return true;

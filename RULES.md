@@ -1,0 +1,217 @@
+# Game rules
+
+How the game's craft, weapons, power and computer pilots work, and where each rule comes from. Most numbers come from the original TIE Fighter (1995, CD edition): from its craft and weapon tables and from its code, read from `Z_TIE__.EXE`. The reverse-engineering notes are in `Rea/Sources/tiefighter`. Rules that are this game's own are marked **(ours)**.
+
+## Units
+
+| | |
+|---|---|
+| Length | a TIE Fighter is 1.98 units long (566 of the original's units) |
+| Durability | the original's hull and shield numbers ÷ 10 (TIE hull 1000 → 100) |
+| Speed | the original's speed × 0.6 / 225 per step; the game runs 90 steps a second (60 × pace 1.5), so a TIE at top speed does 54 units/s. MGLT = original speed ÷ 2.25 |
+| Time | the original's "second" is 236 ticks of its 250 Hz clock, 0.944 real seconds; every time here is converted to real seconds |
+
+The code for all of this is in `webGL/js/data/shipStats.js`, `warheadStats.js` and `handling.js`.
+
+## Craft
+
+From the original's craft table (`shipStats.js`). Agility is the craft's turn rates against the TIE/ln's, and scales every turn, climb and roll. Size class decides how much a hit does (see [Damage](#damage)). *Breaks off after* is how many hits an AI craft takes on one attack run before it gives the run up.
+
+| Craft | Hull | Shields | MGLT | Units/s | Agility | Laser | Size class | Ion to disable | Breaks off after | Hyperdrive | Warheads (default) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| TIE Fighter | 100 | none | 100 | 54 | 1.00 | 20 | 0 | 50 | 2 hits | no | none |
+| TIE Interceptor | 175 | none | 111 | 59 | 1.07 | 20 | 0 | 100 | 2 | no | none |
+| TIE Bomber | 300 | none | 80 | 43 | 0.92 | 20 | 0 | 150 | 3 | no | 6 torpedoes |
+| TIE Advanced | 150 | 250 | 145 | 78 | 1.11 | 20 | 0 | 125 | 4 | yes | 8 missiles |
+| TIE Defender | 150 | 500 | 156 | 84 | 1.22 | 20 | 0 | 100 | 4 | yes | 8 missiles |
+| Assault Gunboat | 300 | 500 | 90 | 49 | 0.97 | 20 | 0 | 250 | 5 | yes | 16 missiles |
+| X-wing | 210 | 250 | 100 | 54 | 0.81 | 25 | 0 | 70 | 4 | yes | 4 torpedoes |
+| Y-wing | 420 | 375 | 80 | 43 | 0.59 | 25 | 0 | 300 | 4 | yes | 6 torpedoes |
+| A-wing | 150 | 250 | 120 | 65 | 1.02 | 25 | 0 | 50 | 4 | yes | 12 missiles |
+| B-wing | 630 | 500 | 91 | 50 | 0.71 | 25 | 0 | 450 | 4 | yes | 10 torpedoes |
+| Shuttle | 250 | 500 | 67 | 36 | 0.71 | 25 | 0 | 200 | 4 | yes | none |
+| Escort Shuttle | 350 | 600 | 73 | 40 | 0.66 | 25 | 0 | 200 | 4 | yes | none |
+| Transport | 400 | 400 | 56 | 30 | 0.46 | 20 | 1 | 350 | — | yes | none |
+| Container Transport | 350 | 250 | 33 | 18 | 0.33 | 25 | 1 | 275 | — | yes | none |
+| Cargo Ferry | 350 | 300 | 22 | 12 | 0.33 | 25 | 1 | 300 | — | yes | none |
+| Corellian Corvette | 500 | 500 | 22 | 12 | 0.32 | 25 | 3 | 400 | — | yes | none |
+| Nebulon-B Frigate | 1000 | 800 | 18 | 10 | 0.13 | 20 | 3 | 800 | — | yes | none |
+| Star Destroyer | 1500 | 1500 | 11 | 6 | 0.11 | 25 | 4 | 1250 | — | yes | none |
+| XQ Platform | 1000 | 1000 | 0 | 0 | — | 25 | 5 | 600 | — | no | none |
+| Nav buoy | 50 | none | 0 | 0 | — | — | 0 | 100 | — | no | none |
+
+Notes:
+- **Shields** are one pool here. The original has front and rear arcs, and this game gives each craft one arc's worth.
+- **Laser** is the damage of one bolt, before the size class. Rebel craft fire 25 and Imperial craft 20, with no fall-off over range.
+- **Warheads:** a mission can change a craft's load. Counter-Attack's TIE Bombers carry 12 torpedoes, Red Alert's TIE Fighters 4 missiles, and Outpost D-34's Interceptors 12 missiles.
+- **Hyperdrive:** in the original's table only platforms and buoys have none. **(ours)** The TIE/ln, Interceptor and Bomber have none either, as in the films, so they never jump out.
+
+## Power: lasers, shields and speed
+
+Each craft has a laser setting and a shield setting from 0 to 4, both starting at 2.
+
+| Setting | Lasers | Shields | Top speed, for each of the two |
+|---|---|---|---|
+| 4 | recharge fast | recharge fast | −¼ |
+| 3 | recharge | recharge | −⅛ |
+| 2 | hold | hold | ±0 |
+| 1 | drain into the engines | drain into the engines | +⅛ |
+| 0 | drain fast | drain fast | +¼ |
+
+**Speed rule** (the original's code, at 0x1FA6A): top speed × (1 + (6 − lasers − shields − beam) ÷ 8). The TIE Advanced uses ÷ 16. No craft here has a beam weapon, so beam stays at 2. Each step above 2 costs an eighth of top speed, and each step below 2 gives one.
+
+TIE Fighter top speed by laser setting (it has no shields, so its shield setting stays at 2):
+
+| Lasers (F9) | Charge per cannon | Top speed |
+|---|---|---|
+| 4 | +4 a second | 75% |
+| 3 | +2 a second | 87.5% |
+| 2 | holds | 100% |
+| 1 | −2 a second | 112.5% |
+| 0 | −4 a second | 125% |
+
+A craft with shields recharging both at 4 flies at 50%. Both at 0 gives 150%.
+
+**Laser charge:**
+- Each cannon holds 0–127.
+- Each update the charge changes by (setting − 2) × 2 per cannon.
+- A shot costs the player 4 per cannon fired, and a computer pilot 1.
+
+**Shields:**
+- Each update a shield changes by (setting − 2) × 20 of the original's units, which is **4.24 a second at setting 4** and 2.12 at 3.
+- A shield can charge to twice the craft's base strength. The HUD reads 100% at the base.
+- Only size classes 0 and 1 recharge (fighters, shuttles and transports). Capital ships and platforms never do.
+- Ion damage that gets through the shields knocks out the shield generator, and then nothing recharges.
+
+Keys: **F9** steps the laser setting and **F10** the shield setting (0 → 4, then back to 0). Code: `controls/PowerSystem.js`.
+
+### How computer pilots set their power
+
+Each computer-flown craft of size class 0 or 1, on either side, sets its own power once an update, as the original's AI does (`ai/aiPower.js`). Capital ships stay at 2 on everything.
+
+| | Setting 4 | Setting 3 | Setting 2 |
+|---|---|---|---|
+| Shields | below ¼ of the cap | below the cap | full |
+| Lasers | charge below 32 | below 96 | 96 and over |
+
+So:
+- **A shielded craft** arrives with its base shields, half its cap. It recharges at 3, flying at **87.5%**, until it reaches the cap, about 2 minutes for an X-wing.
+- **Hit it hard** (below a quarter of the cap) and it recharges at 4, slowing to **75%**.
+- **The TIE Fighter, Interceptor and Bomber** have no shields. Only their lasers can slow them, and a long fight drains them only slowly, at 1 per shot.
+- **A craft whose cannons are empty** can't fire until they recharge.
+
+Not yet: turrets (transports' batteries, capital ships' guns) don't spend charge. The original caps AI shields differently by side (3× for one side, scaled for the others), where this game uses 2× for everyone.
+
+## Damage
+
+| What | Damage |
+|---|---|
+| Laser bolt | 25 Rebel, 20 Imperial |
+| Turbolaser (capital ships' heavy guns) | 50 Rebel, 40 Imperial |
+| Concussion missile | 300 |
+| Proton torpedo | 1000 |
+| Advanced missile | 600 |
+| Advanced torpedo | 1500 |
+| Ramming | 4 × the other craft's collision size, ÷ 10: a TIE rammed by a TIE takes 130, by a transport 240, before speed |
+
+**Size class.** Every hit (lasers and warheads alike) is divided by the target's size class:
+
+| Size class | Craft | Hits do |
+|---|---|---|
+| 0 | fighters, shuttles, buoys | full damage |
+| 1 | transports, container transports, cargo ferries | full damage |
+| 3 | corvettes, frigates, bulk freighters | ¼ |
+| 4 | Star Destroyers | 1/16 |
+| 5 | platforms, stations | 1/16 |
+
+So a torpedo does 1000 to a transport, 250 to a corvette and 62.5 to a Star Destroyer.
+
+**Order:** shields take damage first, then the hull. At hull 0 the craft is destroyed.
+
+**Ion cannons** (assault gunboats, Omega's transports) do no hull damage:
+- They drain shields first, then build system damage.
+- Any system damage stops shield recharge and the hyperdrive, and cuts the engines in proportion, down to a fifth.
+- At the craft's threshold (*Ion to disable* above) the craft is **disabled**: dead in space, ready to be boarded and captured.
+
+**Ramming:**
+- Fighters, shuttles and transports bounce off each other, and damage scales with how hard they hit.
+- Hitting a capital ship destroys you, unless your throttle is at docking speed.
+
+## Warheads
+
+From the original's weapon tables (`warheadStats.js`).
+
+| Warhead | Damage | Speed (units/s) | Burns for | Turn per second at a full lock |
+|---|---|---|---|---|
+| Concussion missile | 300 | 120 | 28.3 s | 9,216 / 65,536 of a circle |
+| Proton torpedo | 1000 | 60 | 56.6 s | 6,144 |
+| Advanced missile | 600 | 144 | 23.6 s | 18,432 |
+| Advanced torpedo | 1500 | 72 | 47.2 s | 9,216 |
+
+**Locking on:**
+- The lock builds while the target is in your sights and in range, and drains at the same rate when it isn't. A full lock takes **4.72 s** (5 of the original's seconds).
+- **Lock quality** is the whole seconds of lock, 0–6, and a full lock gives 5. It sets how hard the warhead can turn and how much speed it sheds when the target is outside that turn.
+- A warhead never slows below 200 of the original's speed units.
+
+**Lock range:**
+
+| Target | Range |
+|---|---|
+| Fighters and shuttles | 356 |
+| Transports, container transports, cargo ferries | 600 **(ours)** |
+| Capital ships | 855 |
+| **(ours)** Your torpedoes, any target | 855 |
+
+**In the sights:** the target's centre must be within 3 × its apparent radius of your boresight. That cone is never tighter than about 2° (9/256 rad), or about 6° (0.1 rad) for transports and bigger **(ours)**, and never wider than about 21°.
+
+**Too close to launch (ours):** nobody launches inside 50 units of a fighter or shuttle, or 150 of a transport or capital ship, measured to the target's hull. The original's player had no limit, and its AI broke off at about 18–57 units.
+
+**Shooting warheads down:**
+- Every warhead in flight can be shot down with one laser hit, or by a warhead launched at it.
+- **I** targets the nearest warhead homing on you, or else the nearest enemy warhead. This is the original's "Missile Warning! Key to Target?" (STRINGS.DAT 321).
+- **Point defence:** a computer-flown craft carrying concussion or advanced missiles fires one at each warhead homing on it, between 40 and 400 units out, if no missile is already after it. It waits a third of a second between launches. Torpedoes are never used this way. This is the original's AI condition c08.
+
+**Who launches at what** (the original's AI, condition c30): computer pilots launch warheads only at **size class 3 and up** (corvettes, frigates, Star Destroyers, platforms). Everything else gets lasers. The exceptions:
+- point defence, above;
+- **your wingmen** may also torpedo the ships they're ordered to strike (Counter-Attack: the ferries, then the transports, then the shuttles).
+
+A computer pilot on a warhead run flies at 75% throttle and launches a pair each pass, locking again each time.
+
+## Computer pilots
+
+| Rule | Value | Source |
+|---|---|---|
+| Fire range | 115 units, from the firing ship's hull | the original's fire-range table, middle difficulty (86 / 115 / 143) |
+| Break-off range | 18 units in a tail chase, 36 otherwise | the original's 0x1400 against small craft, doubled unless a tail chase |
+| Bursts | 3 shots, then a 2–4 s pause (wingmen 0.4–0.8 s) | ours |
+| Aiming | gunboats, dogfighters and wingmen fire only when the bolt would hit where the target will be; others fire inside a 37° cone | ours |
+| Turrets | 115 units for light batteries; turbolasers 1600 | ours |
+| Hold fire | wingmen and dogfighters hold fire with a friendly in the line of fire; AI bolts pass through their own side | ours |
+| Breaking off a run | after *Breaks off after* hits on one pass (see [Craft](#craft)), turning away for 2–5 of the original's units of 236 ticks | the original's craft table, byte +0x14 |
+| Turn, climb, roll | 140 / 120 / 170 degrees a second × skill (0.6) × agility | ours: the rates the missions were tuned with |
+| Speed up / brake | 4 s to top speed, 1 s to halve | ours |
+
+**With nothing left to attack (ours):**
+- Fighters on your side fly to your dock ship and hold station beside it, each in its own place in a ring.
+- If the dock ship is gone, they go to the backup dock once it arrives, or else to a Star Destroyer of your side.
+- Enemy craft making attack runs on ships jump out instead, if they have a hyperdrive, once whatever they came to attack is gone. Enemy dogfighters keep flying their patrol.
+
+## Your flight handling
+
+The default (`PRESETS.DEFAULT` in `handling.js`) is the original's handling at a quicker pace. Settings → FLIGHT TUNING turns on the F8 panel, with **DEFAULT** and **ORIGINAL** buttons.
+
+| | DEFAULT | ORIGINAL |
+|---|---|---|
+| Pace (everything) | 1.5 | 0.43 |
+| Turn left / right | 80°/s | 80°/s |
+| Turn up / down | 67°/s | 67°/s |
+| Roll (Q / E) | 160°/s | 160°/s |
+| Stop to full speed | 14 s | 14 s |
+| Time to halve speed | 3 s | 3 s |
+| Steering eases in over | 0.25 s | 0.25 s |
+| Ship banks into turns | fully | fully |
+| View rolls with the ship | yes | yes |
+| Ship leans into turns (looks only) | 60° | none |
+| Enemy skill | 60% | 100% |
+
+These rates are for a craft as agile as the TIE/ln, and scale with the craft's agility. The computer pilots don't use your rates: they use their own (see [Computer pilots](#computer-pilots)), and share only pace and skill.

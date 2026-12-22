@@ -2,14 +2,14 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { THREE, open } from './support/world.mjs';
-import { handling, PRESETS, stepSeconds, perSecond } from '../webGL/js/data/handling.js';
+import { handling, PRESETS, stepSeconds, perSecond, COMPUTER_HANDLING } from '../webGL/js/data/handling.js';
 import { flyToward, steerClear, flightOf } from '../webGL/js/controls/pilot.js';
 
 const TOP = 0.6, TIE = 0.009, Y_WING = 0.0062;
 const nose = ship => new THREE.Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
 const degrees = THREE.MathUtils.radToDeg;
 
-beforeEach(() => Object.assign(handling, PRESETS.MIX));
+beforeEach(() => Object.assign(handling, PRESETS.DEFAULT));
 
 // flies at a point for some seconds; what happened on the way
 function fly(point, { seconds = 10, agility = TIE, throttle = 1, ship = new THREE.Group(), manager } = {}) {
@@ -30,7 +30,7 @@ test('a computer pilot turns no faster than its skill allows, and gets onto its 
     const left = fly(new THREE.Vector3(-3000, 0, 0));
     assert.ok(left.aligned < 2, `aligned after ${left.aligned} s`);
     // yaw and pitch together, as a player can with the stick in a corner
-    const most = Math.hypot(handling.turn, handling.climb) * handling.enemySkill;
+    const most = Math.hypot(COMPUTER_HANDLING.turn, COMPUTER_HANDLING.climb) * handling.enemySkill;
     assert.ok(left.fastest <= most + 1, `${left.fastest} deg/s`);
 
     handling.enemySkill = 1;
@@ -42,7 +42,7 @@ test('it turns round by pulling through a loop and rolling level, and a Y-wing t
     const behind = new THREE.Vector3(0, 0, 3000);
     const tie = fly(behind), yWing = fly(behind, { agility: Y_WING });
     // half a loop at the climb rate, then a roll upright
-    assert.ok(tie.aligned > 180 / (handling.climb * handling.enemySkill) && tie.aligned < 4, `${tie.aligned} s`);
+    assert.ok(tie.aligned > 180 / (COMPUTER_HANDLING.climb * handling.enemySkill) && tie.aligned < 4, `${tie.aligned} s`);
     assert.ok(yWing.aligned > tie.aligned * 1.3, `${yWing.aligned} s`);
     assert.ok(tie.up.y > 0.95, 'wings level');
     for (const target of [[0, 900, 2000], [700, -900, 1500], [0, 0, -3000]]) {
@@ -85,4 +85,10 @@ test('after a bump it flies clear for a moment, then carries on, and it stops wh
     assert.equal(blocked.position.length(), 0);
     fly(point, { ship: blocked, seconds: 1, manager: open });
     assert.ok(blocked.position.length() > 0);
+});
+
+test('computer pilots fly by their own rates, whatever the player\'s handling is tuned to', () => {
+    const before = fly(new THREE.Vector3(-3000, 0, 0)).aligned;
+    Object.assign(handling, { turn: 20, climb: 20, roll: 20, accelerate: 30, ease: 2 });
+    assert.equal(fly(new THREE.Vector3(-3000, 0, 0)).aligned, before);
 });

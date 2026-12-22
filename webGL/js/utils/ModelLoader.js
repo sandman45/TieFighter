@@ -8,6 +8,7 @@ import createDroneFSM from "../ai/DroneFSM.js";
 import createCraftFSM from "../ai/CraftFSM.js";
 import { createTurrets } from "../ai/turrets.js";
 import { createPointDefence } from "../ai/pointDefence.js";
+import { createAiPower } from "../ai/aiPower.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -155,6 +156,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     } else if(pilot === 'fighter') {
         fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
     }
+    // a computer pilot's own laser and shield power, and the speed they cost
+    // (ai/aiPower.js); a remote player's ship or the player's own has none
+    group.aiPower = pilot && pilot !== 'drone' ? createAiPower(group) : null;
     const fighterTurrets = pilot && pilot !== 'craft' && modelConfiguration.turrets
         ? createTurrets({ scene, modelGroup: group, config: modelConfiguration, laser }) : null;
     // missiles at warheads homing on it (the original's AI point defence)
@@ -276,6 +280,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         // as it is in the fight
         if(fighterTurrets && group.arrived !== false && !group.jumping && group.hull > 0) fighterTurrets.fire();
         if(pointDefence) pointDefence.update();
+        if(group.aiPower && !group.powerManaged && group.arrived !== false && !group.jumping && group.hull > 0) group.aiPower.update(delta);
         regenShields(delta);
     }
 
@@ -294,7 +299,11 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
 
         // the original AI's own shield power: full recharge below a quarter of
         // the cap, half rate above it, holding once full
-        const rate = group.shields < group.shieldCap / 4 ? group.shieldRechargeRate : group.shieldRechargeRate / 2;
+        // (ai/aiPower.js picks the setting once an update: 4 full, 3 half)
+        const setting = group.aiPower ? group.aiPower.shieldSetting()
+            : (group.shields < group.shieldCap / 4 ? 4 : 3);
+        const rate = (setting - 2) / 2 * group.shieldRechargeRate;
+        if(rate <= 0) return;
         group.shields = Math.min(group.shieldCap, group.shields + rate * delta);
 
         const payload = {

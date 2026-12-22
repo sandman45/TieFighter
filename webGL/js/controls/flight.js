@@ -12,14 +12,15 @@ export const easing = seconds => (seconds > 0 ? 1 - Math.exp(-3 * stepSeconds() 
 
 // The speed after one step (units per step), gathering toward `wanted` and
 // pulling harder the further the throttle is open, or bleeding away above it
-export function gainSpeed(speed, wanted, top) {
+// (rates: the player's `handling`, or the computer pilots' COMPUTER_HANDLING)
+export function gainSpeed(speed, wanted, top, rates = handling) {
     if (speed < wanted) {
-        const pull = handling.accelerate > 0
-            ? top * stepSeconds() / handling.accelerate * (0.25 + 0.75 * wanted / top) : Infinity;
+        const pull = rates.accelerate > 0
+            ? top * stepSeconds() / rates.accelerate * (0.25 + 0.75 * wanted / top) : Infinity;
         return Math.min(wanted, speed + pull);
     }
     if (speed > wanted) {
-        const slower = handling.brake > 0 ? speed * 0.5 ** (stepSeconds() / handling.brake) : 0;
+        const slower = rates.brake > 0 ? speed * 0.5 ** (stepSeconds() / rates.brake) : 0;
         return Math.max(wanted, slower < top * 0.01 ? 0 : slower);
     }
     return speed;
@@ -27,14 +28,15 @@ export function gainSpeed(speed, wanted, top) {
 
 // Eases `steering` toward the stick (x up, y left, z roll left; each -1 to 1)
 // and gives the angles to turn through this step, about the ship's own axes.
-// agility: the craft's rollSpeed; skill: the share of those rates it uses
-export function steer(steering, stick, agility, skill = 1) {
-    steering.lerp(stick, easing(handling.ease));
+// agility: the craft's rollSpeed; skill: the share of those rates it uses;
+// rates: the player's `handling`, or the computer pilots' COMPUTER_HANDLING
+export function steer(steering, stick, agility, skill = 1, rates = handling) {
+    steering.lerp(stick, easing(rates.ease));
     const step = THREE.MathUtils.degToRad(stepSeconds() * skill * agility / BASE_ROLL_SPEED);
     return {
-        pitch: steering.x * handling.climb * step,
-        yaw: steering.y * handling.turn * step,
-        roll: steering.z * handling.roll * step,
+        pitch: steering.x * rates.climb * step,
+        yaw: steering.y * rates.turn * step,
+        roll: steering.z * rates.roll * step,
     };
 }
 
