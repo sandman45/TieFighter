@@ -49,6 +49,9 @@ export default (scene, config, collisionManager, audio) => {
     // A ship whose ionCannons flag is set (an Assault Gunboat out to disable
     // its target) fires ion bolts instead of lasers.
     function fire(sourceShipMesh, numberOfLasers, laserType) {
+        // a computer pilot's volley costs its cannons' charge (ai/aiPower.js);
+        // drained, nothing fires
+        if(sourceShipMesh.aiPower && !sourceShipMesh.powerManaged && !sourceShipMesh.aiPower.trySpend()) return;
         if(sourceShipMesh.ionCannons) laserType = 'ION';
         // built from .rotation, NOT .matrix — .matrix is only refreshed by the
         // render pass, so it lags one tick behind .rotation

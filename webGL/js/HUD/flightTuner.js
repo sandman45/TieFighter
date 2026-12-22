@@ -3,7 +3,8 @@ import SettingsStore from '../settings/SettingsStore.js';
 
 // Sliders for the flight model, to find the right numbers by flying: F8 opens
 // and closes them. Only while FLIGHT TUNING is on in Settings; off, the game
-// flies with its own numbers (PRESETS.MIX).
+// flies with its own numbers (PRESETS.DEFAULT). The turn, roll and speed sliders
+// are the player's only: computer pilots fly by COMPUTER_HANDLING.
 
 const STORE = 'FLIGHT_TUNING';
 const SLIDERS = [
@@ -20,7 +21,8 @@ const SLIDERS = [
     ['viewRolls', 'View rolls with the ship', 0, 1, 1, value => (value ? 'yes' : 'no')],
     ['enemySkill', 'Enemy turning, against yours', 0.2, 1.2, 0.05, value => `${Math.round(value * 100)}%`],
 ];
-const BUTTONS = [['MIX', 'MIX'], ['ORIGINAL', 'ORIGINAL'], ['ARCADE', 'ARCADE']];
+// the game's own handling, and the original's (ARCADE stays for the tests)
+const BUTTONS = [['DEFAULT', 'DEFAULT'], ['ORIGINAL', 'ORIGINAL']];
 
 // puts numbers into use, ignoring anything that isn't one of the settings
 export function applyHandling(values) {
@@ -34,7 +36,7 @@ let panel = null;
 
 // on: the numbers last set on the sliders; off: the game's own
 export function useTuning(on) {
-    Object.assign(handling, PRESETS.MIX);
+    Object.assign(handling, PRESETS.DEFAULT);
     if (on) {
         try {
             applyHandling(JSON.parse(window.localStorage.getItem(STORE)));

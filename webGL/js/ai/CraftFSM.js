@@ -83,7 +83,9 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     const systemsHit = () => modelGroup.ionDamage > 0;
     const engines = () => systemsHit() && modelGroup.systemThreshold
         ? Math.max(0.2, 1 - modelGroup.ionDamage / modelGroup.systemThreshold) : 1;
-    const speed = (share = throttle) => (config.speed || 0) * share * engines();
+    // (and recharging shields or lasers costs speed: ai/aiPower.js)
+    const power = () => (modelGroup.aiPower ? modelGroup.aiPower.speedFactor() : 1);
+    const speed = (share = throttle) => (config.speed || 0) * share * engines() * power();
 
     // turn toward a point by no more than the turn rate, and fly on along the nose
     const look = new THREE.Matrix4();
