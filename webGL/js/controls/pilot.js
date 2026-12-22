@@ -65,11 +65,19 @@ export function flyToward(ship, point, { top, agility, throttle = 1, collisionMa
     }
 
     aimStick(ship, goal, flight.stick);
-    turn(ship, steer(flight.steering, flight.stick, agility, handling.enemySkill, COMPUTER_HANDLING));
+    // its own skill (data/pilotSkill.js), else the game's
+    const skill = typeof ship.skill === 'number' ? ship.skill : handling.enemySkill;
+    turn(ship, steer(flight.steering, flight.stick, agility, skill, COMPUTER_HANDLING));
     flight.speed = gainSpeed(flight.speed, top * throttle, top, COMPUTER_HANDLING);
 
     const next = ship.position.clone().addScaledVector(noseOf(ship), flight.speed);
-    if (collisionManager && collisionManager.checkCollision({ position: next, name: ship.name })) return true;
+    if (collisionManager && collisionManager.checkCollision({ position: next, name: ship.name })) {
+        // at the map's edge (the floor's border, the only thing it checks):
+        // turn back in toward the middle for a moment, or a goal out past the
+        // edge (a point beyond the target on a pass) would hold it there
+        if (!flight.clear) steerClear(ship, new THREE.Vector3().sub(ship.position).setY(-ship.position.y * 0.5), top);
+        return true;
+    }
     ship.position.copy(next);
     return false;
 }

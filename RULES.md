@@ -188,8 +188,23 @@ A computer pilot on a warhead run flies at 75% throttle and launches a pair each
 | Turrets | 115 units for light batteries; turbolasers 1600 | ours |
 | Hold fire | wingmen and dogfighters hold fire with a friendly in the line of fire; AI bolts pass through their own side | ours |
 | Breaking off a run | after *Breaks off after* hits on one pass (see [Craft](#craft)), turning away for 2–5 of the original's units of 236 ticks | the original's craft table, byte +0x14 |
-| Turn, climb, roll | 140 / 120 / 170 degrees a second × skill (0.6) × agility | ours: the rates the missions were tuned with |
+| Turn, climb, roll | 140 / 120 / 170 degrees a second × skill × agility; skill is 0.6 unless the pilot has its own (see Pilot skill) | ours: the rates the missions were tuned with |
 | Speed up / brake | 4 s to top speed, 1 s to halve | ours |
+| Map edge | a move past the edge is refused, and the pilot turns back toward the middle for a second before taking up its goal again | ours |
+
+### Pilot skill
+
+How sharply a computer pilot turns: the share of the computer's turn, climb and roll rates (140 / 120 / 170) it flies with, before its craft's agility (`data/pilotSkill.js`). A ship config's `skill` picks a level. Without one, a pilot flies at the game's enemy skill, 60%, a veteran's. The names are the original's AI ranks (a flight group's byte +0x38), but what that byte changes in the original's code isn't traced, so the shares are **(ours)**.
+
+| Skill | Share | X-wing turn | TIE Interceptor turn | Who |
+|---|---|---|---|---|
+| NOVICE | 40% | 45°/s | 60°/s | the combat exam's X-wings and Y-wings |
+| OFFICER | 50% | 57°/s | 75°/s | Captain Skerris in the exam |
+| VETERAN | 60% | 68°/s | 90°/s | everyone else (the default) |
+| ACE | 75% | 85°/s | 112°/s | |
+| TOP_ACE | 90% | 102°/s | 134°/s | |
+
+Your TIE Fighter turns at 80°/s.
 
 **With nothing left to attack (ours):**
 - Fighters on your side fly to your dock ship and hold station beside it, each in its own place in a ring.
@@ -212,6 +227,6 @@ The default (`PRESETS.DEFAULT` in `handling.js`) is the original's handling at a
 | Ship banks into turns | fully | fully |
 | View rolls with the ship | yes | yes |
 | Ship leans into turns (looks only) | 60° | none |
-| Enemy skill | 60% | 100% |
+| Enemy skill (pilots without their own, see [Pilot skill](#pilot-skill)) | 60% | 100% |
 
 These rates are for a craft as agile as the TIE/ln, and scale with the craft's agility. The computer pilots don't use your rates: they use their own (see [Computer pilots](#computer-pilots)), and share only pace and skill.

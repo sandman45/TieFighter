@@ -229,6 +229,9 @@ test('the six academy missions: flown from Skystrike and docked there, each with
     const skerris = exam.rebels.find(ship => ship.designation === 'SKERRIS');
     assert.equal(skerris.name, 'TIE_INTERCEPTOR');
     assert.ok(exam.rebels.every(ship => ship.dogfight));
+    // simulator pilots set for cadets; Skerris flies a little better
+    assert.ok(exam.rebels.filter(ship => ship !== skerris).every(ship => ship.skill === 'NOVICE'));
+    assert.equal(skerris.skill, 'OFFICER');
     // the inspection line has one smuggler
     const cargo = campaign.missionAcademyInspection.objectives.inspectDesignations
         .map(d => campaign.missionAcademyInspection.imperials.find(ship => ship.designation === d).cargo);
