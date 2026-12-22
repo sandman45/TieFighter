@@ -3,7 +3,35 @@ import eventType from "../eventBus/events.js"
 import { hitDamage } from "../data/shipStats.js";
 
 export default (weapons, userId, scene, sceneConstants) => {
+    const lasers = weapons.find(weapon => weapon && weapon.liveBolts);
+    const warheads = weapons.find(weapon => weapon && weapon.strikeBy);
+
+    // Warheads shot down: a bolt that passed through one this step, and
+    // warheads launched at warheads that have got there. A flash where it
+    // happened; SHOT_HIT and WARHEAD_SHOT_DOWN for who did it.
+    function interceptWarheads(sceneObjects) {
+        if(!warheads) return;
+        const flash = sceneObjects.find(subject => subject && subject.name === eventType.EXPLOSION);
+        const downed = (at, shooterId) => {
+            if(flash) flash.trigger(at, { warhead: true });
+            eventBus.post(eventType.WARHEAD_SHOT_DOWN, { shooterId, position: at });
+        };
+        if(lasers && warheads.active.length) {
+            const step = lasers.boltSpeed || 2;
+            lasers.liveBolts().slice().forEach(bolt => {
+                const to = bolt.mesh.position;
+                const from = to.clone().addScaledVector(bolt.direction, -step);
+                const at = warheads.strikeBy(from, to, { shooterId: bolt.shooterId, faction: bolt.side });
+                if(!at) return;
+                lasers.spend(bolt);
+                downed(at, bolt.shooterId);
+            });
+        }
+        warheads.takeIntercepts().forEach(({ at, shooterId }) => downed(at, shooterId));
+    }
+
     function checkCollision(sceneObjects) {
+        interceptWarheads(sceneObjects);
         for(let i=0; i<weapons.length; i++) {
             sceneObjects.forEach(obj => {
                 // (a ship already destroyed, or in hyperspace, takes no hits;

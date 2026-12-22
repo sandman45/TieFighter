@@ -74,12 +74,12 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await clickById(page, 'campaignPrevBtn');
     await clickById(page, 'campaignEnterBtn');
 
-    // Battle 1's missions: the first open, Red Alert after it, the rest to come (Counter-Attack too, for now)
+    // Battle 1's missions: the first open, Red Alert and Counter-Attack after it in turn, the rest to come
     await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
     await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
     await expect(page.locator('.campaign-mission-row').first()).toHaveClass(/state-available/);
     await expect(page.locator('.campaign-mission-row').nth(1)).toHaveClass(/state-locked/);
-    await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-comingSoon/);
+    await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-locked/);
     await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-comingSoon/);
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
@@ -233,20 +233,19 @@ test('Red Alert opens once Mission One is flown: the outpost to hold, and the st
     expect(errors).toEqual([]);
 });
 
-test('Counter-Attack stays COMING SOON after Red Alert, until it has been flown and checked', async ({ page }) => {
+test('Outpost D-34 Has Fallen stays COMING SOON after Counter-Attack, until it has been flown and checked', async ({ page }) => {
     await openMainMenu(page);
     await page.evaluate(async keys => {
         const store = await import('/js/pilot/PilotStore.js');
         keys.forEach(key => store.default.completeMission(key));
-    }, [...ACADEMY, 'missionOne', 'missionRedAlert']);
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
     await page.locator('.menu-item[name="campaign"]').click();
     await clickById(page, 'campaignEnterBtn');
-    await expect(page.locator('.campaign-mission-row').nth(2)).toContainText('Counter-Attack');
-    await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-comingSoon/);
+    await expect(page.locator('.campaign-mission-row').nth(3)).toContainText('Outpost D-34 Has Fallen');
+    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-comingSoon/);
 });
 
-// (on again once Counter-Attack has its key back in battles.js)
-test.skip('Counter-Attack opens once Red Alert is flown: the cargo craft to destroy, and only bonus goals', async ({ page }) => {
+test('Counter-Attack opens once Red Alert is flown: the cargo craft to destroy, and only bonus goals', async ({ page }) => {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await openMainMenu(page);
@@ -265,5 +264,27 @@ test.skip('Counter-Attack opens once Red Alert is flown: the cargo craft to dest
     await page.locator('.question-btn[data-topic="secondary"]').click();
     await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');
     await expect(page.locator('#briefingText')).toContainText('DAWN');
+    expect(errors).toEqual([]);
+});
+
+// (on once Outpost D-34 Has Fallen has its key in battles.js: COMING SOON until it has been flown)
+test.skip('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake the outpost, inspect the container transport', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await openMainMenu(page);
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-available/);
+    await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionOutpostFallen');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await expect(page.locator('#briefingText')).toContainText('OUTPOST D-34');
+    await page.locator('.question-btn[data-topic="secondary"]').click();
+    await expect(page.locator('#briefingText')).toContainText('GOPHER');
+    await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');
     expect(errors).toEqual([]);
 });

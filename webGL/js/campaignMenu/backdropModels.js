@@ -25,6 +25,9 @@ export const URLS = {
     FRIGATE: 'models/frigate/star_wars_nebulon_b_frigate.glb',
     LIGHT_CRUISER: 'models/light-cruiser/arquitens-class_light_cruiser.glb',
     CARGO_FERRY: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
+    ESCORT_SHUTTLE: 'models/shuttle/shuttle.glb',
+    CONTAINER_TRANSPORT: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
+    NAV_BUOY: 'models/nav-buoy/nav-buoy.glb',
     CORVETTE: 'models/corvette/star_wars_cr-90.glb',
     PLATFORM: 'models/platform-space-station/star_wars_xq6_platform.glb',
 };
@@ -53,7 +56,7 @@ function file(name) {
 // wingsDown) and where in that clip they are open: the X-wing's S-foils in
 // attack position, the shuttle's wings lowered for flight, the B-wing's wings
 // out across its cockpit
-export const OPEN_POSE = { X_WING: 0.5, SHUTTLE: 0.5, B_WING: 0.5 };
+export const OPEN_POSE = { X_WING: 0.5, SHUTTLE: 0.5, B_WING: 0.5, ESCORT_SHUTTLE: 0.5 };
 
 // a model's wing clip, to set to any share of it (null: it has none)
 function wingClip(model, animations) {

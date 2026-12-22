@@ -13,6 +13,7 @@ import Hyperspace from '../webGL/js/sceneSubjects/Hyperspace.js';
 import Warheads from '../webGL/js/sceneSubjects/weapons/Warheads.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import CraftFSM from '../webGL/js/ai/CraftFSM.js';
+import WingmanFSM from '../webGL/js/ai/WingmanFSM.js';
 import MissionTriggers, { emptyState, isMet } from '../webGL/js/scenes/campaign/missionTriggers.js';
 import MissionArrivals from '../webGL/js/scenes/campaign/MissionArrivals.js';
 import MissionObjectives from '../webGL/js/scenes/campaign/MissionObjectives.js';
@@ -258,7 +259,8 @@ test('Counter-Attack as the original has it: the flight groups, their loads, wai
     assert.equal(hitDamage('TIE_BOMBER', 'FRIGATE'), 5);
     // Beta and Theta go for the Rebels' own craft (the original's "attack IFF
     // Rebel"), and are there from the start
-    assert.deepEqual(config('BETA_1').attackTarget, ['KANN', 'WESS', 'DAWN']);
+    // the original's orders: their targets, then any Rebel craft, then hold
+    assert.deepEqual(config('BETA_1').attackTarget, ['KANN', 'WESS', 'DAWN', 'GOLD_1', 'GOLD_2', 'GOLD_3', 'RED_X_1', 'RED_X_2', 'RED_X_3']);
     assert.ok(['BETA_1', 'THETA_2'].every(d => config(d).present));
 });
 
@@ -283,4 +285,33 @@ test('the bombers can catch the first ferry to leave, and one left alone gets aw
     const escape = romold.waitFirst + flown / perSecond(shipStats('CARGO_FERRY').speed);    assert.ok(bomberRun < romold.waitFirst + 30, `the bombers are there in ${bomberRun.toFixed(0)} s`);
     assert.ok(escape > bomberRun + 60, `Romold jumps at ${escape.toFixed(0)} s`);
     assert.ok(escape < 400, `but does jump, at ${escape.toFixed(0)} s`);
+});
+
+test('Alpha\'s wingmen go for the cargo, ferries first, with torpedoes; a Y-wing only once the cargo is gone', t => {
+    t.mock.method(console, 'log', () => {});
+    const world = space(t);
+    const { scene } = world;
+    const wing = JSON.parse(JSON.stringify(config('ALPHA_2')));
+    assert.deepEqual(wing.wingman.strike, [['GALLON', 'ROMOLD', 'KANN', 'WESS'], ['PRINCE', 'DAWN', 'DESTION'], ['XESRE', 'DUNNS']]);
+    makeShip(scene, { name: 'TIE_BOMBER', designation: 'ALPHA_1', faction: 'IMPERIAL', playerName: 'PLAYER1' });
+    const bomber = makeShip(scene, { name: 'TIE_BOMBER', designation: 'ALPHA_2', faction: 'IMPERIAL', x: -22, z: 22,
+        warheadType: 'TORPEDO', warheads: 16 });
+    const ywing = makeShip(scene, { name: 'Y_WING', designation: 'RED_1', faction: 'REBELLION', x: 150 });
+    const prince = makeShip(scene, { name: 'TRANSPORT', designation: 'PRINCE', faction: 'REBELLION', size: 12, z: -500 });
+    const gallon = makeShip(scene, { name: 'CARGO_FERRY', designation: 'GALLON', faction: 'REBELLION', size: 12, z: -1200 });
+    const torpedoes = Warheads(scene, null);
+    const fsm = WingmanFSM({
+        scene, modelGroup: bomber, modelConfiguration: wing, audio: silentAudio, warheads: torpedoes,
+        collisionManager: CollisionManager([]), laser: { fire() {} },
+    });
+    world.run(1, () => fsm.update());
+    assert.equal(bomber.userData.chasing, gallon, 'the ferry, past a nearer transport and Y-wing');
+    world.run(40, () => { fsm.update(); torpedoes.update(performance.now() / 1000); });
+    assert.ok(bomber.warheads < 16, 'torpedoes away');
+    gallon.hull = 0;
+    world.run(1, () => fsm.update());
+    assert.equal(bomber.userData.chasing, prince);
+    prince.hull = 0;
+    world.run(1, () => fsm.update());
+    assert.equal(bomber.userData.chasing, ywing);
 });

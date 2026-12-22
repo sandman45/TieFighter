@@ -79,6 +79,9 @@ export default (scene, config, collisionManager, audio) => {
             // target would otherwise fly into its leader's bolts. The
             // player's hit anyone.
             shooterFaction: sourceShipMesh.playerName ? null : sourceShipMesh.faction,
+            // (the side it was fired for, the player's too: nobody shoots down
+            // their own side's warheads)
+            side: sourceShipMesh.faction,
             ion: laserType === 'ION',
             ...(heavy ? { weapon: 'TURBOLASER' } : {}),
         };
@@ -143,11 +146,23 @@ export default (scene, config, collisionManager, audio) => {
         return { collision: false };
     }
 
+    // the bolts in flight (WeaponsCollisionManager tests them against warheads)
+    const liveBolts = () => bolts;
+    // a bolt that has struck something other than a ship: gone
+    function spend(spent) {
+        const index = bolts.indexOf(spent);
+        if(index === -1) return;
+        scene.remove(spent.mesh);
+        bolts.splice(index, 1);
+    }
+
     return {
         fire,
         fireFrom,
         checkCollision,
         update,
+        liveBolts,
+        spend,
         // distance a bolt travels per frame (the aim reticle leads targets with it)
         boltSpeed: config.speed,
     }

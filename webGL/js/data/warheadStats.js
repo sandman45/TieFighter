@@ -92,9 +92,15 @@ export function lockQuality(lockSeconds) {
 const TIE_LENGTH_RATIO = 1.98 / 566;
 export const LOCK_RANGE_SMALL = Math.round(101805 * TIE_LENGTH_RATIO);
 export const LOCK_RANGE_LARGE = Math.round(244332 * TIE_LENGTH_RATIO);
+// ours: transports and freighters (size class 1 and up, below the capital
+// ships) lock from further out than a fighter, so a bomber can lock on
+// outside their turrets' reach (the original's small-craft range, 356, made
+// every run a close one)
+export const LOCK_RANGE_MEDIUM = 600;
 
 export function lockRange(targetName) {
-    return sizeClassDivisor(targetName) > 1 ? LOCK_RANGE_LARGE : LOCK_RANGE_SMALL;
+    if (sizeClassDivisor(targetName) > 1) return LOCK_RANGE_LARGE;
+    return sizeClass(targetName) >= 1 ? LOCK_RANGE_MEDIUM : LOCK_RANGE_SMALL;
 }
 
 // Too close to launch: nobody fires a warhead at a target nearer than this,
@@ -115,9 +121,14 @@ export function minLaunchRange(targetName) {
 // about 2 degrees), and inside the forward view (about 21 degrees).
 export const MIN_LOCK_CONE = 9 / 256;
 const MAX_LOCK_CONE = 0x65 / 256;
+export const MEDIUM_LOCK_CONE = 0.1;
 
-export function lockCone(radius, distance) {
-    return Math.min(MAX_LOCK_CONE, Math.max(MIN_LOCK_CONE, 3 * radius / distance));
+export function lockCone(radius, distance, targetName) {
+    // ours: transports and freighters (below the capital ships, which are big
+    // enough to fill the cone) lock within about 6 degrees at any range, so the
+    // lock builds from LOCK_RANGE_MEDIUM without holding them dead centre
+    const least = targetName && sizeClass(targetName) >= 1 ? MEDIUM_LOCK_CONE : MIN_LOCK_CONE;
+    return Math.min(MAX_LOCK_CONE, Math.max(least, 3 * radius / distance));
 }
 
 // per-frame values for the game, from the original's per-second ones

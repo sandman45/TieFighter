@@ -177,9 +177,24 @@ function alive(target) {
     return !!target && target.hull > 0 && !!target.parent;
 }
 
+// A warhead can be shot down, as the original's briefings say ("try shooting
+// the torpedoes down with laser fire or even with your concussion
+// missiles"): a laser bolt passing this close to it, or a missile launched at
+// it (the player targets an incoming warhead with I: STRINGS.DAT 321, "Missile
+// Warning! Key to Target?"; the AI's point defence, ai_states c08, aims
+// its missiles at warheads homing on it).
+export const INTERCEPT_RADIUS = 1.5;
+let warheadCount = 0;
+
 export default (scene, audio) => {
     const active = [];
     const fading = [];   // trails of warheads that are gone, burning out: { trail, at, steps }
+    const intercepts = [];   // where warheads met warheads this step, for the flash
+    // the warheads themselves, in a group of their own: something to target,
+    // but never taken for a ship by whatever looks through the scene's ships
+    const layer = new THREE.Group();
+    layer.name = 'WARHEADS';
+    const inPlay = () => { if (layer.parent !== scene) scene.add(layer); return layer; };
     let lastTime = null;
 
     // launch one warhead from shooter. target and quality come from the lock:
@@ -204,7 +219,12 @@ export default (scene, audio) => {
         const mesh = makeMesh(type);
         mesh.position.copy(position);
         mesh.lookAt(position.clone().add(direction));
-        scene.add(mesh);
+        // something to target and shoot: one hit and it is gone
+        Object.assign(mesh, {
+            isWarhead: true, name: type, designation: type, userId: `WARHEAD_${++warheadCount}`,
+            faction: shooter.faction, hull: 1, maxHull: 1, shields: 0, maxShields: 0, identified: true, arrived: true,
+        });
+        inPlay().add(mesh);
         const trail = makeTrail(type, position);
         scene.add(trail);
 
@@ -215,11 +235,13 @@ export default (scene, audio) => {
             speed, launchSpeed: speed,
             quality: target ? quality : 0,
             target: target || null,
-            aimPoint: target ? aimPointFor(shooter, target, direction) : null,
+            // (at a warhead: its middle; it has no hull to find)
+            aimPoint: target ? (target.isWarhead ? new THREE.Vector3() : aimPointFor(shooter, target, direction)) : null,
             life: warheadLifetime(type),
             shooterId: shooter.userId,
             shooterName: shooter.name,
         };
+        mesh.warhead = warhead;
         active.push(warhead);
 
         if (audio) audio.playSound(shooter.faction === 'REBELLION' ? 'REBEL_BLAST' : 'BLAST', mesh);
@@ -259,7 +281,11 @@ export default (scene, audio) => {
 
     // the warhead goes at once; its trail shrinks into where it ended
     function remove(warhead) {
-        scene.remove(warhead.mesh);
+        if (active.indexOf(warhead) === -1) return;
+        // (anything targeting it lets go: WARHEAD_GONE)
+        warhead.mesh.hull = 0;
+        eventBus.post(eventBusEvents.WARHEAD_GONE, { userId: warhead.mesh.userId, mesh: warhead.mesh });
+        layer.remove(warhead.mesh);
         warhead.mesh.geometry.dispose();
         warhead.mesh.material.dispose();
         warhead.mesh.children.forEach(child => child.material.dispose());
@@ -285,6 +311,7 @@ export default (scene, audio) => {
 
         burnOut();
         active.slice().forEach(warhead => {
+            if (!active.includes(warhead)) return;   // (shot down this step by another)
             warhead.life -= dt;
             if (warhead.life <= 0 || warhead.mesh.position.length() > OUT_OF_PLAY) {
                 remove(warhead);
@@ -295,7 +322,42 @@ export default (scene, audio) => {
             warhead.mesh.position.addScaledVector(warhead.direction, warhead.speed);
             warhead.mesh.lookAt(warhead.mesh.position.clone().add(warhead.direction));
             advanceTrail(warhead.trail, warhead.mesh.position);
+            // a warhead sent after another: both go when it gets there
+            const prey = warhead.target && warhead.target.isWarhead ? warhead.target.warhead : null;
+            if (prey && active.includes(prey) && new THREE.Line3(warhead.previous, warhead.mesh.position)
+                .closestPointToPoint(prey.mesh.position, true, new THREE.Vector3())
+                .distanceTo(prey.mesh.position) < INTERCEPT_RADIUS + prey.speed) {
+                intercepts.push({ at: prey.mesh.position.clone(), shooterId: warhead.shooterId });
+                remove(prey);
+                remove(warhead);
+            }
         });
+    }
+
+    // the bolt from `from` to `to` (one step of its flight) has passed through
+    // a warhead fired by another side: the warhead is gone. Its position, or null
+    function strikeBy(from, to, { shooterId, faction } = {}) {
+        const path = new THREE.Line3(from, to);
+        const near = new THREE.Vector3();
+        for (let i = 0; i < active.length; i++) {
+            const warhead = active[i];
+            if (warhead.shooterId === shooterId || (faction && warhead.mesh.faction === faction)) continue;
+            const at = warhead.mesh.position;
+            if (path.closestPointToPoint(at, true, near).distanceTo(at) > INTERCEPT_RADIUS + warhead.speed / 2) continue;
+            const where = at.clone();
+            remove(warhead);
+            return where;
+        }
+        return null;
+    }
+
+    // where warheads met warheads since last asked
+    const takeIntercepts = () => intercepts.splice(0, intercepts.length);
+
+    // the warheads in flight homing on this craft (with a lock), nearest first
+    function homingOn(mesh) {
+        return active.filter(w => w.target === mesh && w.quality > 0)
+            .sort((a, b) => a.mesh.position.distanceTo(mesh.position) - b.mesh.position.distanceTo(mesh.position));
     }
 
     // Did a warhead reach this ship during its last move? The swept segment
@@ -367,6 +429,9 @@ export default (scene, audio) => {
         launch,
         update,
         checkCollision,
+        strikeBy,
+        takeIntercepts,
+        homingOn,
         active,
     };
 };

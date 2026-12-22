@@ -6,6 +6,8 @@ import createInterceptorFSM from "../ai/InterceptorFSM.js";
 import createWingmanFSM from "../ai/WingmanFSM.js";
 import createDroneFSM from "../ai/DroneFSM.js";
 import createCraftFSM from "../ai/CraftFSM.js";
+import { createTurrets } from "../ai/turrets.js";
+import { createPointDefence } from "../ai/pointDefence.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -36,24 +38,37 @@ export const Model = {
     FRIGATE: "models/frigate/star_wars_nebulon_b_frigate.glb",
     // the original's Cargo Ferry, on the bulk freighter's model
     CARGO_FERRY: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
+    // the Escort Shuttle, a modified Lambda: on the shuttle's model
+    ESCORT_SHUTTLE: "models/shuttle/shuttle.glb",
+    // the Container Transport, on the bulk freighter's model
+    CONTAINER_TRANSPORT: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
+    NAV_BUOY: "models/nav-buoy/nav-buoy.glb",
 };
 
 // craft that fly no AI of their own: capital ships, stations, freighters and
 // transports, which keep their own scripted movement (or none)
-const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE', 'FRIGATE', 'CARGO_FERRY'];
+const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE', 'FRIGATE', 'CARGO_FERRY',
+    'CONTAINER_TRANSPORT', 'NAV_BUOY'];
 
 // a ship config with a flight plan of its own, flown by CraftFSM whatever the craft
-const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst || config.turrets);
+// (turrets on a fighter that dogfights are its own: fighterTurrets, below)
+const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst || (config.turrets && !config.dogfight));
 
 // which computer pilot flies a ship (null: none, the player or a capital ship).
 // Interceptors fight other craft: X-wings, dogfighters, and gunboats sent to
 // disable one; fighters make attack runs on a big target.
+// craft whose wings fold for landing: down whenever they fly
+const WINGS_DOWN_IN_FLIGHT = ['SHUTTLE', 'ESCORT_SHUTTLE'];
+
 export function pilotFor(config) {
     if(config.playerName || !(flightPlan(config) || !UNPILOTED.includes(config.name))) return null;
     if(config.drone) return 'drone';
     if(flightPlan(config)) return 'craft';
     if(config.name === 'SHUTTLE') return 'shuttle';
     if(config.wingman) return 'wingman';
+    // (an attack run on named ships: FighterFSM, whatever the craft; Outpost
+    // D-34 Has Fallen's X-wings make torpedo runs on the Fogger)
+    if(config.attackTarget && !config.dogfight) return 'fighter';
     if(config.name === 'X_WING' || config.dogfight || config.disableTarget) return 'interceptor';
     return 'fighter';
 }
@@ -66,6 +81,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     let action;
     let cm;
     let modelReady = false;
+    let foilsOpen = false;   // (FighterFSM craft: S-foils opened once, below)
     let lastTime = 0;
     let skyBox = null;
     cm = collisionManager;
@@ -80,6 +96,13 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // ion damage taken, and how much disables it (WeaponsCollisionManager)
     group.ionDamage = 0;
     group.systemThreshold = systemThreshold(modelConfiguration.name);
+    // a craft that starts dead in space (Outpost D-34 Has Fallen: the Rebels
+    // left the outpost they took with its systems down, its first order the
+    // original's 5, disabled), its systems already knocked out
+    if(modelConfiguration.disabled) {
+        group.disabled = true;
+        group.ionDamage = group.systemThreshold;
+    }
     // warheads: the config's `warhead` picks the type (as a mission's flight
     // group does in the original); the craft's launchers set how many
     const loadout = warheadLoadout(modelConfiguration.name, modelConfiguration.warhead, modelConfiguration.launchers);
@@ -132,6 +155,10 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     } else if(pilot === 'fighter') {
         fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
     }
+    const fighterTurrets = pilot && pilot !== 'craft' && modelConfiguration.turrets
+        ? createTurrets({ scene, modelGroup: group, config: modelConfiguration, laser }) : null;
+    // missiles at warheads homing on it (the original's AI point defence)
+    const pointDefence = pilot && pilot !== 'drone' && warheads ? createPointDefence({ modelGroup: group, warheads }) : null;
     scene.add(group);
 
     function loadGLTFModel(modelGltf) {
@@ -236,6 +263,19 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         if(fsm) {
             fsm.update();
         }
+        // an X-wing or B-wing on an attack run (FighterFSM, which has no wings
+        // of its own) opens its S-foils once it is in the fight
+        // a shuttle flown by a plan (Counter-Attack's Xesre and Dunns) has its
+        // wings down in flight, as the Lambda flies; ShuttleFSM moves its own
+        const openFoils = pilot === 'fighter' || (pilot === 'craft' && WINGS_DOWN_IN_FLIGHT.includes(group.name));
+        if(openFoils && !foilsOpen && modelReady && clip && group.arrived !== false && !group.jumping) {
+            foilsOpen = true;
+            wingsDown();
+        }
+        // a fighter's own gun turret (the Escort Shuttle's rear one), as long
+        // as it is in the fight
+        if(fighterTurrets && group.arrived !== false && !group.jumping && group.hull > 0) fighterTurrets.fire();
+        if(pointDefence) pointDefence.update();
         regenShields(delta);
     }
 

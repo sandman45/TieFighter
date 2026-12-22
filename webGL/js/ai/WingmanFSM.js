@@ -10,6 +10,7 @@ import { firstHit } from "../utils/meshRaycast.js";
 import { createTracker, boltLead, onTarget } from "./gunnery.js";
 import { boxOf } from "../utils/shipBox.js";
 import createWarheadAttack from "./warheadAttack.js";
+import { GUN_RANGE } from "./turrets.js";
 import { spaced, chase as markChasing, takenByOther as takenByOtherOf, TAKEN } from "./spacing.js";
 
 // An Imperial wingman (modelConfiguration.wingman: { leader, slot }): flies a
@@ -28,9 +29,13 @@ const CATCH_UP = 0.02;              // share of top speed per unit behind the sl
 const OVERSHOT = 20;                // this far ahead of the slot, it comes round again
 const ENGAGE_RANGE = 650;           // rebels this near the leader (and the wingman) are attacked
 const LEASH = 1200;                 // and never chased this far from the leader
-const FIRE_RANGE = 500;
+const FIRE_RANGE = GUN_RANGE;       // the original's fire range (turrets.js)
+const LEAD_RANGE = 400;             // the guns' lead from here in, to be lined up by then
 const PASS_RANGE = 45;              // this close, fly on past the target before turning in again
 const PASS_SECONDS = 1.5;
+const STRIKE_BREAK = 80;            // a torpedo run breaks away this near the target's hull
+const STRIKE_PASS_SECONDS = 4;      // and flies on that long before turning in again
+const centreOf = ship => boxOf(ship).getCenter(new THREE.Vector3());
 // between bursts (ms: at least, plus up to): they only fire when the bolts
 // will strike (gunnery.js), so the other fighters' 2-4 s left them hardly
 // shooting at all; the original's AI fires whenever its target is in its sights
@@ -39,7 +44,11 @@ export const BURST_PAUSE = [400, 400];
 export const slotOffset = slot => new THREE.Vector3(slot % 2 ? -SPACING : SPACING, 0, SPACING * Math.ceil(slot / 2));
 
 export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads }) => {
-    const { leader: leaderDesignation, slot = 1 } = modelConfiguration.wingman;
+    // strike: the flight group's own targets, groups of designations in order
+    // (Counter-Attack's bombers: the cargo ferries, then the transports, then
+    // the shuttles); while any is left it makes torpedo runs on them, and only
+    // then goes for fighters
+    const { leader: leaderDesignation, slot = 1, strike = [] } = modelConfiguration.wingman;
     const top = modelConfiguration.speed;
     let fsm;
     let target = null;
@@ -47,7 +56,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let passPoint = null;
     let lastLeader = null;     // the leader's position a step ago: how fast it is going
     const gunsight = createTracker();   // the target's motion a step, to lead it
-    const warheadAttack = createWarheadAttack({ modelGroup, warheads });
+    const warheadAttack = createWarheadAttack({ modelGroup, warheads, alsoAt: ship => strikes(ship) });
     const boltSpeed = (laser && laser.boltSpeed) || 2.2;
     modelConfiguration.weapons = modelConfiguration.weapons || {};
     if(!modelConfiguration.weapons.burstPause) modelConfiguration.weapons.burstPause = BURST_PAUSE;
@@ -87,9 +96,27 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
     const takenByOther = ship => takenByOtherOf(scene, modelGroup, ship);
 
+    // the nearest of the first strike group with any left (one no flightmate
+    // is after preferred), wherever it is
+    const strikes = ship => strike.some(group => group.includes(ship.designation));
+    function strikeTarget() {
+        for(const group of strike) {
+            let best = null, bestRange = Infinity;
+            scene.children.forEach(ship => {
+                if(!group.includes(ship.designation) || !alive(ship) || !isEnemy(modelGroup.faction, ship)) return;
+                const range = ship.position.distanceTo(modelGroup.position) + (takenByOther(ship) ? TAKEN : 0);
+                if(range < bestRange) { best = ship; bestRange = range; }
+            });
+            if(best) return best;
+        }
+        return null;
+    }
+
     // the nearest enemy fighter near enough the flight to go after, one no
     // flightmate is after preferred
     function findTarget(lead) {
+        const struck = strikeTarget();
+        if(struck) return struck;
         const centre = lead ? lead.position : modelGroup.position;
         let best = null, bestRange = Infinity;
         scene.children.forEach(ship => {
@@ -176,7 +203,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(bumped()) return;
                 const lead = leader();
                 const tooFar = lead && modelGroup.position.distanceTo(lead.position) > LEASH;
-                if(!alive(target) || tooFar || (lead && target.position.distanceTo(lead.position) > ENGAGE_RANGE * 1.5)) {
+                // (a strike target is the flight's order: no leash, no range)
+                const ordered = alive(target) && strikes(target);
+                if(!alive(target) || (!ordered && (tooFar || (lead && target.position.distanceTo(lead.position) > ENGAGE_RANGE * 1.5)))) {
                     const next = tooFar ? null : findTarget(lead);
                     if(next) chase(next); else { fsm.transition('form'); return; }
                 } else if(takenByOther(target)) {
@@ -189,9 +218,19 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(passLeft > 0) {
                     passLeft -= stepSeconds();
                     fly(passPoint);
+                } else if(strikes(target)) {
+                    // a torpedo run: in at 75% (the original's runs with
+                    // warheads), and away over or under it once near the hull,
+                    // to come round for another
+                    if(boxOf(target).distanceToPoint(modelGroup.position) < STRIKE_BREAK) {
+                        passLeft = STRIKE_PASS_SECONDS;
+                        passPoint = modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 400)
+                            .add(new THREE.Vector3(0, slot % 2 ? 150 : -150, 0));
+                    }
+                    fly(centreOf(target), 0.75);
                 } else {
                     // the intercept course, then the guns' lead once in range
-                    const aim = modelGroup.position.distanceTo(target.position) < FIRE_RANGE
+                    const aim = modelGroup.position.distanceTo(target.position) < LEAD_RANGE
                         ? boltLead(modelGroup, target, gunsight.motion(), boltSpeed)
                         : leadPoint(target);
                     if(modelGroup.position.distanceTo(target.position) < PASS_RANGE) {

@@ -7,7 +7,7 @@ import { firstHit, prepareForRays } from '../webGL/js/utils/meshRaycast.js';
 import { boltStrike } from '../webGL/js/sceneSubjects/weapons/boltHit.js';
 import LaserCannons from '../webGL/js/sceneSubjects/weapons/LaserCannons.js';
 import Warheads from '../webGL/js/sceneSubjects/weapons/Warheads.js';
-import { createWarheadLock, tooCloseToLaunch } from '../webGL/js/sceneSubjects/weapons/WarheadLock.js';
+import { createWarheadLock, tooCloseToLaunch, inSights } from '../webGL/js/sceneSubjects/weapons/WarheadLock.js';
 import { FX_LAYER } from '../webGL/js/utils/glow.js';
 import createWarheadAttack from '../webGL/js/ai/warheadAttack.js';
 import WeaponsCollisionManager from '../webGL/js/controls/WeaponsCollisionManager.js';
@@ -230,7 +230,7 @@ test('warheads burn out, and cannot be launched by a wreck or without ammunition
 test('AI ships launch once locked, then pause before the next', t => {
     const clock = controlClock(t);
     const scene = new THREE.Scene();
-    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'T', z: -200 });
+    const ship = makeShip(scene, armed), target = makeShip(scene, { name: 'CORVETTE', designation: 'T', z: -200 });
     const times = [];
     const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: (from, at, quality) => ({ quality }) } });
     for (let s = 0; s < 12; s += 0.1) {
@@ -246,7 +246,7 @@ test('AI ships launch once locked, then pause before the next', t => {
 test('a fighter on a run at a big ship launches a pair, then waits for its next pass', t => {
     const clock = controlClock(t);
     const scene = new THREE.Scene();
-    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'T', z: -200 });
+    const ship = makeShip(scene, armed), target = makeShip(scene, { name: 'CORVETTE', designation: 'T', z: -200 });
     const times = [];
     const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: () => true }, perPass: 2, gapMs: 1000 });
     const fly = seconds => { for (let s = 0; s < seconds; s += 0.1) { if (attack.update(target)) times.push(performance.now()); clock.advance(0.1); } };
@@ -272,7 +272,7 @@ test('nobody launches a warhead at a target too close: 50 from a fighter, 150 fr
 
     // the AI keeps its lock while too close and launches once it is far enough out
     const clock = controlClock(t);
-    const ship = makeShip(scene, armed), target = makeShip(scene, { designation: 'NEAR', z: -30 });
+    const ship = makeShip(scene, armed), target = makeShip(scene, { name: 'CORVETTE', designation: 'NEAR', z: -30 });
     let launched = 0;
     const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: () => ++launched } });
     for (let s = 0; s < 8; s += 0.1) { attack.update(target); clock.advance(0.1); }
@@ -418,4 +418,36 @@ test('the aim crosshair predicts hits, misses and friendlies, and leads moving t
     reticle.rememberPositions(scene);
     others[0].position.x += 0.4;
     assert.deepEqual(predict(), ['SHIP0', true]);
+});
+
+test('the player\'s torpedoes lock on any craft from 855 within 6 degrees; missiles and computer pilots keep the original\'s lock', () => {
+    const scene = new THREE.Scene();
+    const xwing = makeShip(scene, { name: 'X_WING', designation: 'RED_1', z: -800, x: 50 });   // 3.6 degrees off the nose
+    const player = makeShip(scene, { name: 'TIE_BOMBER', designation: 'ALPHA_1', faction: 'IMPERIAL', playerName: 'PLAYER1', warheadType: 'TORPEDO' });
+    assert.equal(inSights(player, xwing), true);
+    xwing.position.z = -900;
+    scene.updateMatrixWorld(true);
+    assert.equal(inSights(player, xwing), false, 'beyond 855');
+    xwing.position.z = -800;
+    scene.updateMatrixWorld(true);
+    player.warheadType = 'MISSILE';
+    assert.equal(inSights(player, xwing), false, 'a missile: 356 for a fighter');
+    const bomber = makeShip(scene, { name: 'TIE_BOMBER', designation: 'GAMMA_1', faction: 'IMPERIAL', warheadType: 'TORPEDO' });
+    assert.equal(inSights(bomber, xwing), false, 'a computer pilot: the original\'s');
+});
+
+test('as the original\'s AI, a computer pilot launches warheads only at the big ships (size class 3 and up), unless told it may', t => {
+    const clock = controlClock(t);
+    const scene = new THREE.Scene();
+    const ship = makeShip(scene, armed);
+    const fly = (target, options = {}) => {
+        let launched = 0;
+        const attack = createWarheadAttack({ modelGroup: ship, warheads: { launch: () => ++launched }, ...options });
+        for (let s = 0; s < 6; s += 0.1) { attack.update(target); clock.advance(0.1); }
+        return launched;
+    };
+    const at = name => makeShip(scene, { name, designation: name, z: -300 });
+    assert.deepEqual(['X_WING', 'TRANSPORT', 'CARGO_FERRY', 'CORVETTE', 'FRIGATE'].map(name => fly(at(name)) > 0), [false, false, false, true, true]);
+    // (our wingmen's torpedo runs on the cargo they are ordered to strike)
+    assert.ok(fly(at('CARGO_FERRY'), { alsoAt: target => target.name === 'CARGO_FERRY' }) > 0);
 });

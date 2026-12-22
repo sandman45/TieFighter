@@ -22,7 +22,7 @@
 //   Simulator and Combat Chamber, here for missions completed in the craft.
 
 import battles from "../campaignMenu/battles.js";
-import { battleComplete } from "../campaignMenu/campaignProgress.js";
+import { battleComplete, battleFinished } from "../campaignMenu/campaignProgress.js";
 
 export const RANKS = ['FLT. CADET', 'FLT. OFFICER', 'LIEUTENANT', 'CAPTAIN', 'COMMANDER', 'GENERAL'];
 
@@ -88,7 +88,7 @@ function rankFor(completed, list) {
     let rank = 0;
     for (const { battle, rank: given } of PROMOTIONS) {
         const which = list.find(b => numberOf(b) === battle);
-        if (which && battleComplete(which, completed)) rank = Math.max(rank, given);
+        if (which && battleFinished(which, completed)) rank = Math.max(rank, given);
     }
     return rank;
 }
@@ -128,7 +128,7 @@ export function serviceRecord(pilot = {}, list = battles) {
             name: MEDALS[battle.number - 1] || `BATTLE ${battle.number} MEDAL`,
             done: made.filter(m => completed.includes(m.key)).length,
             missions: battle.missions.length,
-            earned: battleComplete(battle, completed),
+            earned: battleFinished(battle, completed),
         };
     });
 

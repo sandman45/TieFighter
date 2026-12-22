@@ -126,7 +126,7 @@ test('the craft viewer shows flat fighters about as big as the TIE, and nothing 
     assert.ok(showScale(size([6.5, 6.5, 6.5])) >= 1);                       // never shrunk
 });
 
-test('the briefing shows the X-wing, the shuttle and the B-wing with their wings open, as they fly', async () => {
+test('the briefing shows the X-wing, the shuttles and the B-wing with their wings open, as they fly', async () => {
     // a model whose wing rises and falls again over its 'Take 01' clip, as the
     // X-wing's S-foils, the shuttle's and the B-wing's wings do
     setModelLoader(async () => {
@@ -138,7 +138,7 @@ test('the briefing shows the X-wing, the shuttle and the B-wing with their wings
         return { scene, animations: [new THREE.AnimationClip('Take 01', 2, [track])] };
     });
     const wingOf = ship => ship.getObjectByName('wing').position.y;
-    assert.deepEqual(Object.keys(OPEN_POSE).sort(), ['B_WING', 'SHUTTLE', 'X_WING']);
+    assert.deepEqual(Object.keys(OPEN_POSE).sort(), ['B_WING', 'ESCORT_SHUTTLE', 'SHUTTLE', 'X_WING']);
     assert.ok(near(wingOf(await craft('X_WING', 6, { open: true })), 5));
     assert.ok(near(wingOf(await craft('SHUTTLE', 6, { open: true })), 5));
     assert.ok(near(wingOf(await craft('B_WING', 6, { open: true })), 5));

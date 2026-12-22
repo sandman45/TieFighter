@@ -39,6 +39,9 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     const remainingArrivals = new Set(config.arriveDesignations);
     // ships that fail the mission by getting away (SHIP_DEPARTED)
     const noEscape = new Set(config.noEscape);
+    // ships that must be captured (Outpost D-34 Has Fallen: the outpost, taken
+    // back by Sigma's troopers; SHIP_CAPTURED)
+    const remainingCaptures = new Set(config.captureDesignations);
     let missionEnded = false;
     // what failed the mission, if anything did: the player still has to fly
     // home and dock, and the ship they dock at can still be lost meanwhile
@@ -48,10 +51,19 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         // a training mission's script says when it is done (TrainingScript)
         if(config.scripted) return;
         if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0
-            && remainingArrivals.size === 0) {
+            && remainingArrivals.size === 0 && remainingCaptures.size === 0) {
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }
     }
+
+    EventBus.subscribe(events.SHIP_CAPTURED, ({ designation, faction } = {}) => {
+        if(runId !== latestRunId || missionEnded || !remainingCaptures.has(designation)) return;
+        // (taken by our side, not back by theirs)
+        if(faction && faction !== playerFaction) return;
+        remainingCaptures.delete(designation);
+        showToast(`${toDisplayName(designation).toUpperCase()} HAS BEEN CAPTURED`);
+        checkComplete();
+    });
 
     EventBus.subscribe(events.MISSION_COMPLETE, () => {
         if(runId !== latestRunId) return;

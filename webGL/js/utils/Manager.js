@@ -53,6 +53,15 @@ export default (modelConfig, callback) => {
             url: "models/frigate/star_wars_nebulon_b_frigate.glb",
         },
         // the original's Cargo Ferry, on the bulk freighter's model
+        ESCORT_SHUTTLE: {
+            url: "models/shuttle/shuttle.glb",
+        },
+        CONTAINER_TRANSPORT: {
+            url: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
+        },
+        NAV_BUOY: {
+            url: "models/nav-buoy/nav-buoy.glb",
+        },
         CARGO_FERRY: {
             url: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
         },
