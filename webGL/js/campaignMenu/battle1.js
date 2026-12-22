@@ -3,10 +3,19 @@
 // (MISSION/B1MnFM.TIE): its flight groups, their orders and arrival triggers,
 // its goals and its radio messages.
 
+// Battle 1 is fought in the Javin sector, on the Rebels' way out from Hoth: the
+// planet hangs far off, as the menu's battle scene shows it. It is `distant`:
+// kept that far from the camera wherever you fly, behind everything, so it can
+// never be reached (and the map keeps its full height). `sun` lights the
+// mission and the planet, from the
+// battle scene's direction.
+export const HOTH = { planet: { color: 0x9fb4c8, accent: 0xe6eef6, radius: 750, at: [-2200, -1500, -3200], atmosphere: 0x88bbff, distant: true },
+    sun: { color: 0xe8f0ff, direction: [-1, 0.5, 0.6] } };
+
 // Mission 2, Red Alert (B1M2FM). The original's map coordinates, x and y,
 // with its altitude added to the height the battle is fought at; stretched a
 // little (SPREAD) so the platform has room around it, and the farthest arrival
-// point still inside the map's ±1500.
+// point still inside the map.
 const SPREAD = 1.1;
 const HEIGHT = 40;
 const at = (x, y, z = 0) => ({ x: Math.round(x * SPREAD), y: HEIGHT + z, z: Math.round(y * SPREAD) });
@@ -54,9 +63,10 @@ const GAMMA_PATROL = [point(212, 261), point(449, -191), point(75, -506), point(
 const toStation = 'D_34';
 // The torpedo Y-wings come in on the original's bearing but much farther
 // out, REACH from the station (on a map made bigger for it, MAP_SIZE across,
-// where the others have 3000): from the original's arrival points they were
+// where the others have 5000; 7000 keeps Counter-Attack's start, Theta and
+// Thor 900 or more from the edge): from the original's arrival points they were
 // on the station before the TIEs could meet them.
-const MAP_SIZE = 6000;
+const MAP_SIZE = 7000;
 const REACH = 2500;
 const fromAfar = (x, y) => {
     const p = at(x, y), reach = REACH / Math.hypot(p.x, p.z);
@@ -67,6 +77,7 @@ const fromAfar = (x, y) => {
 const imperialTie = (extra) => ({ faction: 'IMPERIAL', dogfight: true, interceptWarheads: true, ...extra });
 
 const missionRedAlert = {
+    backdrop: HOTH,
     active: true,
     floor: { size: { x: MAP_SIZE, y: MAP_SIZE } },
     type: 'CAMPAIGN',
@@ -440,6 +451,7 @@ const SITE = at(-250, -900);
 const TO_SITE = Math.atan2(-(SITE.x - ALPHA_START.x), -(SITE.z - ALPHA_START.z));
 
 const missionCounterAttack = {
+    backdrop: HOTH,
     active: true,
     floor: { size: { x: MAP_SIZE, y: MAP_SIZE } },
     type: 'CAMPAIGN',
@@ -730,6 +742,7 @@ const rebelFighter = (prefix, count, name, origin, extra) =>
     flight(prefix, count, name, origin, { faction: 'REBELLION', ...extra });
 
 const missionOutpostFallen = {
+    backdrop: HOTH,
     active: true,
     floor: { size: { x: MAP_SIZE, y: MAP_SIZE } },
     type: 'CAMPAIGN',

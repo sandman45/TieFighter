@@ -215,7 +215,8 @@ const config = {
         sfxVolume: .80,
     },
     floor: {
-        size: { x: 3000, y: 3000, z: 3000 },
+        // 2500 out each way from the middle, 1500 up and down (a mission may set its own)
+        size: { x: 5000, y: 5000, z: 3000 },
         transparent: false
     },
     skyBox: {

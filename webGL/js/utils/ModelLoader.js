@@ -10,6 +10,8 @@ import { createTurrets } from "../ai/turrets.js";
 import { createPointDefence } from "../ai/pointDefence.js";
 import { createAiPower } from "../ai/aiPower.js";
 import { skillShare } from "../data/pilotSkill.js";
+import { addEngines } from "../campaignMenu/backdropModels.js";
+import { FX_LAYER } from "./glow.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -49,6 +51,26 @@ export const Model = {
 
 // craft that fly no AI of their own: capital ships, stations, freighters and
 // transports, which keep their own scripted movement (or none)
+// Big ships whose engines glow in a mission, as in the menus' scenes
+// (backdropModels.js#addEngines). The glows are worked out in the model's own
+// units, stern to +Z as these models are, and hung on the model, so they turn
+// and scale with it; on the effects layer, which only the main view draws.
+// MissionOne fades the halos as the stern turns away (flickerEngines).
+const GLOWING_ENGINES = ['ISD'];
+export function lightEngines(root, name) {
+    if (!GLOWING_ENGINES.includes(name) || root.userData.engines) return null;
+    const turn = root.rotation.y, scale = root.scale.clone(), place = root.position.clone(), parent = root.parent;
+    const holder = new THREE.Group();
+    root.rotation.y = 0; root.scale.set(1, 1, 1); root.position.set(0, 0, 0);
+    holder.add(root);
+    const engines = addEngines(holder, name);
+    engines.forEach(glow => { glow.layers.set(FX_LAYER); root.add(glow); });
+    root.rotation.y = turn; root.scale.copy(scale); root.position.copy(place);
+    if (parent) parent.add(root);
+    root.userData.engines = engines;
+    return engines;
+}
+
 const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE', 'FRIGATE', 'CARGO_FERRY',
     'CONTAINER_TRANSPORT', 'NAV_BUOY'];
 
@@ -186,6 +208,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
             modelReady = true;
             group.add(root);
             prepareForRays(root);
+            if(collisionManager) lightEngines(root, modelConfiguration.name);
         });
     }
 
@@ -204,6 +227,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         group.add(root);
         // ships that can be shot at; the menu has no collisions
         if(collisionManager) prepareForRays(root);
+        if(collisionManager) lightEngines(root, modelConfiguration.name);
     }
 
     function animations(gltf) {

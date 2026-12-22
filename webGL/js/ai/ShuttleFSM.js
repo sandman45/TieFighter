@@ -323,6 +323,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     dockTimer = Date.now() + HOME_DOCK_WAIT;
                     dockTimerActive = true;
                 } else if(dockedAt === 'target') {
+                    // on the transport: the boarding party goes across (a radio cue)
+                    EventBus.post(events.SHUTTLE_BOARDING, { designation: modelGroup.designation });
                     setHeadingTo('home');
                     dockTimer = Date.now() + TARGET_DOCK_WAIT;
                     dockTimerActive = true;

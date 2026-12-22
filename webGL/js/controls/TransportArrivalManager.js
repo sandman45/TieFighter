@@ -3,7 +3,8 @@ import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
 
 // The freighter convoy doesn't sit in the system for the whole mission — it
-// hyperspaces in shortly after the player launches, and jumps back out
+// hyperspaces in ARRIVE_DELAY seconds into the mission (on the mission clock,
+// so pausing holds it; each posts SHIP_ARRIVED, for the radio's triggers), and jumps back out
 // DEPART_DELAY seconds after TYDERIAN finishes boarding and sets off for home
 // (SHUTTLE_LEFT_TRANSPORT, see ShuttleFSM). If the transport being boarded is
 // destroyed, the rest run for it. Losing any other transport doesn't scare them
@@ -11,13 +12,13 @@ import { showToast } from "../HUD/hud.js";
 // Transports have no FSM of their own (ModelLoader explicitly skips creating
 // one for the TRANSPORT model), so this is what actually drives their
 // arrival/departure rather than any per-ship logic.
-const ARRIVE_DELAY_MS = 60000;
+const ARRIVE_DELAY = 60;    // seconds; counted frame by frame, so pausing holds it
 const DEPART_DELAY = 15;   // seconds; counted frame by frame, so pausing holds it
 const FLEE_DELAY = 3;      // seconds from the boarded transport's loss to the first jump
 const STAGGER = 0.4;       // seconds between one transport's jump and the next
 
 export default ({ transports, escortTrigger, boardedTransport, hyperspace }) => {
-    const startedAt = Date.now();
+    let waited = 0;
     let arrived = false;
     let departed = false;
     let departIn = null;   // seconds left once the shuttle is away or the convoy is fleeing
@@ -66,11 +67,14 @@ export default ({ transports, escortTrigger, boardedTransport, hyperspace }) => 
         }
 
         if(arrived || departed) return;
-        if(Date.now() - startedAt < ARRIVE_DELAY_MS) return;
+        waited += dt;
+        if(waited < ARRIVE_DELAY) return;
         arrived = true;
         showToast('FREIGHTER CONVOY DETECTED — MULTIPLE CONTACTS INBOUND');
         // no speed given: they brake to a stop
-        transports.forEach((mesh, i) => hyperspace.arrive(mesh, { delay: i * STAGGER }));
+        transports.forEach((mesh, i) => hyperspace.arrive(mesh, { delay: i * STAGGER }, () => {
+            EventBus.post(events.SHIP_ARRIVED, { designation: mesh.designation, name: mesh.name, faction: mesh.faction });
+        }));
     }
 
     return { update };

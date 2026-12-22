@@ -6,6 +6,8 @@ import { element } from './support/page.mjs';
 import { THREE, bus, makeShip, open, record } from './support/world.mjs';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import battles from '../webGL/js/campaignMenu/battles.js';
+import sceneConfig from '../webGL/sceneConfig.js';
+import { mapSize } from '../webGL/js/utils/mapBounds.js';
 import TrainingScript from '../webGL/js/scenes/campaign/TrainingScript.js';
 import TrainingGates, { crossedGate, markerPlace } from '../webGL/js/sceneSubjects/TrainingGates.js';
 import TrainingPanel from '../webGL/js/HUD/trainingPanel.js';
@@ -232,6 +234,11 @@ test('the six academy missions: flown from Skystrike and docked there, each with
     // simulator pilots set for cadets; Skerris flies a little better
     assert.ok(exam.rebels.filter(ship => ship !== skerris).every(ship => ship.skill === 'NOVICE'));
     assert.equal(skerris.skill, 'OFFICER');
+    // room to fight, 2500 out each way, and no flying down into the planet
+    const examMap = mapSize(sceneConfig.floor.size, exam);
+    assert.deepEqual([examMap.x, examMap.y], [5000, 5000]);
+    const planet = exam.backdrop.planet;
+    assert.ok(-examMap.z / 2 >= planet.at[1] + planet.radius + 100, 'the floor stays 100 above the planet');
     // the inspection line has one smuggler
     const cargo = campaign.missionAcademyInspection.objectives.inspectDesignations
         .map(d => campaign.missionAcademyInspection.imperials.find(ship => ship.designation === d).cargo);

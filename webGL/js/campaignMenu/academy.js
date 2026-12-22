@@ -102,7 +102,10 @@ const objectives = (extra = {}) => ({
 });
 
 // Montross below
-const backdrop = { planet: { color: 0xb8642e, accent: 0xe0a060, radius: 1000, at: [300, -1950, -900], atmosphere: 0xffa060 } };
+const backdrop = {
+    planet: { color: 0xb8642e, accent: 0xe0a060, radius: 1000, at: [300, -1950, -900], atmosphere: 0xffa060 },
+    sun: { color: 0xfff0d8, direction: [0.8, 0.6, 0.4] },   // the prologue's battle scene's
+};
 
 // waypoints for the briefing map: the station, the launch point, then others
 const baseWaypoints = [

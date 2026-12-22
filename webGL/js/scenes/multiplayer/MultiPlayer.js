@@ -312,7 +312,7 @@ export default (canvas, canvas2, sceneSubjects) => {
         const aspectRatio = width / height;
         const fieldOfView = 60;
         const nearPlane = 0.1;   // close in on a fighter without cutting its nose off
-        const farPlane = 3000;
+        const farPlane = 6000;   // past the map's corner (5000 across) from its middle
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 
         camera.position.y = 10;
@@ -324,7 +324,7 @@ export default (canvas, canvas2, sceneSubjects) => {
         const aspectRatio = width / height;
         const fieldOfView = 60;
         const nearPlane = 1;
-        const farPlane = 3000;
+        const farPlane = 6000;   // past the map's corner (5000 across) from its middle
         const camera = new THREE.PerspectiveCamera(fieldOfView, aspectRatio, nearPlane, farPlane);
 
         camera.position.y = 10;
