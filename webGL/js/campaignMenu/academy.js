@@ -433,6 +433,9 @@ const sim = (designation, name, at, extra = {}) => ({
     designation,
     name,
     dogfight: true,   // InterceptorFSM: attacks the nearest Imperial fighter from the start
+    // simulator pilots set for cadets (data/pilotSkill.js): they turn at 0.4 of the
+    // computer's rates, an X-wing about 45 degrees a second to a TIE's 80
+    skill: 'NOVICE',
     position: { x: at[0], y: at[1], z: at[2] },
     rotation: { y: 3.15, x: 0, z: 0 },
     autoForward: false,
@@ -454,7 +457,7 @@ const waveOne = [sim('SIM_RED_1', 'X_WING', [-120, 200, -1000]), sim('SIM_RED_2'
 const waveTwo = [
     sim('SIM_GOLD_1', 'Y_WING', [-300, 170, -900], { hidden: true }),
     sim('SIM_GOLD_2', 'Y_WING', [300, 170, -900], { hidden: true }),
-    sim('SKERRIS', 'TIE_INTERCEPTOR', [0, 260, -1200], { hidden: true, cargo: 'Capt. Vult Skerris' }),
+    sim('SKERRIS', 'TIE_INTERCEPTOR', [0, 260, -1200], { hidden: true, cargo: 'Capt. Vult Skerris', skill: 'OFFICER' }),
 ];
 
 const missionAcademyExam = {

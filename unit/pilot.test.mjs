@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { THREE, open } from './support/world.mjs';
 import { handling, PRESETS, stepSeconds, perSecond, COMPUTER_HANDLING } from '../webGL/js/data/handling.js';
 import { flyToward, steerClear, flightOf } from '../webGL/js/controls/pilot.js';
+import { SKILLS, skillShare } from '../webGL/js/data/pilotSkill.js';
 
 const TOP = 0.6, TIE = 0.009, Y_WING = 0.0062;
 const nose = ship => new THREE.Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
@@ -91,4 +92,35 @@ test('computer pilots fly by their own rates, whatever the player\'s handling is
     const before = fly(new THREE.Vector3(-3000, 0, 0)).aligned;
     Object.assign(handling, { turn: 20, climb: 20, roll: 20, accelerate: 30, ease: 2 });
     assert.equal(fly(new THREE.Vector3(-3000, 0, 0)).aligned, before);
+});
+
+test('at the map\'s edge, with its goal out past it, it turns back in rather than sticking there', () => {
+    const edge = 1500;
+    const border = { checkCollision: ({ position }) => Math.abs(position.x) > edge || Math.abs(position.z) > edge };
+    const ship = new THREE.Group();
+    ship.position.set(edge - 5, 0, 0);
+    ship.lookAt(new THREE.Vector3(edge * 2, 0, 0));   // nose (-Z) away from it: turn the nose out
+    ship.rotateY(Math.PI);
+    const beyond = new THREE.Vector3(edge + 400, 0, 0);
+    const positions = [];
+    for (let t = 0; t < 12; t += stepSeconds()) {
+        flyToward(ship, beyond, { top: TOP, agility: TIE, collisionManager: border });
+        positions.push(ship.position.clone());
+    }
+    const moved = positions[positions.length - 1].distanceTo(positions[positions.length - 1 - Math.round(1 / stepSeconds())]);
+    assert.ok(moved > TOP * 10, `moved ${moved.toFixed(1)} in its last second`);
+    assert.ok(Math.abs(ship.position.x) <= edge && Math.abs(ship.position.z) <= edge, 'inside the map');
+});
+
+test('a pilot\'s own skill sets how sharply it turns: a novice slower than the default, an ace quicker', () => {
+    const turnTime = skill => {
+        const ship = new THREE.Group();
+        if (skill) ship.skill = skillShare(skill);
+        return fly(new THREE.Vector3(-3000, 0, 0), { ship }).aligned;
+    };
+    const novice = turnTime('NOVICE'), veteran = turnTime(null), ace = turnTime('ACE');
+    assert.ok(novice > veteran && veteran > ace, `${novice} / ${veteran} / ${ace} s`);
+    assert.equal(turnTime('VETERAN'), veteran);   // the default is a veteran's
+    assert.deepEqual(Object.keys(SKILLS), ['NOVICE', 'OFFICER', 'VETERAN', 'ACE', 'TOP_ACE']);
+    assert.equal(skillShare('NOBODY'), null);
 });

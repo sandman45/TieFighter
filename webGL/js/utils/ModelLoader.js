@@ -9,6 +9,7 @@ import createCraftFSM from "../ai/CraftFSM.js";
 import { createTurrets } from "../ai/turrets.js";
 import { createPointDefence } from "../ai/pointDefence.js";
 import { createAiPower } from "../ai/aiPower.js";
+import { skillShare } from "../data/pilotSkill.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
@@ -159,6 +160,8 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // a computer pilot's own laser and shield power, and the speed they cost
     // (ai/aiPower.js); a remote player's ship or the player's own has none
     group.aiPower = pilot && pilot !== 'drone' ? createAiPower(group) : null;
+    // how well it flies (data/pilotSkill.js: a config's skill, NOVICE … TOP_ACE)
+    group.skill = skillShare(modelConfiguration.skill);
     const fighterTurrets = pilot && pilot !== 'craft' && modelConfiguration.turrets
         ? createTurrets({ scene, modelGroup: group, config: modelConfiguration, laser }) : null;
     // missiles at warheads homing on it (the original's AI point defence)
