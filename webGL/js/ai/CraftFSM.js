@@ -3,9 +3,9 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { stepSeconds, perSecond } from "../data/handling.js";
 import { noseOf } from "../controls/flight.js";
-import { sizeClass } from "../data/shipStats.js";
-import { isEnemy, fighterInFight } from "./shipContact.js";
+import { hasHyperdrive } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
+import { createTurrets } from "./turrets.js";
 
 // Craft that fly a plan rather than fight: the original's orders for
 // shuttles, transports and capital ships (fly to waypoints, wait, board,
@@ -31,14 +31,9 @@ import { boxOf } from "../utils/shipBox.js";
 //   wait:   seconds to sit at the last waypoint
 //   then:   'depart' (hyperspace out), 'loop' (fly the route again) or
 //           'hold' (stay put; the default)
-//   turrets: a battery or a list of them, each
-//           { range = 700, interval = 0.5, spread = 0.005, targets = 'fighters', heavy = false }:
-//           fire at the nearest enemy in range, `targets` 'fighters' (point
-//           defence), 'capital' (ships of size class 1 and up) or a list of
-//           designations (only those ships, a battery's primary target); `heavy`
-//           guns are turbolasers (the original's double-strength starship
-//           lasers: shipStats' turbolaserDamage). A craft with turrets and no
-//           route holds where it is and fires.
+//   turrets: a battery or a list of them (ai/turrets.js): fire at the
+//           nearest enemy in range. A craft with turrets and no route holds
+//           where it is and fires.
 //
 // It waits while the ship is out of the battle (arrived false), and does
 // nothing once it is disabled (ModelLoader stops calling it).
@@ -63,8 +58,7 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     const throttle = config.throttle === undefined ? 1 : config.throttle;
     const turnRate = config.turnRate || DEFAULT_TURN;
     // its gun batteries, each with its own targets and timer
-    const turrets = [].concat(config.turrets || [])
-        .map(battery => ({ range: 700, interval: 0.5, spread: 0.005, targets: 'fighters', heavy: false, ...battery, ready: 0 }));
+    const turrets = createTurrets({ scene, modelGroup, config, laser });
     const board = config.board ? { seconds: 12, capture: true, ...config.board } : null;
     const rearm = config.rearm ? { seconds: 10, ...config.rearm } : null;
     // which side it comes alongside: board.side (-1 the target's left, 1 its
@@ -78,10 +72,6 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     let rearmed = 0;
     const rearmLast = new THREE.Vector3();
     let rearmSeen = false;
-    // where each target was a step ago (or when last seen, and the step), to
-    // lead it by its motion per step
-    const lastSeen = new Map();
-    let stepCount = 0;
 
     const afterStart = () => (rearm ? 'rearm' : board ? 'board' : (route.length ? 'route' : 'hold'));
     const machine = { state: config.waitFirst ? 'waitFirst' : afterStart(), update };
@@ -135,7 +125,12 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         const target = shipNamed(board.target);
         if(!target || !(target.hull > 0) || target.captured) { next(route.length ? 'route' : 'afterRoute'); return; }
         if(!target.disabled) {
-            // not yet dead in space: keep station a way off
+            // not yet dead in space: keep station a way off, or (board.standoff)
+            // close to that range of it, for its ion batteries to disable it
+            // (the original's disable order, 11, before board to capture)
+            if(board.standoff && centreOf(target).distanceTo(modelGroup.position) > board.standoff) {
+                flyToward(centreOf(target), throttle);
+            }
             return;
         }
         // a berth on its own side of the target, so two boarding the same
@@ -154,10 +149,11 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         if(board.capture) {
             target.faction = modelGroup.faction;
             target.captured = true;
-            // its systems restored, and home it goes
+            // its systems restored, and home it goes, if it can: a craft
+            // without a hyperdrive (a platform) stays where it is (c20)
             target.disabled = false;
             target.ionDamage = 0;
-            target.goHome = true;
+            if(hasHyperdrive(target.name)) target.goHome = true;
             EventBus.post(events.SHIP_CAPTURED, {
                 designation: target.designation, name: target.name, faction: target.faction, by: modelGroup.designation,
             });
@@ -200,48 +196,9 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         }
     }
 
-    // what a battery shoots at: enemy fighters (point defence), or enemy
-    // ships of size class 1 and up (a starship's turbolasers on big ships)
-    const TARGETS = {
-        fighters: ship => fighterInFight(ship) && sizeClass(ship.name) === 0,
-        capital: ship => sizeClass(ship.name) >= 1 && ship.hull > 0 && ship.arrived !== false && !ship.jumping,
-    };
-
-    function fireTurrets() {
-        stepCount++;
-        const from = centreOf(modelGroup);
-        const watched = new Set();
-        turrets.forEach(battery => {
-            battery.ready -= stepSeconds();
-            const wanted = Array.isArray(battery.targets)
-                ? ship => battery.targets.includes(ship.designation) && TARGETS.capital(ship)
-                : TARGETS[battery.targets] || TARGETS.fighters;
-            let best = null, bestRange = battery.range;
-            scene.children.forEach(ship => {
-                if(!ship.designation || !isEnemy(modelGroup.faction, ship) || !wanted(ship)) return;
-                // (a big ship by the middle of its hull, a fighter by where it is)
-                const range = from.distanceTo(battery.targets === 'fighters' ? ship.position : centreOf(ship));
-                if(range < bestRange) { best = ship; bestRange = range; }
-            });
-            if(!best) return;
-            // the gunner watches it every step, for its latest motion
-            const seen = lastSeen.get(best);
-            const motion = seen ? best.position.clone().sub(seen.position).divideScalar(Math.max(1, stepCount - seen.step)) : new THREE.Vector3();
-            if(!watched.has(best)) { lastSeen.set(best, { position: best.position.clone(), step: stepCount }); watched.add(best); }
-            if(battery.ready > 0) return;
-            battery.ready = battery.interval;
-            // lead it by its motion over the bolt's flight, with a gunner's
-            // spread; at the middle of its hull (a model's origin need not be there)
-            const steps = bestRange / (laser.boltSpeed || 2);
-            const aim = centreOf(best).addScaledVector(motion, steps)
-                .add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(bestRange * battery.spread));
-            laser.fireFrom(modelGroup, from, aim.sub(from), config.laserType || modelGroup.faction, { heavy: battery.heavy });
-        });
-    }
-
     function update() {
         if(modelGroup.arrived === false || modelGroup.jumping || !(modelGroup.hull > 0)) return;
-        if(turrets.length && laser.fireFrom) fireTurrets();
+        turrets.fire();
         if(modelGroup.goHome && !['jumping', 'departed', 'goingHome'].includes(machine.state)) next('goingHome');
         switch(machine.state) {
             case 'goingHome':

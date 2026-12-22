@@ -1,4 +1,5 @@
 import { createWarheadLock, tooCloseToLaunch } from "../sceneSubjects/weapons/WarheadLock.js";
+import { sizeClass } from "../data/shipStats.js";
 
 // AI warhead use: the same lock-on as the player (see WarheadLock) — the
 // target has to stay in the ship's sights for the full lock time — then one
@@ -16,7 +17,14 @@ const STALE_MS = 500;
 // next) and gapMs is the pause between launches: fighters' runs at big
 // ships fire a pair a pass, a second apart (also a design choice: emptying
 // the launchers in one pass left the defenders no time to stop them).
-export default function createWarheadAttack({ modelGroup, warheads, perPass = Infinity, gapMs = LAUNCH_INTERVAL_MS }) {
+// As the original's AI (ai_states c30: warheads for target classes 3-5, else
+// lasers), a computer pilot launches only at the big ships: size class 3 and
+// up. alsoAt(target) names others it may (our wingmen's torpedo runs on the
+// cargo they are ordered to strike). Point defence (pointDefence.js) is apart.
+export const WARHEAD_CLASS = 3;
+export const warheadTarget = target => !!target && sizeClass(target.name) >= WARHEAD_CLASS;
+
+export default function createWarheadAttack({ modelGroup, warheads, perPass = Infinity, gapMs = LAUNCH_INTERVAL_MS, alsoAt = () => false }) {
     const lock = createWarheadLock();
     let lastTick = null;
     let nextLaunch = 0;
@@ -25,6 +33,7 @@ export default function createWarheadAttack({ modelGroup, warheads, perPass = In
     // call every frame while the ship is attacking target; returns the launched warhead, if any
     function update(target) {
         if (!warheads || !(modelGroup.warheads > 0) || firedThisPass >= perPass) return null;
+        if (!warheadTarget(target) && !alsoAt(target)) return null;
         const now = performance.now();
         const stale = lastTick === null || now - lastTick > STALE_MS;
         if (stale) lock.reset();

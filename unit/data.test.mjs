@@ -56,8 +56,13 @@ test('warhead lock: time, quality, range and cone', () => {
     assert.equal(warheads.lockQuality(warheads.LOCK_SECONDS), 5);
     assert.equal(warheads.lockQuality(1000), 6);
     assert.ok(warheads.lockRange('ISD') > warheads.lockRange('X_WING') * 2);
+    // ours: transports and freighters between the two, so a bomber can lock outside their turrets
+    assert.deepEqual(['X_WING', 'SHUTTLE', 'TRANSPORT', 'CARGO_FERRY', 'CONTAINER_TRANSPORT', 'FRIGATE'].map(warheads.lockRange), [356, 356, 600, 600, 600, 855]);
     assert.equal(warheads.lockCone(1, 1e6), warheads.MIN_LOCK_CONE);      // far off: never tighter
     assert.equal(warheads.lockCone(50, 1), 0x65 / 256);                   // close up: never wider
+    // ours: a transport or freighter locks within about 6 degrees at any range; a fighter keeps the original's 2
+    assert.equal(warheads.lockCone(6, 600, 'TRANSPORT'), warheads.MEDIUM_LOCK_CONE);
+    assert.equal(warheads.lockCone(6, 600, 'X_WING'), warheads.MIN_LOCK_CONE);
 });
 
 test('warhead damage and steering', () => {

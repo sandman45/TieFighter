@@ -42,7 +42,7 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     // every playable mission is a mission that exists, and is switched on;
     // SceneManager knows a mission by "mission" in its key
     const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key).map(mission => mission.key));
-    assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert']);
+    assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
     // Counter-Attack is built but COMING SOON in the menu until it has been flown
     assert.equal(campaign.missionCounterAttack.active, true);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
@@ -94,12 +94,16 @@ test('missions open in order, and a battle opens once the one before it is done'
     // Red Alert follows Mission One; the battle is done with both, the missions made so far
     assert.equal(missionState(battles, 1, 1, ACADEMY), STATE.LOCKED);
     assert.equal(missionState(battles, 1, 1, [...ACADEMY, 'missionOne']), STATE.AVAILABLE);
-    // Counter-Attack is COMING SOON for now, so the battle is done with the two
-    assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.COMING_SOON);
+    // Counter-Attack follows Red Alert; Outpost D-34 Has Fallen is COMING SOON for
+    // now, so the battle is done with the three made so far
+    assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne']), STATE.LOCKED);
+    assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.AVAILABLE);
+    assert.equal(missionState(battles, 1, 3, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']), STATE.COMING_SOON);
     assert.equal(battleState(battles, 1, ['missionOne']), STATE.AVAILABLE);
-    assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert']), STATE.COMPLETED);
+    assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert']), STATE.AVAILABLE);
+    assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert', 'missionCounterAttack']), STATE.COMPLETED);
     // and the campaign then opens on Battle 1, not back at the academy
-    assert.equal(currentBattleIndex(battles, [...ACADEMY, 'missionOne', 'missionRedAlert']), 1);
+    assert.equal(currentBattleIndex(battles, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']), 1);
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {
@@ -189,8 +193,8 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     assert.match(rows[0].innerHTML, /Patrol Jump Point D-34/);
     assert.ok(rows[0].className.includes('state-available') && rows[0].className.includes('selected'));
     assert.ok(rows[1].className.includes('state-locked'));   // Red Alert, after Mission One
-    assert.ok(rows[2].className.includes('state-comingSoon'));   // Counter-Attack, for now
-    assert.ok(rows[3].className.includes('state-comingSoon'));
+    assert.ok(rows[2].className.includes('state-locked'));   // Counter-Attack, after Red Alert
+    assert.ok(rows[3].className.includes('state-comingSoon'));   // Outpost D-34 Has Fallen, for now
     assert.equal(element('campaignJoinBtn').disabled, false);
     let named = null;
     element('campaignJoinBtn').setAttribute = (name, value) => { named = value; };

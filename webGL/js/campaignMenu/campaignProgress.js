@@ -23,6 +23,13 @@ export function battleComplete(battle, completed = []) {
     return made.length > 0 && made.every(mission => done(mission, completed));
 }
 
+// Every mission of the battle flown, the ones not made yet included: medals
+// and promotions wait for the whole battle, as the original's did, while the
+// next battle opens on the missions made so far (battleComplete).
+export function battleFinished(battle, completed = []) {
+    return battle.missions.length > 0 && battle.missions.every(mission => done(mission, completed));
+}
+
 export function battleState(battles, index, completed = []) {
     const battle = battles[index];
     if (!battle.missions.some(playable)) return STATE.COMING_SOON;

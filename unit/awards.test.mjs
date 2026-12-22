@@ -20,11 +20,11 @@ const BATTLE_1 = battles[1].missions.map(mission => mission.key).filter(Boolean)
 const cert = (record, name) => record.certs.find(c => c.name === name);
 
 // a small campaign: the academy, then numbered battles of one mission each
-const fakeBattles = count => [
+const fakeBattles = (count, { comingSoon = false } = {}) => [
     { prologue: true, number: null, name: 'PROLOGUE', title: 'ACADEMY', missions: [{ key: 'missionA', craft: 'TIE FIGHTER', title: 'A' }] },
     ...Array.from({ length: count }, (_, i) => ({
         number: i + 1, name: `BATTLE ${i + 1}`, title: `B${i + 1}`,
-        missions: [{ key: `mission${i + 1}`, craft: 'TIE BOMBER', title: `M${i + 1}` }, { title: 'COMING SOON', craft: 'TIE BOMBER' }],
+        missions: [{ key: `mission${i + 1}`, craft: 'TIE BOMBER', title: `M${i + 1}` }, ...(comingSoon ? [{ title: 'COMING SOON', craft: 'TIE BOMBER' }] : [])],
     })),
 ];
 const throughBattle = n => ['missionA', ...Array.from({ length: n }, (_, i) => `mission${i + 1}`)];
@@ -52,15 +52,24 @@ test('graduating the academy gives wings, FLT. OFFICER and the craft certificati
     assert.equal(cert(record, 'TIE INTERCEPTOR').patch, false);
 });
 
-test('a battle\'s medal comes when its missions are done, and shows how far along it is', () => {
+test('a battle\'s medal comes when all its missions are done, and shows how far along it is', () => {
     const halfway = serviceRecord({ completedMissions: [...ACADEMY, 'missionOne'] }).medals[0];
     assert.deepEqual([halfway.done, halfway.earned], [1, false]);
+    // every mission of Battle 1 made so far is no medal while some are still to come
     const record = serviceRecord({ completedMissions: [...ACADEMY, ...BATTLE_1] });
     const first = record.medals[0];
-    assert.deepEqual([first.battle, first.name, first.done, first.earned], [1, 'MEDAL OF REDEMPTION', BATTLE_1.length, true]);
+    assert.deepEqual([first.battle, first.name, first.done], [1, 'MEDAL OF REDEMPTION', BATTLE_1.length]);
     assert.equal(first.missions, battles[1].missions.length);
+    assert.equal(first.earned, BATTLE_1.length === battles[1].missions.length);
     assert.equal(record.medals[1].earned, false);
     assert.equal(cert(record, 'TIE FIGHTER').medallion, 'SILVER');   // seven TIE/ln missions
+
+    const whole = fakeBattles(2), unfinished = fakeBattles(2, { comingSoon: true });
+    assert.equal(serviceRecord({ completedMissions: throughBattle(1) }, whole).medals[0].earned, true);
+    assert.equal(serviceRecord({ completedMissions: throughBattle(1) }, unfinished).medals[0].earned, false);
+    // nor a promotion: battle 2 done, but not all of it made
+    assert.equal(serviceRecord({ completedMissions: throughBattle(2) }, unfinished).rankName, 'FLT. OFFICER');
+    assert.equal(serviceRecord({ completedMissions: throughBattle(2) }, whole).rankName, 'LIEUTENANT');
 });
 
 test('promotions come after battles 2, 5, 9 and 13, never from score', () => {
@@ -100,10 +109,13 @@ test('the debrief is told what a mission earned, with the original\'s lines', ()
 
     const one = newAwards(serviceRecord({ completedMissions: [] }), serviceRecord({ completedMissions: ['missionAcademyCourse'] }));
     assert.deepEqual(one.map(a => [a.kind, a.text]), [['patch', 'You received a training patch!']]);
-    const medal = newAwards(after, serviceRecord({ completedMissions: [...ACADEMY, ...BATTLE_1] }));
-    assert.deepEqual(medal.map(a => a.kind), ['medal', 'medallion']);
-    assert.equal(medal[1].text, 'You received a new medallion!');
-    assert.equal(medal[1].medallion, 'SILVER');
+    const medallion = newAwards(after, serviceRecord({ completedMissions: [...ACADEMY, ...BATTLE_1] }));
+    assert.deepEqual(medallion.map(a => a.kind), ['medallion']);
+    assert.equal(medallion[0].text, 'You received a new medallion!');
+    assert.equal(medallion[0].medallion, 'SILVER');
+    const list = fakeBattles(2);
+    const medal = newAwards(serviceRecord({ completedMissions: ['missionA'] }, list), serviceRecord({ completedMissions: throughBattle(1) }, list));
+    assert.deepEqual(medal.map(a => [a.kind, a.text]), [['medal', 'You received a medal!'], ['patch', 'You received a training patch!']]);
     assert.deepEqual(newAwards(after, after), []);
 });
 

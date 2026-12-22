@@ -19,6 +19,8 @@ export default {
     WARHEADS_RELOADED: "WARHEADS_RELOADED",   // a supply craft rearmed one: { designation, by, count }
     WARHEAD_LOCK: "WARHEAD_LOCK",             // player lock state: none | locking | locked
     WARHEAD_INCOMING: "WARHEAD_INCOMING",     // a homing warhead was launched at someone
+    WARHEAD_GONE: "WARHEAD_GONE",             // a warhead struck, burned out or was shot down: { userId, mesh }
+    WARHEAD_SHOT_DOWN: "WARHEAD_SHOT_DOWN",   // a laser bolt or another warhead got it: { shooterId, position }
     PLAYER_FIRED: "PLAYER_FIRED",       // the player fired: { weapon: 'laser' | 'warhead', shots }
     SHOT_HIT: "SHOT_HIT",               // a bolt or warhead hit a ship: { shooterId, warhead, designation }
     MISSION_OBJECTIVES_MET: "MISSION_OBJECTIVES_MET",

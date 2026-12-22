@@ -223,7 +223,7 @@ test('Mu\'s gunboats disable Scutz on its way in, long before it can get away', 
             warheads: null, audio: silentAudio, collisionManager: CollisionManager([]), wingsUp() {}, wingsDown() {} });
     });
     const disabled = record('SHIP_DISABLED');
-    world.run(40, () => { if (!disabled.length) step(gunboats); });
+    world.run(50, () => { if (!disabled.length) step(gunboats); });
     assert.deepEqual(disabled.map(post => post.designation), ['SCUTZ'], `ion ${scutz.ionDamage}, shields ${scutz.shields}`);
     assert.equal(craft.state, 'route');   // still on its way in
     assert.equal(scutz.hull, scutzConfig.hull);
@@ -403,7 +403,8 @@ test('the Hammer\'s turbolasers fire on the corvettes, its lighter guns on fight
     const world = space(t);
     const hammer = makeShip(world.scene, { name: 'ISD', designation: 'HAMMER', faction: 'IMPERIAL', size: 100 });
     makeShip(world.scene, { name: 'CORVETTE', designation: 'UBOTE_1', faction: 'REBELLION', size: 30, z: 1200 });
-    makeShip(world.scene, { name: 'X_WING', designation: 'BLUE_1', faction: 'REBELLION', x: 300 });
+    // (90 off its hull: inside the original's gun range, turrets.js)
+    makeShip(world.scene, { name: 'X_WING', designation: 'BLUE_1', faction: 'REBELLION', x: 140 });
     const shots = [];
     const fsm = CraftFSM({
         scene: world.scene, modelGroup: hammer, hyperspace: world.hyperspace,

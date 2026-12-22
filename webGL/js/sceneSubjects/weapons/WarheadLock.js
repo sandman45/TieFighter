@@ -1,6 +1,8 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { LOCK_SECONDS, lockQuality, lockRange, lockCone, minLaunchRange } from '../../data/warheadStats.js';
+import { LOCK_SECONDS, LOCK_RANGE_LARGE, MEDIUM_LOCK_CONE, lockQuality, lockRange, lockCone, minLaunchRange } from '../../data/warheadStats.js';
 import { boxOf } from "../../utils/shipBox.js";
+
+const TORPEDOES = ['TORPEDO', 'ADV_TORPEDO'];
 
 // Warhead lock-on, as in the original (0x2CDD0, sight test 0x60080). Used for
 // the player and for AI ships alike.
@@ -16,13 +18,19 @@ export function inSights(shooter, target) {
     const centre = box.getCenter(new THREE.Vector3());
     const toTarget = centre.sub(shooter.position);
     const distance = toTarget.length();
-    if (distance === 0 || distance > lockRange(target.name)) return false;
+    // ours: the player's torpedoes lock on any craft from the capital-ship
+    // range, within the transports' wider cone (the original's lock goes by
+    // the target alone; computer pilots keep it)
+    const longLock = !!shooter.playerName && TORPEDOES.includes(shooter.warheadType);
+    const range = longLock ? LOCK_RANGE_LARGE : lockRange(target.name);
+    if (distance === 0 || distance > range) return false;
 
     const matrix = new THREE.Matrix4().makeRotationFromEuler(shooter.rotation);
     const forward = new THREE.Vector3(0, 0, -1).applyMatrix4(matrix).normalize();
     const size = box.getSize(new THREE.Vector3());
     const radius = (size.x + size.y + size.z) / 6;   // mean half-size, as the original uses
-    return forward.angleTo(toTarget) < lockCone(radius, distance);
+    const cone = lockCone(radius, distance, target.name);
+    return forward.angleTo(toTarget) < (longLock ? Math.max(cone, MEDIUM_LOCK_CONE) : cone);
 }
 
 // is shooter too close to target to launch at it (minLaunchRange, measured to

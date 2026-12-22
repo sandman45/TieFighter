@@ -158,9 +158,7 @@ const battles = [
                         { model: 'Y_WING', behaviour: 'patrol', count: 2, speed: 18, around: [150, 66, -340], radius: 85 },
                     ],
                 } },
-            // COMING SOON until it has been flown and checked: its mission is built
-            // (battle1.js, missionCounterAttack); give it back key: 'missionCounterAttack' to open it
-            { title: 'Counter-Attack', craft: 'TIE BOMBER',
+            { title: 'Counter-Attack', craft: 'TIE BOMBER', key: 'missionCounterAttack',
                 setting: {   // a TIE Bomber squadron on its way, FRG Fogger in the distance
                     ships: [
                         { model: 'ISD', at: [-25, -8, -40], heading: -30 },
@@ -180,6 +178,8 @@ const battles = [
                         ] },
                     ],
                 } },
+            // COMING SOON until it has been flown and checked: its mission is built
+            // (battle1.js, missionOutpostFallen); give it key: 'missionOutpostFallen' to open it
             { title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR',
                 setting: {   // the outpost nearer, in Rebel hands: X-wings about it, an escort shuttle, Interceptors going in
                     ships: [

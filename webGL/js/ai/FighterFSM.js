@@ -6,14 +6,16 @@ import { noseOf } from "../controls/flight.js";
 import { perSecond } from "../data/handling.js";
 import { showToast } from "../HUD/hud.js";
 import { faceToward } from "../sceneSubjects/Hyperspace.js";
-import createWarheadAttack from "./warheadAttack.js";
+import createWarheadAttack, { warheadTarget } from "./warheadAttack.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { firstHit } from '../utils/meshRaycast.js';
+import { GUN_RANGE } from "./turrets.js";
 import { findPlayer, shipContact } from "./shipContact.js";
-import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
+import { sizeClass, hitsToBreakOff, hasHyperdrive } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { spaced } from "./spacing.js";
+import { homeShip, stationBy } from "./home.js";
 
 // EventBus has no unsubscribe and this factory runs again on every mission
 // replay, so each subscription checks it belongs to the latest run for its
@@ -81,10 +83,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const getPlayer = () => findPlayer(scene);
 
     // the ISD this flight attacks is destroyed: nothing left to fight for, so
-    // jump out from where the ship is (withdraw, escaping)
+    // jump out from where the ship is (withdraw, escaping); a craft with no
+    // hyperdrive (the TIEs) can't, and holds by its start instead
     let escaping = false;
     function targetLost() {
-        if(getISD() || !targetsGone()) return false;
+        if(getISD() || !targetsGone() || !hasHyperdrive(modelGroup.name)) return false;
         escaping = true;
         fsm.transition('withdraw');
         return true;
@@ -298,7 +301,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return NpcControls(scene, modelGroup, modelConfiguration, "fly", -1, cm, audio, laser, spaced(scene, modelGroup, target));
     }
     // its targets are yet to arrive: circle where it came in, at an easy pace
+    // nothing to attack: the player's side goes to the dock ship (ai/home.js),
+    // anyone else back to where it started
     function holdStation() {
+        const dock = homeShip(scene, modelGroup);
+        if(dock) { fly(stationBy(dock, modelGroup, scene), 0.5); return; }
         const home = modelConfiguration.position;
         fly(new THREE.Vector3(home.x, home.y, home.z), 0.5);
     }
@@ -307,7 +314,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const speedPerSecond = () => perSecond(flightOf(modelGroup, modelConfiguration.speed).speed);
 
     const FORM_RANGE     = 2000;
-    const ATTACK_RANGE   = 2000;
+    const ATTACK_RANGE   = GUN_RANGE;   // the original's fire range (turrets.js), from the hull
     const THREAT_RANGE   = 200;
     const EVADE_DURATION = 10000;
     const EVADE_COOLDOWN = 10000;
@@ -444,7 +451,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // the run itself at 75% with warheads to launch, as in the
                 // original; otherwise, and breaking away, at full throttle
                 const run = !egressing && !brokeOff;
-                const collision = fly(target, run && modelGroup.warheads > 0 ? 0.75 : 1);
+                const collision = fly(target, run && modelGroup.warheads > 0 && warheadTarget(isd) ? 0.75 : 1);
 
                 if(collision) {
                     logEvent('surface collision while approaching — picking a new attack waypoint');
@@ -643,7 +650,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
         if(runId !== latestRunIdByDesignation.get(modelGroup.designation)) return;
         const retreat = modelConfiguration.retreatIfLeaderLost;
-        if(!retreat || designation !== retreat.leader) return;
+        if(!retreat || designation !== retreat.leader || !hasHyperdrive(modelGroup.name)) return;
         if(!(modelGroup.hull > 0) || fsm.state === 'jumping' || fsm.state === 'withdraw' || fsm.state === 'departed') return;
 
         fsm.transition('withdraw');

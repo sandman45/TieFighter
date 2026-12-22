@@ -33,6 +33,9 @@ const ORIGINAL = {
     PLATFORM:        { shields: 10000, hull: 10000, speed: 0,   turn: [0, 0, 0] },   // the XQ platforms
     FRIGATE:         { shields: 8000,  hull: 10000, speed: 40,  turn: [1536, 2048, 512] },   // Nebulon B (FRG)
     CARGO_FERRY:     { shields: 3000,  hull: 3500,  speed: 50,  turn: [4096, 4608, 2048] },  // CARG
+    ESCORT_SHUTTLE:  { shields: 6000,  hull: 3500,  speed: 165, turn: [8192, 9216, 3328] },  // E/S
+    CONTAINER_TRANSPORT: { shields: 2500, hull: 3500, speed: 75, turn: [4096, 4608, 2048] }, // CTRNS
+    NAV_BUOY:        { shields: 0,     hull: 500,   speed: 0,   turn: [0, 0, 0] },
 };
 
 // Model scale: each craft's .glb scaled so its size matches the original's
@@ -48,6 +51,9 @@ const SCALE = {
     // (sized beside this game's ISD and transports, which are smaller than life)
     FRIGATE: 0.2,       // about 120 long
     CARGO_FERRY: 0.25,  // the BFF-1 model, about 31 long
+    ESCORT_SHUTTLE: 2.7,   // the Lambda shuttle's model: a modified Lambda, as the briefing says
+    CONTAINER_TRANSPORT: 0.22,   // (the BFF-1 model stands in)
+    NAV_BUOY: 1,
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -91,7 +97,7 @@ const LASER_TYPE = {
     TIE_FIGHTER: 'IMPERIAL', TIE_INTERCEPTOR: 'IMPERIAL', TIE_BOMBER: 'IMPERIAL',
     TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL', GUN_BOAT: 'IMPERIAL',
     X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL', CORVETTE: 'REBEL',
-    FRIGATE: 'IMPERIAL', CARGO_FERRY: 'REBEL',
+    FRIGATE: 'IMPERIAL', CARGO_FERRY: 'REBEL', ESCORT_SHUTTLE: 'REBEL', CONTAINER_TRANSPORT: 'REBEL',
 };
 export const DEFAULT_LASER_DAMAGE = 25;
 
@@ -108,7 +114,7 @@ export function laserDamage(shooterName) {
 // (the academy's station is class 5; a bulk freighter class 3, a light one 1)
 // (the frigate is class 3 with the corvettes; a cargo ferry 1, as the
 // transports: one torpedo apiece, as Counter-Attack's 12 are meant for)
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1 };
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1, CONTAINER_TRANSPORT: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
 // the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
@@ -182,6 +188,7 @@ const SYSTEMS = {
     X_WING: 700, Y_WING: 3000, A_WING: 500, B_WING: 4500, TIE_FIGHTER: 500, TIE_INTERCEPTOR: 1000,
     TIE_BOMBER: 1500, TIE_ADVANCED: 1250, GUN_BOAT: 2500, SHUTTLE: 2000, TRANSPORT: 3500,
     CORVETTE: 4000, ISD: 12500, PLATFORM: 6000, FRIGATE: 8000, CARGO_FERRY: 3000,
+    ESCORT_SHUTTLE: 2000, CONTAINER_TRANSPORT: 2750,
 };
 
 // how much ion damage disables a craft of this type, in game units
@@ -197,4 +204,17 @@ const RUN_HITS = { TIE_FIGHTER: 2, TIE_INTERCEPTOR: 2, TIE_BOMBER: 3, GUN_BOAT: 
 
 export function hitsToBreakOff(name) {
     return RUN_HITS[name] || 4;
+}
+
+// Whether a craft can leave by hyperspace: the craft table's byte +0x10, which
+// the original's condition c20 checks before a craft may go home that way.
+// Only the platforms (XQ1-6) and buoys have none in the original's table; a
+// captured platform therefore stays where it is (Outpost D-34 Has Fallen).
+// The TIE/ln, Interceptor and Bomber have none here either, as in the films:
+// with their targets gone they stay in the fight or hold (FighterFSM), and
+// never jump out. The TIE Advanced and Defender carry one.
+const NO_HYPERDRIVE = ['PLATFORM', 'NAV_BUOY', 'TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER'];
+
+export function hasHyperdrive(name) {
+    return !NO_HYPERDRIVE.includes(name);
 }

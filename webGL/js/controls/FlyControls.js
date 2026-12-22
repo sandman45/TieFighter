@@ -131,6 +131,12 @@ export default class FlyControls {
         };
         eventBus.subscribe(eventBusEvents.SHIP_DESTROYED, dropShip);
         eventBus.subscribe(eventBusEvents.SHIP_DEPARTED, dropShip);
+        // a targeted warhead (I) that has struck, burned out or been shot down
+        eventBus.subscribe(eventBusEvents.WARHEAD_GONE, ({ mesh } = {}) => {
+            if(!mesh || !this.hud || this.hud.getCurrentTarget() !== mesh) return;
+            this.hud.clearTarget();
+            eventBus.post(eventBusEvents.TARGET_CHANGED, { mesh: null });
+        });
 
         const _mousemove = bind( this, this.mousemove );
         const _mousedown = bind( this, this.mousedown );
@@ -297,6 +303,7 @@ export default class FlyControls {
             case 84: /*T*/ this.acquireTarget(-1); break;
             case 89: /*Y*/ this.acquireTarget(1); break;
             case 82: /*R*/ this.targetAhead(); break;
+            case 73: /*I*/ this.targetIncoming(); break;
             case 71: /*G*/ if(this.dockingManager) this.dockingManager.attemptDock(); break;
             case 120: /*F9*/ this.changePower(this.power.cycleLaser, 'LASER'); break;
             case 121: /*F10*/ this.changePower(this.power.cycleShield, 'SHIELD'); break;
@@ -442,6 +449,23 @@ export default class FlyControls {
         }
         if(best) this.selectTarget(best);
         else logMessage('NO TARGET AHEAD');
+    };
+
+    // I: the nearest warhead homing on the player ("Missile Warning! Key to
+    // Target?", the original's STRINGS.DAT 321), else the nearest enemy
+    // warhead in flight (a torpedo on its way to the ship you are guarding),
+    // to shoot down with lasers or a missile
+    targetIncoming = () => {
+        const system = this.warheadSystem;
+        if(!system || !system.active) return;
+        const from = this.object.position;
+        const incoming = system.homingOn ? system.homingOn(this.object) : [];
+        const enemy = system.active
+            .filter(w => w.mesh.faction !== this.object.faction && w.mesh.hull > 0)
+            .sort((a, b) => a.mesh.position.distanceTo(from) - b.mesh.position.distanceTo(from));
+        const found = incoming[0] || enemy[0];
+        if(found) this.selectTarget(found.mesh);
+        else logMessage('NO WARHEADS INCOMING');
     };
 
     fireCannons = function(mesh) {

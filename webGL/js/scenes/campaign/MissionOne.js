@@ -130,6 +130,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         // a second dock ship, for when the first is lost (objectives.fallbackDock)
         const fallbackDock = objectives.fallbackDock;
         const fallbackShip = fallbackDock && ships.find(ship => ship.mesh.designation === fallbackDock.designation);
+        // where the player's side goes with nothing left to attack (ai/home.js)
+        if(dockTarget) dockTarget.mesh.dockRank = 0;
+        if(fallbackShip) fallbackShip.mesh.dockRank = 1;
         const dockingManager = DockingManager({
             fallback: fallbackShip ? {
                 mesh: fallbackShip.mesh,

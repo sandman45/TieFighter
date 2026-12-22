@@ -18,6 +18,7 @@ import { flightOf } from '../webGL/js/controls/pilot.js';
 import { stepSeconds } from '../webGL/js/data/handling.js';
 import { createTracker, boltLead, onTarget } from '../webGL/js/ai/gunnery.js';
 import { boxOf } from '../webGL/js/utils/shipBox.js';
+import { homeShip, stationBy } from '../webGL/js/ai/home.js';
 import { warheadLoadout } from '../webGL/js/data/warheadStats.js';
 
 const roster = [...campaign.missionOne.imperials, ...campaign.missionOne.rebels];
@@ -116,7 +117,7 @@ test('fighters touch a big ship where its hull is, not anywhere in its box', () 
     assert.equal(shipContact(scene, other).x > 0.5, true);
 });
 
-function fighter(t, Fsm, designation) {
+function fighter(t, Fsm, designation, overrides = {}) {
     const world = space(t);
     const { scene, hyperspace } = world;
     const config = fromRoster(designation);
@@ -124,7 +125,7 @@ function fighter(t, Fsm, designation) {
     makeShip(scene, { name: 'TRANSPORT', designation: 'TRANSPORT_A', faction: 'NEUTRAL', size: 20, x: 900 });
     const shuttle = makeShip(scene, { name: 'SHUTTLE', designation: 'TYDERIAN', faction: 'IMPERIAL', size: 6, y: 50 });
     const start = new THREE.Vector3(-800, 0, -850);
-    Object.assign(config, { position: start.clone() });
+    Object.assign(config, overrides, { position: start.clone() });
     const ship = makeShip(scene, { name: config.name, designation, x: start.x, y: start.y, z: start.z, arrived: !config.spawnTrigger });
     ship.visible = ship.arrived;
     const shots = [];
@@ -166,6 +167,54 @@ test('Y-wings jump out once the Star Destroyer they attack is destroyed', t => {
     assert.deepEqual(departed.map(post => post.designation), ['GOLD_THREE']);
 });
 
+
+test('a TIE has no hyperdrive: with its targets gone it holds by its start, never jumps out', t => {
+    const departed = record('SHIP_DEPARTED');
+    const { scene, ship, start, fsm, fly } = fighter(t, FighterFSM, 'GOLD_THREE', { name: 'TIE_BOMBER', faction: 'IMPERIAL' });
+    fly(20);
+    const isd = scene.children.find(child => child.name === 'ISD');
+    isd.hull = 0;
+    scene.remove(isd);
+    fly(40);
+    assert.notEqual(fsm.state, 'withdraw');
+    assert.notEqual(fsm.state, 'departed');
+    assert.deepEqual(departed, []);
+    assert.ok(ship.position.distanceTo(start) < 200, `${Math.round(ship.position.distanceTo(start))} from its start`);
+});
+
+test('with nothing left to attack, the player\'s side goes to the dock ship, then the fallback, then a Star Destroyer of its side', t => {
+    const scene = new THREE.Scene();
+    makeShip(scene, { name: 'TIE_BOMBER', designation: 'ALPHA_1', faction: 'IMPERIAL', playerName: 'me' });
+    const bomber = makeShip(scene, { name: 'TIE_BOMBER', designation: 'BETA_1', faction: 'IMPERIAL', x: 500 });
+    const rebel = makeShip(scene, { name: 'Y_WING', designation: 'RED_1', faction: 'REBELLION', x: 500 });
+    assert.equal(homeShip(scene, bomber), null);   // nowhere to go: its own station
+    const isd = makeShip(scene, { name: 'ISD', designation: 'FAR', faction: 'IMPERIAL', size: 60, z: -2000 });
+    makeShip(scene, { name: 'ISD', designation: 'REBEL_ISD', faction: 'REBELLION', size: 60, x: 600 });
+    assert.equal(homeShip(scene, bomber), isd);
+    const hammer = makeShip(scene, { name: 'ISD', designation: 'HAMMER', faction: 'IMPERIAL', size: 60, x: -900, arrived: false, dockRank: 1 });
+    const fogger = makeShip(scene, { name: 'FRIGATE', designation: 'FOGGER', faction: 'IMPERIAL', size: 30, x: -800, dockRank: 0 });
+    assert.equal(homeShip(scene, bomber), fogger);
+    assert.equal(homeShip(scene, rebel), null);    // not the player's side
+    fogger.hull = 0;
+    assert.equal(homeShip(scene, bomber), isd);    // the Hammer isn't here yet
+    hammer.arrived = true;
+    assert.equal(homeShip(scene, bomber), hammer);
+    // beside it, off the hull, on the bomber's side
+    const station = stationBy(hammer, bomber);
+    assert.ok(station.x > hammer.position.x + 30, `${station.x}`);
+    assert.ok(boxOf(hammer).distanceToPoint(station) > 30);
+
+    // more than one holding there: each its own place in a ring, none piled up,
+    // even coming from the same side
+    const flight = ['BETA_2', 'THETA_1', 'THETA_2', 'GAMMA_1'].map((designation, i) =>
+        makeShip(scene, { name: 'TIE_BOMBER', designation, faction: 'IMPERIAL', x: 500 + i, z: i }));
+    const places = [bomber, ...flight].map(ship => stationBy(hammer, ship, scene));
+    places.forEach((place, i) => {
+        assert.ok(boxOf(hammer).distanceToPoint(place) > 30, 'off the hull');
+        places.slice(i + 1).forEach(other => assert.ok(place.distanceTo(other) > 50, `${Math.round(place.distanceTo(other))} apart`));
+    });
+    assert.ok(stationBy(hammer, bomber, scene).equals(stationBy(hammer, bomber, scene)), 'a place that stays put');
+});
 test('a Y-wing closes on the Star Destroyer', t => {
     const { ship, start, fly } = fighter(t, FighterFSM, 'GOLD_LEADER');
     fly(40);
@@ -234,8 +283,8 @@ test('X-wings hold their fire while another ship is in the way', t => {
     const volley = besideBy => {
         shots.length = 0;
         shuttle.position.set(500, 300, 0);
-        transport.position.set(500 + besideBy, 300, 150);
-        ship.position.set(500, 300, 300);
+        transport.position.set(500 + besideBy, 300, 50);
+        ship.position.set(500, 300, 100);   // (within the original's fire range)
         ship.quaternion.identity();
         scene.updateMatrixWorld(true);
         run(1, () => fsm.update());
@@ -530,7 +579,7 @@ test('two wingmen after the same rebel keep apart: they never fly into each othe
     assert.ok(closest > 12, `came within ${closest.toFixed(1)} of each other`);
 });
 
-test('a wingman given missiles locks on to the fighter it chases and launches; one without never does', t => {
+test('a wingman given missiles never launches them at the fighter it chases: the original\'s AI keeps them for big ships', t => {
     t.mock.method(console, 'log', () => {});
     const flight = armed => {
         const world = wingman(t);
@@ -545,10 +594,9 @@ test('a wingman given missiles locks on to the fighter it chases and launches; o
         world.run(25, () => { yWing.position.z -= 0.2; fsm.update(); });
         return { launched, ship: world.ship, yWing };
     };
-    const { launched, ship, yWing } = flight(true);
-    assert.ok(launched.length >= 1, 'launched');
-    assert.ok(launched.every(([from, at]) => from === ship && at === yWing));
-    assert.equal(ship.warheads, 4 - launched.length);
+    const { launched, ship } = flight(true);
+    assert.equal(launched.length, 0);
+    assert.equal(ship.warheads, 4);
     assert.equal(flight(false).launched.length, 0);
 });
 

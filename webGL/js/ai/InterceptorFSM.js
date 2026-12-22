@@ -7,13 +7,16 @@ import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
 import { faceToward } from "../sceneSubjects/Hyperspace.js";
-import createWarheadAttack from "./warheadAttack.js";
+import createWarheadAttack, { warheadTarget } from "./warheadAttack.js";
+import { GUN_RANGE } from "./turrets.js";
+import { noseOf } from "../controls/flight.js";
 import { findPlayer, shipContact, isEnemy, fighterInFight } from "./shipContact.js";
 import { createTracker, boltLead, onTarget } from "./gunnery.js";
 import { firstHit } from "../utils/meshRaycast.js";
 import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { spaced, chase, takenByOther, TAKEN } from "./spacing.js";
+import { homeShip, stationBy } from "./home.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -114,7 +117,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return isAlive(player) ? player : null;
     }
 
-    const FIRE_RANGE = 750; // fire from farther out rather than waiting until right on top of the target
+    // (a run with warheads slows to 75% from here in)
+    const WARHEAD_RUN_RANGE = 750;
+    let lastRange = null;           // the range to the target a step ago: closing on it?
     const FIRE_COS_ANGLE = 0.8; // ~37 degrees off boresight counts as "aimed" — wider cone opens fire sooner in the approach
     const ATTACK_ARRIVE_THRESHOLD = 30;
     const EGRESS_ARRIVE_THRESHOLD = 40;
@@ -148,7 +153,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // only when they would strike it, from within GUN_RANGE. (A 37-degree
     // cone, as the others have, put under 1% of Red Alert's TIEs' bolts on a
     // Y-wing; the original's AI fires inside 11.25 degrees.)
-    const GUN_RANGE = 400;
+    // (they line up the bolts' lead from LEAD_RANGE in, and fire within GUN_RANGE:
+    // the original's fire range, turrets.js)
+    const LEAD_RANGE = 400;
     const shootsToHit = () => !!(modelGroup.ionCannons || modelConfiguration.dogfight);
     const gunsight = createTracker();
     const boltSpeed = (laser && laser.boltSpeed) || 2.2;
@@ -161,7 +168,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
 
     function isAimedAt(target) {
-        if(!target || distanceTo(modelGroup, target) > FIRE_RANGE) return false;
+        if(!target || distanceTo(modelGroup, target) > GUN_RANGE) return false;
 
         const matrix = new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation);
         // the nose is -Z: bolts fly that way (LaserCannons), and so does the
@@ -201,7 +208,23 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const ENGAGE_RANGE = modelConfiguration.engageRange || Infinity;
     // (one another fighter of its side is already after counts as TAKEN
     // further off, so a squadron shares its enemies out: spacing.js)
+    // hunt: [designations] are its prey first, shuttles and transports among
+    // them (Outpost D-34 Has Fallen: Beta "destroy enemy shuttles and
+    // transports", Delta "stop the X-wings and Y-wings"); any other enemy
+    // fighter once those are all gone
+    const HUNT = modelConfiguration.hunt || null;
+    const huntable = ship => HUNT.includes(ship.designation) && isEnemy(modelGroup.faction, ship)
+        && ship.hull > 0 && ship.arrived !== false && !ship.jumping && !ship.disabled && !ship.captured;
     function nearestEnemy() {
+        if(HUNT) {
+            let prey = null, preyRange = Infinity;
+            scene.children.forEach(ship => {
+                if(!ship.designation || !huntable(ship)) return;
+                const range = distanceTo(modelGroup, ship) + (takenByOther(scene, modelGroup, ship) ? TAKEN : 0);
+                if(range < preyRange) { prey = ship; preyRange = range; }
+            });
+            if(prey) { chase(modelGroup, prey); return prey; }
+        }
         let best = null, bestRange = Infinity, armed = null, armedRange = Infinity;
         scene.children.forEach(ship => {
             if(!isEnemy(modelGroup.faction, ship) || !fighterInFight(ship)) return;
@@ -236,7 +259,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
 
     // a point continuing straight through/past the target's CURRENT position,
-    // fixed once the run is within PASS_RANGE of it — flying at a fixed point
+    // fixed once the run is within passRange of it — flying at a fixed point
     // beyond the target, rather than re-aiming at its live position every
     // frame, is what turns this into an actual strafing run. Chasing the
     // live position every frame (the old approach) degenerates into pure
@@ -285,7 +308,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
     // where the target will be when this ship gets there, from how it moved
     // since the last step
-    const PASS_RANGE = 120;
+    // the run breaks off this near: the original's 0x1400 from a small craft
+    // (about 18 here), doubled unless it is a tail chase (ai_states m12); at
+    // 120 they hardly fired inside the original's gun range of 115
+    const BREAK_RANGE = 18;
+    const passRange = target => {
+        const away = noseOf(target).dot(target.position.clone().sub(modelGroup.position).normalize());
+        return away > 0.5 ? BREAK_RANGE : BREAK_RANGE * 2;   // behind it, it flying on: a tail chase
+    };
     let tracked = null;   // { target, position } at the last step
     function leadPoint(target, range) {
         const motion = tracked && tracked.target === target
@@ -304,6 +334,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let patrolLeg = 0;
     function patrol() {
         if(handleShipCollision()) return;
+        // the player's side, with nothing left to attack, goes to the dock ship
+        const dock = homeShip(scene, modelGroup);
+        if(dock) { fly(stationBy(dock, modelGroup, scene), 0.5); return; }
         if(!patrolPoints.length) {
             const home = modelConfiguration.position;
             fly(new THREE.Vector3(home.x, home.y, home.z), 0.5);
@@ -384,14 +417,19 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 // past it: a point fixed only now, so a stopped target is
                 // passed rather than circled, and a moving one is still caught
                 const lead = attackWaypoint ? null : leadPoint(target, range);
-                if(lead && range < PASS_RANGE) attackWaypoint = getAttackWaypoint(target, lead);
+                if(lead && range < passRange(target)) attackWaypoint = getAttackWaypoint(target, lead);
                 gunsight.update(target);
                 const aim = attackWaypoint
-                    || (shootsToHit() && range < GUN_RANGE ? boltLead(modelGroup, target, gunsight.motion(), boltSpeed) : lead);
+                    || (shootsToHit() && range < LEAD_RANGE ? boltLead(modelGroup, target, gunsight.motion(), boltSpeed) : lead);
 
                 // 75% within range with warheads to launch, as in the original;
-                // full speed to catch up
-                fly(aim, modelGroup.warheads > 0 && range < FIRE_RANGE ? 0.75 : 1);
+                // full speed to catch up: not closing on it, or out to disable
+                // it (no warheads at a craft to be taken alive), where 75% of a
+                // gunboat is no faster than a shuttle
+                const closing = lastRange === null || range < lastRange;
+                lastRange = range;
+                const warheadRun = modelGroup.warheads > 0 && warheadTarget(target) && !modelGroup.ionCannons && closing && range < WARHEAD_RUN_RANGE;
+                fly(aim, warheadRun ? 0.75 : 1);
 
                 // (no warheads at a craft that is to be taken alive)
                 if(!modelGroup.ionCannons && warheadAttack.update(target)) {
