@@ -10,6 +10,8 @@ const DEFAULTS = {
     sfxVolumePct: 50,
     flightTuning: false,   // the F8 flight sliders (HUD/flightTuner.js)
     briefingLayout: 'wide', // the mission briefing: 'wide' or 'classic' (missionBriefing.js)
+    developer: false,      // the hidden DEVELOPER panel shown (five clicks on SETTINGS)
+    allMissionsOpen: false, // every battle and built mission open, in any order (campaignProgress.js)
 };
 export const BRIEFING_LAYOUTS = ['wide', 'classic'];
 
@@ -41,6 +43,14 @@ function setFlightTuning(enabled) {
     writeSettings({ flightTuning: enabled });
 }
 
+function setDeveloper(shown) {
+    writeSettings({ developer: !!shown });
+}
+
+function setAllMissionsOpen(open) {
+    writeSettings({ allMissionsOpen: !!open });
+}
+
 function setBriefingLayout(layout) {
     writeSettings({ briefingLayout: BRIEFING_LAYOUTS.includes(layout) ? layout : DEFAULTS.briefingLayout });
 }
@@ -68,5 +78,7 @@ export default {
     setSfxVolumePct,
     setFlightTuning,
     setBriefingLayout,
+    setDeveloper,
+    setAllMissionsOpen,
     getAudioConfig,
 };

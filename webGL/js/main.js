@@ -1,3 +1,4 @@
+import { pauseObjectivesHtml } from "./HUD/pauseObjectives.js";
 import SceneManager from './SceneManager.js';
 import { startMenuMusic } from './scenes/menu/MainMenu.js';
 import initSocketIO from './SocketIO.js';
@@ -8,16 +9,24 @@ import events from "./eventBus/events.js";
 import LocalStorage from "./localStorage/localStorage.js";
 import { initBriefing } from './missionBriefing/missionBriefing.js';
 import { initDebrief } from './missionBriefing/missionDebrief.js';
-import { showToast, dockName } from './HUD/hud.js';
+import { showToast, returnOrder } from './HUD/hud.js';
 import campaign from "./campaignMenu/campaign.js";
 import battles, { battleOfMission } from "./campaignMenu/battles.js";
 import PilotStore from "./pilot/PilotStore.js";
 import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
+import ModelViewerScreen from "./modelViewer/ModelViewerScreen.js";
 import initFlightTuner from "./HUD/flightTuner.js";
-import { getMissionScore } from "./scenes/campaign/MissionObjectives.js";
-import { missionGoalResults } from "./scenes/campaign/MissionGoals.js";
+import { getMissionScore, objectiveStatus } from "./scenes/campaign/MissionObjectives.js";
+import { missionGoalResults, goalStatus } from "./scenes/campaign/MissionGoals.js";
+import { missionStats } from "./scenes/campaign/MissionStats.js";
 import { newAwards } from "./pilot/awards.js";
+import SettingsStore from "./settings/SettingsStore.js";
+import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
+import MissionBuilderScreen from "./missionBuilder/MissionBuilderScreen.js";
+import customMissions from "./missionBuilder/customMissions.js";
+import { isCustomKey } from "./missionBuilder/missionDraft.js";
+import { setExitHandler as setWatchExit, closeWatch } from "./watch/WatchView.js";
 
 initSocketIO(onKeyUp, onKeyDown);
 // initial state is menu
@@ -37,6 +46,10 @@ let activeCampaignConfig = null;
 let activeMissionKey = null;   // campaign.js key of the mission being briefed or flown
 let inMission = false;
 let paused = false;
+// a mission flown from the mission builder's TEST FLY goes back there after
+let returnToBuilder = false;
+// a mission run with nobody flying, watched from above (the builder's WATCH)
+let watching = false;
 // tracks whether the settings screen was opened from the pause menu, so its
 // back button returns there instead of running the normal main-menu "back" flow
 let settingsOpenedFromPause = false;
@@ -45,6 +58,19 @@ let lastFrameTime = null;
 let destroyedSequence = null; // { elapsed, failure } while the player's ship breaks up
 
 let sceneManager = SceneManager(views, "menu");
+// the mission builder's missions: this browser's and the repo's (webGL/missions)
+customMissions.loadRepo();
+MissionBuilderScreen.setHandlers({
+	canOpen: () => !inMission,
+	testFly: key => {
+		returnToBuilder = true;
+		document.getElementById('settings-screen').style.visibility = 'hidden';
+		document.getElementById('menu').style.visibility = 'hidden';
+		showMissionBriefing(key);
+	},
+	watch: key => startWatch(key),
+});
+setWatchExit(() => stopWatch());
 bindEventListeners();
 startRenderLoop();
 initFlightTuner();
@@ -76,9 +102,12 @@ document.getElementById('abortMissionCancelBtn').addEventListener('click', hideA
 document.getElementById('abortMissionConfirmBtn').addEventListener('click', abortMissionFromPause);
 
 EventBus.subscribe(events.MISSION_COMPLETE, () => {
+	if (watching) return;
 	// the record before this mission counts, to tell what it earned (awards.js)
 	const recordBefore = PilotStore.getServiceRecord();
 	const goals = missionGoalResults();
+	// a custom mission (the mission builder's) is apart from the campaign and the record
+	if (isCustomKey(activeMissionKey)) return showDebrief('success', null, getMissionScore(), { recordBefore, goals });
 	PilotStore.completeMission(activeMissionKey);   // opens the next mission (campaignProgress)
 	PilotStore.recordMissionGoals(activeMissionKey, { secondary: goals.secondary === true, bonus: goals.bonus === true });
 	const bonus = PilotStore.awardMissionCompleteBonus();
@@ -92,7 +121,7 @@ function showMissionCompleteBanner(visible) {
 }
 
 EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-	if (inMission && !destroyedSequence) showMissionCompleteBanner(true);
+	if (inMission && !destroyedSequence && !watching) showMissionCompleteBanner(true);
 });
 EventBus.subscribe(events.MISSION_FAILED, () => showMissionCompleteBanner(false));
 
@@ -113,7 +142,7 @@ const DEBRIEF_DELAY = 6;
 
 EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
 	const player = activeCampaignConfig && activeCampaignConfig.player;
-	if (!inMission || destroyedSequence || !player || designation !== player.designation) return;
+	if (!inMission || watching || destroyedSequence || !player || designation !== player.designation) return;
 	// a mission that had already failed keeps its original reason
 	destroyedSequence = { elapsed: 0, failure: pendingFailureReason };
 	// no ship left to aim: take away the crosshair and target brackets
@@ -148,6 +177,7 @@ function endDestroyedSequence() {
 }
 
 EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
+	if (watching) return;   // (the watch view says so)
 	const playerDesignation = activeCampaignConfig && activeCampaignConfig.player && activeCampaignConfig.player.designation;
 	const isdDesignation = activeCampaignConfig && activeCampaignConfig.objectives && activeCampaignConfig.objectives.dockDesignation;
 
@@ -160,21 +190,23 @@ EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	// losing the ISD gets its own "no chance of rescue" toast from
 	// MissionFailureManager instead — there's nothing left to dock at
 	if (designation !== isdDesignation) {
-		showToast(`MISSION FAILED — ${reason} RETURN TO ${dockName()} AND DOCK.`);
+		showToast(`MISSION FAILED — ${reason} ${returnOrder()}.`);
 	}
 });
 
 EventBus.subscribe(events.MISSION_FAILED_RETURNED, () => {
+	if (watching) return;
 	showDebrief('failure', pendingFailureReason, getMissionScore());
 });
 
 function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals = missionGoalResults() } = {}) {
 	// the career numbers the original kept: shooting, and craft lost
 	const before = recordBefore || PilotStore.getServiceRecord();
-	PilotStore.recordFlightStats({ ...goals.stats, craftLost: destroyedSequence ? 1 : 0 });
+	const custom = isCustomKey(activeMissionKey);
+	if (!custom) PilotStore.recordFlightStats({ ...goals.stats, craftLost: destroyedSequence ? 1 : 0 });
 	endDestroyedSequence();
 	showMissionCompleteBanner(false);
-	PilotStore.incrementMissionsFlown();
+	if (!custom) PilotStore.incrementMissionsFlown();
 	inMission = false;
 	paused = false;
 	document.getElementById('heads-up-display').style.visibility = 'hidden';
@@ -194,6 +226,7 @@ function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals =
 		missionsFlown: activePilot.missionsFlown,
 		goals: goals.goals,
 		shooting: goals.stats,
+		mission: missionStats(),
 		awards: newAwards(before, PilotStore.getServiceRecord()),
 	};
 
@@ -204,7 +237,7 @@ function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals =
 		// back to the battle's missions, the next one open if this one was won;
 		// the menu's scene loads behind them for when the player goes back out
 		sceneManager = SceneManager(views, "menu", { showMenu: false });
-		openBattleOf(activeMissionKey);
+		backFromMission(activeMissionKey);
 		bindEventListeners();
 	});
 }
@@ -236,7 +269,8 @@ function updateActivePilotBadge() {
 
 	const badge = document.getElementById('active-pilot-badge');
 	if (!badge) return;
-	if (!pilotLabel || isTopBarScreenVisible()) {
+	// (watching a mission: the watch view's own bar is there)
+	if (!pilotLabel || isTopBarScreenVisible() || watching) {
 		badge.style.visibility = 'hidden';
 		return;
 	}
@@ -352,6 +386,13 @@ function onMenuItemClick(event) {
 		SettingsScreen.renderSettings();
 		bindEventListeners();
 		return;
+	} else if(menuItem === "models") {
+		// every craft on a turntable; a DOM overlay like the settings screen,
+		// so the menu's 3D background keeps running behind it
+		document.getElementById("menu").style.visibility = "hidden";
+		ModelViewerScreen.open();
+		bindEventListeners();
+		return;
 	} else {
 		// hide main menu
 		const menu = document.getElementById("menu");
@@ -361,6 +402,8 @@ function onMenuItemClick(event) {
 		hudElem.style.visibility = 'hidden';
 
 		// the galaxy map; the menu's scene stays loaded behind it, paused
+		// (Settings' DEVELOPER panel may have opened every mission)
+		setAllMissionsOpen(SettingsStore.getSettings().allMissionsOpen);
 		CampaignMenu.open();
 		bindEventListeners();
 		return;
@@ -506,6 +549,8 @@ function onSubMenuItemClick(event) {
 
 		document.getElementById("pilot-screen").style.visibility = "hidden";
 		document.getElementById("settings-screen").style.visibility = "hidden";
+		ModelViewerScreen.close();
+		MissionBuilderScreen.close({ toSettings: false });
 
 		const loadingElem = document.getElementById('loading');
 		loadingElem.style.visibility = 'visible';
@@ -566,7 +611,61 @@ function showMissionBriefing(missionKey) {
 
 		sceneManager = SceneManager(views, missionKey);
 		bindEventListeners();
-	}, () => openBattleOf(missionKey));   // BACK: the battle's missions
+	}, () => backFromMission(missionKey));   // BACK: the battle's missions
+}
+
+// the mission builder's WATCH: the mission at once, no briefing, nobody flying,
+// the battle from above (watch/WatchView.js); back to the builder from there
+function startWatch(missionKey) {
+	returnToBuilder = true;
+	watching = true;
+	document.getElementById('settings-screen').style.visibility = 'hidden';
+	document.getElementById('menu').style.visibility = 'hidden';
+	activeCampaignConfig = campaign[missionKey];
+	activeMissionKey = missionKey;
+	pendingFailureReason = null;
+	endDestroyedSequence();
+	showMissionCompleteBanner(false);
+	document.getElementById('heads-up-display').style.visibility = 'hidden';
+	document.getElementById('reticle-overlay').style.visibility = 'hidden';
+	inMission = true;
+	paused = false;
+	sceneManager = SceneManager(views, missionKey, { watch: true });
+	bindEventListeners();
+}
+
+function stopWatch() {
+	if (!watching) return;
+	closeWatch();
+	watching = false;
+	inMission = false;
+	paused = false;
+	document.getElementById('reticle-overlay').style.visibility = '';
+	document.getElementById('mission-toast').classList.remove('visible');
+	sceneManager = SceneManager(views, "menu", { showMenu: false });
+	bindEventListeners();
+	backFromMission(activeMissionKey);
+}
+
+// after a mission's briefing or debrief: the battle's missions, the custom
+// missions, or the mission builder it was flown from
+function backFromMission(missionKey) {
+	if (returnToBuilder) {
+		returnToBuilder = false;
+		document.getElementById('menu').style.visibility = 'hidden';
+		MissionBuilderScreen.setHandlers({ back: () => {
+			document.getElementById('settings-screen').style.visibility = 'visible';
+			SettingsScreen.renderSettings();
+		} });
+		MissionBuilderScreen.open();
+		return;
+	}
+	if (isCustomKey(missionKey)) {
+		CampaignMenu.openCustom(missionKey);
+		updateActivePilotBadge();
+		return;
+	}
+	openBattleOf(missionKey);
 }
 
 // the campaign screen on the battle a mission belongs to
@@ -578,7 +677,23 @@ function openBattleOf(missionKey) {
 
 function togglePauseMenu() {
 	paused = !paused;
+	if (paused) showPauseObjectives();
 	document.getElementById('pause-menu').style.visibility = paused ? 'visible' : 'hidden';
+}
+
+// the campaign mission's objectives beside the pause menu (none in multiplayer)
+function showPauseObjectives() {
+	const panel = document.getElementById('pause-objectives');
+	if (!panel) return;
+	const say = document.getElementById('training-say');
+	const html = activeMissionKey ? pauseObjectivesHtml({
+		status: objectiveStatus(),
+		goals: goalStatus(),
+		ending: returnOrder(),
+		training: say ? say.textContent : '',
+	}) : '';
+	panel.innerHTML = html;
+	panel.style.display = html ? '' : 'none';
 }
 
 function resumeFromPause() {
@@ -634,7 +749,9 @@ function onKeyDown(event, duration) {
 		// multiplayer match), opening a dedicated pause menu. On the ship-select or
 		// campaign-select screens it used to hide the whole panel, revealing a stale
 		// scene behind it with no way back, so it's a no-op there now.
-		if(inMission){
+		if(watching){
+			stopWatch();
+		} else if(inMission){
 			togglePauseMenu();
 		}
 	} else {

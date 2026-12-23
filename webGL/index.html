@@ -11,6 +11,9 @@
 		<link rel="stylesheet" href="./css/campaignMenu.css">
 		<link rel="stylesheet" href="./css/pilot.css">
 		<link rel="stylesheet" href="./css/settings.css">
+		<link rel="stylesheet" href="./css/modelViewer.css">
+		<link rel="stylesheet" href="./css/missionBuilder.css">
+		<link rel="stylesheet" href="./css/watch.css">
 		<script src="/socket.io/socket.io.js"></script>
 		<!-- Visitor analytics: CloudWatch RUM (infra/analytics.tf). No cookies; page views and JavaScript
 		     errors only. Loads on the live site alone, so local testing and e2e runs aren't counted. -->
@@ -116,6 +119,8 @@
 					<div class="briefing-panel debrief-panel">
 						<div class="briefing-header success" id="debrief-result-header">MISSION SUCCESSFUL</div>
 						<div class="briefing-text" id="debrief-text"></div>
+						<!-- every craft's kills and fate (missionBriefing/missionStatsView.js) -->
+						<div class="debrief-mission-stats" id="debrief-mission-stats"></div>
 					</div>
 					<div class="panel debrief-stats-panel" id="debriefStatsPanel">
 						<div class="panel-title">IMPERIAL SERVICE RECORD</div>
@@ -138,12 +143,21 @@
 			</div>
 		</div>
 		<div id="heads-up-display" class="hud">
+			<!-- who is after the player (HUD/threatWarning.js): lights, and a marker on each threat; in the HUD, so hidden with it -->
+			<div id="threat-panel" class="threat-panel" style="display:none;">
+				<div class="threat-light" id="threat-lock">LOCK</div>
+				<div class="threat-light" id="threat-missile">MISSILE</div>
+				<div class="threat-light" id="threat-sights">IN SIGHTS</div>
+				<div class="threat-light" id="threat-tail">ON TAIL</div>
+				<div class="threat-text" id="threat-text"></div>
+			</div>
+			<div id="threat-markers" class="threat-markers"></div>
 			<div class="hud-container">
 
 				<!-- SHIP STATUS (shields, hull, lasers, throttle/speed) -->
 				<div id="ship-status" class="ship-status panel">
 					<div class="panel-title">SHIP STATUS</div>
-					<div class="bar-label">SHIELDS</div>
+					<div class="bar-label">SHIELDS <span class="power-rate" id="shield-rate"></span></div>
 					<div class="segmented-bar" id="shield-bar">
 						<div class="segment" data-index="0"></div>
 						<div class="segment" data-index="1"></div>
@@ -169,7 +183,7 @@
 						<div class="segment" data-index="8"></div>
 						<div class="segment" data-index="9"></div>
 					</div>
-					<div class="bar-label">LASERS</div>
+					<div class="bar-label">LASERS <span class="power-rate" id="laser-rate"></span></div>
 					<div class="segmented-bar" id="laser-bar">
 						<div class="segment" data-index="0"></div>
 						<div class="segment" data-index="1"></div>
@@ -182,7 +196,7 @@
 						<div class="segment" data-index="8"></div>
 						<div class="segment" data-index="9"></div>
 					</div>
-					<div class="panel-readout">PWR LSR <span id="laser-power-readout">2</span> · SHD <span id="shield-power-readout">2</span> <span class="readout-hint">(F9 / F10)</span></div>
+					<div class="panel-readout">PWR LSR <span id="laser-power-readout">2</span> · SHD <span id="shield-power-readout">2</span> · ENG <span id="engine-power-readout">100%</span> <span class="readout-hint">(F9 / F10)</span></div>
 					<div class="panel-readout">WHD <span id="warhead-readout">--</span> <span class="readout-hint">(RIGHT MOUSE)</span></div>
 					<div class="panel-readout">THR <span id="throttle-readout">0%</span> · SPD <span id="speed-readout">0.0</span></div>
 				</div>
@@ -267,6 +281,7 @@
 				<div class="menu-item" name="campaign">CAMPAIGN</div>
 				<div class="menu-item" name="shipselect">MULTI-PLAYER</div>
 				<div class="menu-item" name="pilot">PILOT</div>
+				<div class="menu-item" name="models">MODEL VIEWER</div>
 				<div class="menu-item" name="settings">SETTINGS</div>
 			</div>
 		</div>
@@ -277,6 +292,8 @@
 				<div class="pause-menu-item" id="pauseSettingsBtn">SETTINGS</div>
 				<div class="pause-menu-item" id="pauseQuitBtn">ABORT MISSION</div>
 			</div>
+			<!-- the mission's objectives as they stand (HUD/pauseObjectives.js) -->
+			<div id="pause-objectives" class="panel pause-objectives" style="display:none;"></div>
 			<div id="abort-mission-confirm" class="abort-mission-confirm" style="display:none;">
 				<div class="abort-mission-confirm-box panel">
 					<div class="panel-title">CONFIRM ABORT</div>
@@ -327,6 +344,7 @@
 						<div class="campaign-page-indicator" id="campaignPageIndicator">1 / 13</div>
 						<button class="ship-arrow-btn" id="campaignNextBtn">►</button>
 					</div>
+					<button class="nav-btn" id="campaignCustomBtn" style="display:none;">CUSTOM MISSIONS</button>
 					<button class="nav-btn launch" id="campaignEnterBtn">ENTER BATTLE ►</button>
 					<button class="nav-btn launch sub-menu-item" id="campaignJoinBtn" name="missionOne" style="display:none;">BRIEFING ►</button>
 				</div>
@@ -334,6 +352,8 @@
 		</div>
 		<div id="pilot-screen"></div>
 		<div id="settings-screen"></div>
+		<div id="model-viewer-screen"></div>
+		<div id="mission-builder-screen"></div>
 		<div id="sub-menu" class="sub-menu-items">
 				<button id="back" class="sub-menu-item" name="back">
 					MAIN MENU

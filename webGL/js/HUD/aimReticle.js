@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { boltStrike, CANNON_OFFSET, BOLT_RADIUS } from '../sceneSubjects/weapons/boltHit.js';
 import { boxOf } from "../utils/shipBox.js";
+import { hostile } from "../data/sides.js";
 
 // Laser aim point: a crosshair on the line the player's bolts actually fly
 // (straight off the nose, see LaserCannons.js), which turns neon green when a
@@ -50,7 +51,7 @@ export class AimReticle {
     }
 
     static isHostile(shooter, ship) {
-        return !!ship.faction && ship.faction !== 'NEUTRAL' && ship.faction !== shooter.faction;
+        return hostile(shooter.faction, ship.faction);
     }
 
     // where a ship will be when a bolt fired now reaches it

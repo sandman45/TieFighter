@@ -23,14 +23,21 @@ export function showScale(size) {
     return Math.max(1, Math.min(SHOW_BULK / bulk, MAX_LENGTH / longest));
 }
 
-export default function CraftViewer(canvas) {
+// `interactive`: drag to turn the craft (and tilt it), the wheel to zoom; it
+// goes back to turning by itself a little after it is let go (the model viewer)
+const RESUME_SECONDS = 3;
+const MAX_TILT = 1.2;
+const ZOOM = [0.45, 1.8];
+
+export default function CraftViewer(canvas, { interactive = false } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setClearColor(0x000000, 0);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
-    camera.position.set(0, 6.5, 18.5);
-    camera.lookAt(0, -0.8, 0);
+    const VIEW = new THREE.Vector3(0, 6.5, 18.5), TARGET = new THREE.Vector3(0, -0.8, 0);
+    camera.position.copy(VIEW);
+    camera.lookAt(TARGET);
 
     const key = new THREE.DirectionalLight(0xffffff, 1.4);
     key.position.set(-4, 6, 8);
@@ -53,6 +60,7 @@ export default function CraftViewer(canvas) {
     const ships = new Map();   // name -> its seated craft (a promise, while it loads)
     let wanted = null;
     let frame = null, last = null;
+    let held = false, idle = RESUME_SECONDS, zoom = 1;
 
     function resize() {
         const width = canvas.clientWidth || 300, height = canvas.clientHeight || 200;
@@ -65,7 +73,8 @@ export default function CraftViewer(canvas) {
         frame = requestAnimationFrame(draw);
         const seconds = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
         last = now;
-        turntable.rotation.y += TURN * seconds;
+        idle += seconds;
+        if (!held && idle >= RESUME_SECONDS) turntable.rotation.y += TURN * seconds;
         // engine halos show only while the stern faces the camera
         turntable.children.forEach(seat => seat.children.forEach(ship => flickerEngines(ship, now / 1000, 0, camera)));
         ring.material.opacity = 0.5 + Math.sin(now / 400) * 0.15;
@@ -76,7 +85,7 @@ export default function CraftViewer(canvas) {
     async function seatFor(name) {
         const ship = await craft(name, SHOW_LENGTH, { open: true });   // wings out, as in flight
         // engines first: they are placed from the unscaled hull, then grow with it
-        if (name === 'ISD') addEngines(ship, name);
+        if (['ISD', 'VSD', 'ESCORT_CARRIER'].includes(name)) addEngines(ship, name);
         ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
         const seat = new THREE.Group();
         seat.add(ship);
@@ -84,7 +93,49 @@ export default function CraftViewer(canvas) {
         return seat;
     }
 
+    // turn by a drag of (dx, dy) pixels; tilt is kept within MAX_TILT
+    function spin(dx, dy) {
+        idle = 0;
+        turntable.rotation.y += dx * 0.01;
+        turntable.rotation.x = Math.max(-MAX_TILT, Math.min(MAX_TILT, turntable.rotation.x + dy * 0.01));
+    }
+    // nearer (factor below 1) or further, within ZOOM
+    function zoomBy(factor) {
+        zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], zoom * factor));
+        camera.position.copy(VIEW).sub(TARGET).multiplyScalar(zoom).add(TARGET);
+    }
+    if (interactive) {
+        let from = null;
+        canvas.addEventListener('pointerdown', event => {
+            from = { x: event.clientX, y: event.clientY };
+            held = true;
+            if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener('pointermove', event => {
+            if (!from) return;
+            spin(event.clientX - from.x, event.clientY - from.y);
+            from = { x: event.clientX, y: event.clientY };
+        });
+        const release = () => { from = null; held = false; idle = 0; };
+        canvas.addEventListener('pointerup', release);
+        canvas.addEventListener('pointercancel', release);
+        canvas.addEventListener('wheel', event => {
+            event.preventDefault();
+            zoomBy(event.deltaY > 0 ? 1.1 : 1 / 1.1);
+        }, { passive: false });
+    }
+
     return {
+        spin,
+        zoomBy,
+        // back to the first view: level, as far as it was, turning
+        resetView() {
+            turntable.rotation.set(0, turntable.rotation.y, 0);
+            zoom = 1;
+            zoomBy(1);
+            idle = RESUME_SECONDS;
+        },
+        get view() { return { yaw: turntable.rotation.y, tilt: turntable.rotation.x, zoom }; },
         // show a craft (by model name), in its side's colour; it appears when loaded
         async show(name, side = 'player') {
             wanted = name;

@@ -25,8 +25,8 @@ import { craft, addEngines, flickerEngines } from './backdropModels.js';
 // how long each craft is drawn (map units): to look right together in a
 // backdrop, not to scale
 export const LENGTHS = {
-    ISD: 115, FRIGATE: 70, LIGHT_CRUISER: 75, CORVETTE: 45, PLATFORM: 90, FREIGHTER: 32, TRANSPORT: 26,
-    LITE_FREIGHTER: 9, SHUTTLE: 7, GUN_BOAT: 5,
+    ISD: 115, VSD: 75, MOD_CORVETTE: 45, ESCORT_CARRIER: 60, FRIGATE: 70, LIGHT_CRUISER: 75, CORVETTE: 45, PLATFORM: 90, FREIGHTER: 32, TRANSPORT: 26,
+    LITE_FREIGHTER: 9, SHUTTLE: 7, GUN_BOAT: 5, PATROL_CRAFT: 22, ASSAULT_TRANSPORT: 24, ESCORT_SHUTTLE: 7, Z_95: 4.5,
     TIE_FIGHTER: 4, TIE_BOMBER: 4.5, TIE_INTERCEPTOR: 4, TIE_ADVANCED: 4.5, TIE_DEFENDER: 5,
     X_WING: 5, Y_WING: 6, A_WING: 4, B_WING: 6,
 };

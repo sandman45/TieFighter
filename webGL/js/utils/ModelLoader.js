@@ -7,15 +7,19 @@ import createWingmanFSM from "../ai/WingmanFSM.js";
 import createDroneFSM from "../ai/DroneFSM.js";
 import createCraftFSM from "../ai/CraftFSM.js";
 import { createTurrets } from "../ai/turrets.js";
-import { createPointDefence } from "../ai/pointDefence.js";
+import { createPointDefence, defendsAgainstWarheads } from "../ai/pointDefence.js";
+import { createRetaliation } from "../ai/retaliate.js";
 import { createAiPower } from "../ai/aiPower.js";
 import { skillShare } from "../data/pilotSkill.js";
-import { addEngines } from "../campaignMenu/backdropModels.js";
+import { addEngines, facing } from "../campaignMenu/backdropModels.js";
 import { FX_LAYER } from "./glow.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
-import { SHIELD_CAP_MULTIPLIER, systemThreshold } from "../data/shipStats.js";
+import { SHIELD_CAP_MULTIPLIER, systemThreshold, hasHyperdrive } from "../data/shipStats.js";
+import { createDockHome } from "../ai/dockHome.js";
+import { spaced } from "../ai/spacing.js";
+import NpcControls from "../controls/NpcControls.js";
 import { warheadLoadout } from "../data/warheadStats.js";
 import { prepareForRays } from "./meshRaycast.js";
 
@@ -47,24 +51,46 @@ export const Model = {
     // the Container Transport, on the bulk freighter's model
     CONTAINER_TRANSPORT: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
     NAV_BUOY: "models/nav-buoy/nav-buoy.glb",
+    LIGHT_CRUISER: "models/light-cruiser/arquitens-class_light_cruiser.glb",
+    // (the GR-75's model stands in for the original's Assault Transport)
+    ASSAULT_TRANSPORT: "models/transport/star_wars_gr-75_medium_transport.glb",
+    CONTAINER: "models/container/container.glb",
+    MINE: "models/mine/mine.glb",
+    // Battle 2's: Daniel's Sketchfab models for the Z-95, the modified
+    // corvette (his Corellian Gunship), the modular conveyor (Heraklon-class)
+    // and civilian shuttles (Ministry-class); the VSD and escort carrier
+    // from Thingiverse STLs (the VSD's file faces as the ISD's: nose to -Z);
+    // the rest made in Blender
+    VSD: "models/vsd/vsd.glb",
+    Z_95: "models/z-95/z-95.glb",
+    MOD_CORVETTE: "models/mod-corvette/mod-corvette.glb",
+    MODULAR_CONVEYOR: "models/modular-conveyor/modular-conveyor.glb",
+    CIVILIAN_SHUTTLE: "models/civilian-shuttle/civilian-shuttle.glb",
+    PATROL_CRAFT: "models/patrol-craft/patrol-craft.glb",
+    ESCORT_CARRIER: "models/escort-carrier/escort-carrier.glb",
+    TUG: "models/tug/tug.glb",
 };
 
 // craft that fly no AI of their own: capital ships, stations, freighters and
 // transports, which keep their own scripted movement (or none)
 // Big ships whose engines glow in a mission, as in the menus' scenes
 // (backdropModels.js#addEngines). The glows are worked out in the model's own
-// units, stern to +Z as these models are, and hung on the model, so they turn
-// and scale with it; on the effects layer, which only the main view draws.
+// units, with the model turned stern to +Z as the menus turn it (`facing`: a
+// file with its nose to +Z, as the cruiser's and escort carrier's are, has its
+// engines at -Z), then turned back and hung on the model, so they turn and
+// scale with it; on the effects layer, which only the main view draws.
 // MissionOne fades the halos as the stern turns away (flickerEngines).
-const GLOWING_ENGINES = ['ISD'];
+const GLOWING_ENGINES = ['ISD', 'VSD', 'LIGHT_CRUISER', 'ESCORT_CARRIER'];
+const UP = new THREE.Vector3(0, 1, 0);
 export function lightEngines(root, name) {
     if (!GLOWING_ENGINES.includes(name) || root.userData.engines) return null;
     const turn = root.rotation.y, scale = root.scale.clone(), place = root.position.clone(), parent = root.parent;
     const holder = new THREE.Group();
-    root.rotation.y = 0; root.scale.set(1, 1, 1); root.position.set(0, 0, 0);
+    const face = facing(name);
+    root.rotation.y = face; root.scale.set(1, 1, 1); root.position.set(0, 0, 0);
     holder.add(root);
     const engines = addEngines(holder, name);
-    engines.forEach(glow => { glow.layers.set(FX_LAYER); root.add(glow); });
+    engines.forEach(glow => { glow.layers.set(FX_LAYER); glow.position.applyAxisAngle(UP, -face); root.add(glow); });
     root.rotation.y = turn; root.scale.copy(scale); root.position.copy(place);
     if (parent) parent.add(root);
     root.userData.engines = engines;
@@ -72,11 +98,14 @@ export function lightEngines(root, name) {
 }
 
 const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER', 'CORVETTE', 'FRIGATE', 'CARGO_FERRY',
-    'CONTAINER_TRANSPORT', 'NAV_BUOY'];
+    'CONTAINER_TRANSPORT', 'NAV_BUOY', 'LIGHT_CRUISER', 'ASSAULT_TRANSPORT', 'CONTAINER', 'MINE',
+    'VSD', 'MOD_CORVETTE', 'MODULAR_CONVEYOR', 'PATROL_CRAFT', 'ESCORT_CARRIER', 'TUG'];
 
 // a ship config with a flight plan of its own, flown by CraftFSM whatever the craft
 // (turrets on a fighter that dogfights are its own: fighterTurrets, below)
-const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst || (config.turrets && !config.dogfight));
+// (an attack run comes first: Mission 6's rocket transports carry guns too)
+const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst
+    || (config.turrets && !config.dogfight && !config.attackTarget));
 
 // which computer pilot flies a ship (null: none, the player or a capital ship).
 // Interceptors fight other craft: X-wings, dogfighters, and gunboats sent to
@@ -85,10 +114,11 @@ const flightPlan = config => !!(config.route || config.board || config.rearm || 
 const WINGS_DOWN_IN_FLIGHT = ['SHUTTLE', 'ESCORT_SHUTTLE'];
 
 export function pilotFor(config) {
-    if(config.playerName || !(flightPlan(config) || !UNPILOTED.includes(config.name))) return null;
+    if(config.playerName || !(flightPlan(config) || config.attackTarget || !UNPILOTED.includes(config.name))) return null;
     if(config.drone) return 'drone';
     if(flightPlan(config)) return 'craft';
-    if(config.name === 'SHUTTLE') return 'shuttle';
+    // (a shuttle in a dogfight, Battle 2's Ripoblus escort, flies as a fighter)
+    if(config.name === 'SHUTTLE' && !config.dogfight) return 'shuttle';
     if(config.wingman) return 'wingman';
     // (an attack run on named ships: FighterFSM, whatever the craft; Outpost
     // D-34 Has Fallen's X-wings make torpedo runs on the Fogger)
@@ -144,6 +174,10 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // every ship gets a truthy userId (falling back to its designation), so
     // faction/userId checks alone can't distinguish the player from NPCs
     group.playerName = modelConfiguration.playerName;
+    // watching a mission (watch/watchMission.js): the player's craft, flown
+    // by a computer, and the observer in its place
+    group.standIn = !!modelConfiguration.standIn;
+    group.observer = !!modelConfiguration.observer;
     group.speed = modelConfiguration.speed;
     // ships with a spawnTrigger (see InterceptorFSM) start hidden and off the
     // targeting scope entirely — they "arrive" (become visible/targetable)
@@ -179,6 +213,16 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     } else if(pilot === 'fighter') {
         fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
     }
+    // (a ship with none, a Star Destroyer holding station, jumps out itself when withdrawn)
+    group.piloted = !!fsm;
+    // a fighter sent home (withdraw) with dockHome, or with no hyperdrive,
+    // docks with its carrier (ai/dockHome.js), flown by the same flight model
+    const dockHome = ['fighter', 'interceptor', 'wingman'].includes(pilot)
+        && (modelConfiguration.dockHome || !hasHyperdrive(modelConfiguration.name || group.name))
+        ? createDockHome({ scene, ship: group, config: modelConfiguration, fly: (point, throttle) => {
+            modelConfiguration.throttle = throttle;
+            NpcControls(scene, group, modelConfiguration, "fly", -1, cm, audio, laser, spaced(scene, group, point));
+        } }) : null;
     // a computer pilot's own laser and shield power, and the speed they cost
     // (ai/aiPower.js); a remote player's ship or the player's own has none
     group.aiPower = pilot && pilot !== 'drone' ? createAiPower(group) : null;
@@ -186,8 +230,12 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     group.skill = skillShare(modelConfiguration.skill);
     const fighterTurrets = pilot && pilot !== 'craft' && modelConfiguration.turrets
         ? createTurrets({ scene, modelGroup: group, config: modelConfiguration, laser }) : null;
-    // missiles at warheads homing on it (the original's AI point defence)
-    const pointDefence = pilot && pilot !== 'drone' && warheads ? createPointDefence({ modelGroup: group, warheads }) : null;
+    // missiles at warheads homing on it (the original's AI point defence):
+    // never a fighter's, and not a mine's (its one missile is for whoever shoots at it)
+    const pointDefence = defendsAgainstWarheads(pilot, modelConfiguration.name) && warheads && !modelConfiguration.retaliate ? createPointDefence({ modelGroup: group, warheads }) : null;
+    // a warhead back at whoever hits it (a Type C mine: ai/retaliate.js)
+    const retaliation = pilot && warheads && modelConfiguration.retaliate
+        ? createRetaliation({ scene, modelGroup: group, warheads }) : null;
     scene.add(group);
 
     function loadGLTFModel(modelGltf) {
@@ -292,7 +340,18 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         // a disabled ship is dead in space: no pilot, no shields charging
         if(group.disabled) return;
         if(fsm) {
+            // its side has given up the fight (MissionWithdrawals): a fighter
+            // with dockHome, or no hyperdrive, flies home to its carrier and
+            // docks (ai/dockHome.js), while there is one to go to
+            if(dockHome && group.withdraw && group.arrived !== false && !group.jumping && fsm.state !== 'departed') {
+                if(dockHome.update()) { group.aiState = dockHome.docked ? 'docked' : 'dockHome'; return regenShields(delta); }
+            }
+            if(dockHome && dockHome.docked) return;
+            // else it breaks off and jumps out (a CraftFSM craft goes home by goHome)
+            if(group.withdraw && fsm.states && fsm.states.withdraw && group.arrived !== false
+                && !['withdraw', 'jumping', 'departed', 'arrive'].includes(fsm.state)) fsm.transition('withdraw');
             fsm.update();
+            group.aiState = fsm.state;   // (what the watch view shows of it)
         }
         // an X-wing or B-wing on an attack run (FighterFSM, which has no wings
         // of its own) opens its S-foils once it is in the fight
@@ -307,6 +366,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         // as it is in the fight
         if(fighterTurrets && group.arrived !== false && !group.jumping && group.hull > 0) fighterTurrets.fire();
         if(pointDefence) pointDefence.update();
+        if(retaliation) retaliation.update();
         if(group.aiPower && !group.powerManaged && group.arrived !== false && !group.jumping && group.hull > 0) group.aiPower.update(delta);
         regenShields(delta);
     }

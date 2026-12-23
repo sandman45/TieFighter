@@ -12,6 +12,8 @@ const LASER_TYPES = {
     // ion cannons (an Assault Gunboat disabling a craft): systems, not hull
     ION: 0x4fb8ff,
 };
+// the Rebels' sound for anyone but the Empire, an ion cannon or a neutral
+const rebelBuilt = type => !['IMPERIAL', 'ION', 'NEUTRAL'].includes(type);
 const BOLT_DRAWN_RADIUS = 0.2;
 const TURBOLASER_SCALE = 4;   // a starship's turbolaser bolt, drawn this much bigger
 
@@ -41,14 +43,17 @@ export default (scene, config, collisionManager, audio) => {
 
     function materialFor(laserType) {
         if(!materials[laserType]) {
-            materials[laserType] = new THREE.MeshPhongMaterial({ color: LASER_TYPES[laserType] });
+            // a battle's own sides (the Dimok, the Ripoblus) fly Rebel-built craft
+            materials[laserType] = new THREE.MeshPhongMaterial({ color: LASER_TYPES[laserType] || LASER_TYPES.REBELLION });
         }
         return materials[laserType];
     }
 
     // A ship whose ionCannons flag is set (an Assault Gunboat out to disable
     // its target) fires ion bolts instead of lasers.
-    function fire(sourceShipMesh, numberOfLasers, laserType) {
+    // spread: degrees, a cone the volley is thrown off its nose by, at random
+    // (a computer pilot's accuracy by its skill, pilotSkill.js#combatFor)
+    function fire(sourceShipMesh, numberOfLasers, laserType, { spread = 0 } = {}) {
         // a computer pilot's volley costs its cannons' charge (ai/aiPower.js);
         // drained, nothing fires
         if(sourceShipMesh.aiPower && !sourceShipMesh.powerManaged && !sourceShipMesh.aiPower.trySpend()) return;
@@ -59,6 +64,12 @@ export default (scene, config, collisionManager, audio) => {
         // cannons sit either side of the nose, whatever way the ship faces
         const right = new THREE.Vector3(1, 0, 0).applyMatrix4(rotation).normalize();
         const direction = new THREE.Vector3(0, 0, -1).applyMatrix4(rotation).normalize();
+        if(spread > 0) {
+            // anywhere in the cone, evenly over its disc
+            const off = Math.tan(spread * Math.PI / 180) * Math.sqrt(Math.random()), turn = Math.random() * Math.PI * 2;
+            const up = new THREE.Vector3(0, 1, 0).applyMatrix4(rotation).normalize();
+            direction.addScaledVector(right, off * Math.cos(turn)).addScaledVector(up, off * Math.sin(turn)).normalize();
+        }
 
         const fired = [];
         for(let l=0; l<numberOfLasers; l++) {
@@ -69,7 +80,7 @@ export default (scene, config, collisionManager, audio) => {
             fired.push(bolt(mesh, direction, sourceShipMesh, laserType));
         }
         bolts.push(...fired);
-        audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
     }
 
     function bolt(mesh, direction, sourceShipMesh, laserType, heavy = false) {
@@ -98,7 +109,7 @@ export default (scene, config, collisionManager, audio) => {
         if(heavy) mesh.scale.setScalar(TURBOLASER_SCALE);
         scene.add(mesh);
         bolts.push(bolt(mesh, direction.clone().normalize(), sourceShipMesh, laserType, heavy));
-        audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", mesh);
     }
 
     function update() {

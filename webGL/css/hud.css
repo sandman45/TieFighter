@@ -228,6 +228,17 @@
     text-shadow: 0 0 6px #ffdd33;
 }
 
+/* a battle's own sides, in their CMD colours (data/sides.js) */
+#target-name.side-dimok {
+    color: #3fa9ff;
+    text-shadow: 0 0 6px #3fa9ff;
+}
+
+#target-name.side-ripoblus {
+    color: #ffb020;
+    text-shadow: 0 0 6px #ffb020;
+}
+
 /* ── Comms log panel (history of toasted messages/events) ── */
 .message-log {
     display: flex;
@@ -432,3 +443,135 @@
     border-bottom: 10px solid transparent;
     transform: rotate(var(--angle, 0rad));
 }
+
+/* ── Power settings on the bars (hud.js#showPowerRates) ──
+   The label's rate: ▲▲ 4, ▲ 3, ■ 2 (holding), ▼ 1, ▼▼ 0. Charging, the bar's
+   frame glows and its segments pulse, harder at 4; draining, they dim and
+   flicker, the frame red at 0. */
+.power-rate {
+    margin-left: 6px;
+    font-size: 13px;
+    letter-spacing: 0;
+    color: var(--green-dim);
+}
+#ship-status[data-shield="3"] #shield-rate,
+#ship-status[data-shield="4"] #shield-rate { color: #00aaff; text-shadow: 0 0 6px #00aaff; }
+#ship-status[data-laser="3"] #laser-rate,
+#ship-status[data-laser="4"] #laser-rate { color: #ffaa00; text-shadow: 0 0 6px #ffaa00; }
+#ship-status[data-shield="1"] #shield-rate, #ship-status[data-laser="1"] #laser-rate { color: var(--amber); }
+#ship-status[data-shield="0"] #shield-rate, #ship-status[data-laser="0"] #laser-rate { color: #ff3311; }
+
+#shield-bar, #laser-bar {
+    padding: 2px;
+    border: 1px solid transparent;
+    transition: box-shadow 0.3s, border-color 0.3s;
+}
+/* charging */
+#ship-status[data-shield="3"] #shield-bar { border-color: rgba(0,170,255,0.55); box-shadow: 0 0 8px rgba(0,170,255,0.5); }
+#ship-status[data-shield="4"] #shield-bar { border-color: rgba(0,170,255,0.95); box-shadow: 0 0 16px rgba(0,170,255,0.85), inset 0 0 8px rgba(0,170,255,0.5); }
+#ship-status[data-laser="3"] #laser-bar { border-color: rgba(255,170,0,0.55); box-shadow: 0 0 8px rgba(255,170,0,0.5); }
+#ship-status[data-laser="4"] #laser-bar { border-color: rgba(255,170,0,0.95); box-shadow: 0 0 16px rgba(255,170,0,0.85), inset 0 0 8px rgba(255,170,0,0.5); }
+#ship-status[data-shield="3"] #shield-bar .segment.active,
+#ship-status[data-laser="3"] #laser-bar .segment.active { animation: power-charge 1.6s ease-in-out infinite; }
+#ship-status[data-shield="4"] #shield-bar .segment.active,
+#ship-status[data-laser="4"] #laser-bar .segment.active { animation: power-charge-hard 0.8s ease-in-out infinite; }
+/* the pulse runs along the bar, a segment at a time */
+#shield-bar .segment:nth-child(2), #laser-bar .segment:nth-child(2) { animation-delay: 0.08s !important; }
+#shield-bar .segment:nth-child(3), #laser-bar .segment:nth-child(3) { animation-delay: 0.16s !important; }
+#shield-bar .segment:nth-child(4), #laser-bar .segment:nth-child(4) { animation-delay: 0.24s !important; }
+#shield-bar .segment:nth-child(5), #laser-bar .segment:nth-child(5) { animation-delay: 0.32s !important; }
+#shield-bar .segment:nth-child(6), #laser-bar .segment:nth-child(6) { animation-delay: 0.40s !important; }
+#shield-bar .segment:nth-child(7), #laser-bar .segment:nth-child(7) { animation-delay: 0.48s !important; }
+#shield-bar .segment:nth-child(8), #laser-bar .segment:nth-child(8) { animation-delay: 0.56s !important; }
+#shield-bar .segment:nth-child(9), #laser-bar .segment:nth-child(9) { animation-delay: 0.64s !important; }
+#shield-bar .segment:nth-child(10), #laser-bar .segment:nth-child(10) { animation-delay: 0.72s !important; }
+/* draining */
+#ship-status[data-shield="1"] #shield-bar .segment.active,
+#ship-status[data-laser="1"] #laser-bar .segment.active { opacity: 0.65; box-shadow: none; }
+#ship-status[data-shield="0"] #shield-bar .segment.active,
+#ship-status[data-laser="0"] #laser-bar .segment.active { opacity: 0.5; box-shadow: none; animation: power-drain 0.9s steps(2) infinite; }
+#ship-status[data-shield="0"] #shield-bar,
+#ship-status[data-laser="0"] #laser-bar { border-color: rgba(255,51,17,0.45); }
+/* no shield generator (the TIE/ln) */
+#ship-status[data-shield="none"] #shield-bar { opacity: 0.35; }
+
+@keyframes power-charge {
+    0%, 100% { filter: brightness(1); }
+    50%      { filter: brightness(1.6); }
+}
+@keyframes power-charge-hard {
+    0%, 100% { filter: brightness(1); }
+    50%      { filter: brightness(2.2) drop-shadow(0 0 3px currentColor); }
+}
+@keyframes power-drain {
+    0%   { opacity: 0.55; }
+    100% { opacity: 0.25; }
+}
+
+/* ── Threats (HUD/threatWarning.js) ──
+   Lights over the ship status: LOCK (amber, blinking) while an enemy tries
+   for a missile lock, MISSILE (red) with one homing on you, IN SIGHTS (red)
+   with an enemy's guns on you in range, ON TAIL (amber) with an enemy behind
+   you and after you; each threat marked on screen. */
+.threat-panel {
+    position: fixed;
+    left: 7.5%;
+    bottom: 262px;
+    z-index: 1000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    max-width: 420px;
+    pointer-events: none;
+    font-family: var(--font-mono);
+}
+.threat-light {
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 3px 8px;
+    color: #1f3a22;
+    background: rgba(4, 14, 5, 0.85);
+    border: 1px solid #13301a;
+}
+.threat-light.on.amber { color: #ffb000; border-color: #ffb000; box-shadow: 0 0 8px rgba(255,176,0,0.6); }
+.threat-light.on.red   { color: #ff3311; border-color: #ff3311; box-shadow: 0 0 10px rgba(255,51,17,0.7); }
+.threat-light.on.blink { animation: threat-blink 0.5s steps(2) infinite; }
+.threat-text {
+    flex-basis: 100%;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #ff6644;
+    text-shadow: 0 0 6px rgba(255,51,17,0.6);
+}
+.threat-text:empty { display: none; }
+@keyframes threat-blink {
+    0%   { opacity: 1; }
+    100% { opacity: 0.25; }
+}
+.threat-markers { position: fixed; inset: 0; pointer-events: none; z-index: 1390; }
+.threat-marker {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border: 2px solid #ff3311;
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(255,51,17,0.7);
+}
+.threat-marker.amber { border-color: #ffb000; box-shadow: 0 0 8px rgba(255,176,0,0.6); }
+.threat-marker.missile { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 0; transform: rotate(45deg); animation: threat-blink 0.35s steps(2) infinite; }
+/* off screen: an arrow at the edge, pointing the way to turn */
+.threat-marker.offscreen {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    width: 0;
+    height: 0;
+    margin: -9px 0 0 -9px;
+    border-left: 18px solid #ff3311;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    transform: rotate(var(--angle, 0rad));
+}
+.threat-marker.offscreen.amber { border-left-color: #ffb000; }

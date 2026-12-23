@@ -1,6 +1,13 @@
 import SettingsStore from "./SettingsStore.js";
 import { updateVolumes, playSound } from "../utils/Audio.js";
 import { useTuning } from "../HUD/flightTuner.js";
+import { setAllMissionsOpen } from "../campaignMenu/campaignProgress.js";
+import MissionBuilderScreen from "../missionBuilder/MissionBuilderScreen.js";
+
+// the DEVELOPER panel is hidden until the SETTINGS title is clicked this many
+// times, each within REVEAL_GAP of the last (and hidden again the same way)
+const REVEAL_CLICKS = 5;
+const REVEAL_GAP = 600;
 
 // short, punchy SFX sample used to preview the current sound-effects volume —
 // music doesn't need this since the already-playing track is its own live
@@ -17,7 +24,7 @@ export function buildScreen() {
     const container = document.getElementById('settings-screen');
     container.innerHTML = `
         <div class="menu">
-            <div class="menu-title">SETTINGS</div>
+            <div class="menu-title" id="settingsTitle">SETTINGS</div>
 
             <div class="settings-panels">
                 <div class="panel settings-panel" id="musicSettingsPanel">
@@ -44,22 +51,28 @@ export function buildScreen() {
                     </div>
                 </div>
 
-                <div class="panel settings-panel" id="flightSettingsPanel">
-                    <div class="panel-title">FLIGHT</div>
+                <div class="panel settings-panel settings-developer" id="developerSettingsPanel" data-enabled="true" hidden>
+                    <div class="panel-title">DEVELOPER</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">ALL MISSIONS OPEN</span>
+                        <button id="allMissionsOpenToggleBtn" class="settings-toggle-btn"></button>
+                    </div>
+                    <div class="settings-row settings-hint">EVERY BATTLE AND BUILT MISSION, IN ANY ORDER</div>
                     <div class="settings-row">
                         <span class="settings-row-label">FLIGHT TUNING</span>
                         <button id="flightTuningToggleBtn" class="settings-toggle-btn"></button>
                     </div>
                     <div class="settings-row settings-hint">F8 IN FLIGHT OPENS THE SLIDERS. OFF: STANDARD HANDLING</div>
-                </div>
-
-                <div class="panel settings-panel" id="briefingSettingsPanel" data-enabled="true">
-                    <div class="panel-title">BRIEFING</div>
                     <div class="settings-row">
-                        <span class="settings-row-label">LAYOUT</span>
+                        <span class="settings-row-label">BRIEFING LAYOUT</span>
                         <button id="briefingLayoutBtn" class="settings-toggle-btn"></button>
                     </div>
                     <div class="settings-row settings-hint">WIDE: ALL THE TEXT AT ONCE. CLASSIC: A BIGGER MAP</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">MISSION BUILDER</span>
+                        <button id="missionBuilderBtn" class="settings-toggle-btn">OPEN</button>
+                    </div>
+                    <div class="settings-row settings-hint">LAY OUT A MISSION AND SAVE IT AS A NEW ONE</div>
                 </div>
             </div>
 
@@ -84,6 +97,29 @@ export function buildScreen() {
         SettingsStore.setFlightTuning(nowEnabled);
         useTuning(nowEnabled);
         renderSettings();
+    });
+    document.getElementById('allMissionsOpenToggleBtn').addEventListener('click', () => {
+        const nowOpen = !SettingsStore.getSettings().allMissionsOpen;
+        SettingsStore.setAllMissionsOpen(nowOpen);
+        setAllMissionsOpen(nowOpen);
+        renderSettings();
+    });
+    let clicks = 0, lastClick = 0;
+    document.getElementById('settingsTitle').addEventListener('click', () => {
+        const now = Date.now();
+        clicks = now - lastClick < REVEAL_GAP ? clicks + 1 : 1;
+        lastClick = now;
+        if (clicks < REVEAL_CLICKS) return;
+        clicks = 0;
+        SettingsStore.setDeveloper(!SettingsStore.getSettings().developer);
+        renderSettings();
+    });
+    // the mission builder covers the settings; its BACK brings them back
+    document.getElementById('missionBuilderBtn').addEventListener('click', () => {
+        if (!MissionBuilderScreen.canOpen()) return;
+        document.getElementById('settings-screen').style.visibility = 'hidden';
+        MissionBuilderScreen.setHandlers({ back: () => { document.getElementById('settings-screen').style.visibility = 'visible'; } });
+        MissionBuilderScreen.open();
     });
     document.getElementById('briefingLayoutBtn').addEventListener('click', () => {
         SettingsStore.setBriefingLayout(SettingsStore.getSettings().briefingLayout === 'wide' ? 'classic' : 'wide');
@@ -115,6 +151,8 @@ export function renderSettings() {
     setToggle('musicToggleBtn', settings.musicEnabled);
     setToggle('sfxToggleBtn', settings.sfxEnabled);
     setToggle('flightTuningToggleBtn', settings.flightTuning);
+    setToggle('allMissionsOpenToggleBtn', settings.allMissionsOpen);
+    document.getElementById('developerSettingsPanel').hidden = !settings.developer;
 
     document.getElementById('briefingLayoutBtn').textContent = settings.briefingLayout === 'classic' ? 'CLASSIC' : 'WIDE';
 
@@ -125,7 +163,6 @@ export function renderSettings() {
 
     document.getElementById('musicSettingsPanel').setAttribute('data-enabled', settings.musicEnabled);
     document.getElementById('sfxSettingsPanel').setAttribute('data-enabled', settings.sfxEnabled);
-    document.getElementById('flightSettingsPanel').setAttribute('data-enabled', settings.flightTuning);
 }
 
 function setToggle(id, enabled) {

@@ -1,6 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import FiniteStateMachine from "./FiniteStateMachine.js";
-import NpcControls from "../controls/NpcControls.js";
+import NpcControls, { combatOf } from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
 import { noseOf } from "../controls/flight.js";
 import { stepSeconds } from "../data/handling.js";
@@ -143,7 +143,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     function canFire(ship) {
         if(!alive(ship) || ship.position.distanceTo(modelGroup.position) > FIRE_RANGE) return false;
         // bolts fired now would strike where it will be (gunnery.js)
-        if(!onTarget(modelGroup, ship, gunsight.motion(), boltSpeed, FIRE_RANGE)) return false;
+        if(!onTarget(modelGroup, ship, gunsight.motion(), boltSpeed, FIRE_RANGE, combatOf(modelGroup).aim)) return false;
         return clearLine(ship);
     }
 

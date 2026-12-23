@@ -5,11 +5,11 @@ import { element } from './support/page.mjs';
 import { THREE } from './support/world.mjs';
 import battles, { battleOfMission, missionSetting, BATTLE_COUNT } from '../webGL/js/campaignMenu/battles.js';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
-import { STATE, battleState, missionState, currentBattleIndex } from '../webGL/js/campaignMenu/campaignProgress.js';
+import { STATE, battleState, missionState, currentBattleIndex, setAllMissionsOpen } from '../webGL/js/campaignMenu/campaignProgress.js';
 import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
 import GalaxyFleet, { fleetSlots, sail, settle, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
 import { URLS, craft, fitModel, setModelLoader, addEngines, flickerEngines } from '../webGL/js/campaignMenu/backdropModels.js';
-import { buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS, createFerry, trainingRings, lightRings, createGunfire } from '../webGL/js/campaignMenu/battleScene.js';
+import { CAMERA, buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS, createFerry, trainingRings, lightRings, createGunfire } from '../webGL/js/campaignMenu/battleScene.js';
 
 // stand-in models: a long box per file, nose to +Z like most of the real ones
 let fetched = [];
@@ -41,8 +41,9 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     assert.equal(battles[1].title, 'AFTERMATH OF HOTH');
     // every playable mission is a mission that exists, and is switched on;
     // SceneManager knows a mission by "mission" in its key
-    const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key).map(mission => mission.key));
-    assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
+    const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key && !mission.comingSoon).map(mission => mission.key));
+    assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser',
+        'missionDestroyLulsla', 'missionRespondSOS', 'missionInterceptAttack']);
     // Counter-Attack is built but COMING SOON in the menu until it has been flown
     assert.equal(campaign.missionCounterAttack.active, true);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
@@ -53,6 +54,33 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     // the systems are spread out on the map, not on top of each other
     const positions = battles.map(systemPosition);
     positions.forEach((a, i) => positions.slice(i + 1).forEach(b => assert.ok(a.distanceTo(b) > 8)));
+});
+
+test("the DEVELOPER panel's ALL MISSIONS OPEN opens every battle and built mission, the coming-soon ones too; off, the rules are back", () => {
+    const b2 = battles.findIndex(battle => battle.id === 'B2');
+    const unbuilt = battles[b2].missions.findIndex(m => !m.key);
+    assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
+    setAllMissionsOpen(true);
+    try {
+        assert.equal(battleState(battles, b2, []), STATE.AVAILABLE);
+        assert.equal(missionState(battles, b2, 1, []), STATE.AVAILABLE);
+        assert.equal(missionState(battles, b2, unbuilt, []), STATE.COMING_SOON);
+    } finally { setAllMissionsOpen(false); }
+    assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
+});
+
+test('Battle 2 is COMING SOON for now (devOnly), it and its missions, even for a pilot who has done Battle 1 or flown its missions, until ALL MISSIONS OPEN', () => {
+    const b1 = battles.findIndex(battle => battle.id === 'B1');
+    const b2 = battles.findIndex(battle => battle.id === 'B2');
+    const veteran = [...ACADEMY, ...battles[b1].missions.map(mission => mission.key).filter(Boolean), 'missionRespondSOS'];
+    assert.equal(battleState(battles, b1, veteran), STATE.COMPLETED);
+    assert.equal(battleState(battles, b2, veteran), STATE.COMING_SOON);
+    assert.deepEqual(battles[b2].missions.map((mission, i) => missionState(battles, b2, i, veteran)), battles[b2].missions.map(() => STATE.COMING_SOON));
+    assert.equal(currentBattleIndex(battles, veteran), b1);
+    setAllMissionsOpen(true);
+    try {
+        assert.equal(missionState(battles, b2, 0, []), STATE.AVAILABLE);
+    } finally { setAllMissionsOpen(false); }
 });
 
 test('missions open in order, and a battle opens once the one before it is done', () => {
@@ -83,7 +111,8 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.equal(missionState(battles, 0, 0, []), STATE.AVAILABLE);
     assert.equal(missionState(battles, 0, 1, []), STATE.LOCKED);
     assert.equal(battleState(battles, 1, []), STATE.LOCKED);
-    battles.slice(2).forEach((battle, i) => assert.equal(battleState(battles, i + 2, []), STATE.COMING_SOON));
+    assert.equal(battleState(battles, 2, []), STATE.COMING_SOON);
+    battles.slice(3).forEach((battle, i) => assert.equal(battleState(battles, i + 3, []), STATE.COMING_SOON));
     assert.equal(battleState(battles, 1, ACADEMY.slice(0, 5)), STATE.LOCKED);
     assert.equal(battleState(battles, 1, ACADEMY), STATE.AVAILABLE);
     assert.equal(battleState(battles, 0, ACADEMY), STATE.COMPLETED);
@@ -94,16 +123,31 @@ test('missions open in order, and a battle opens once the one before it is done'
     // Red Alert follows Mission One; the battle is done with both, the missions made so far
     assert.equal(missionState(battles, 1, 1, ACADEMY), STATE.LOCKED);
     assert.equal(missionState(battles, 1, 1, [...ACADEMY, 'missionOne']), STATE.AVAILABLE);
-    // Counter-Attack follows Red Alert; Outpost D-34 Has Fallen is COMING SOON for
-    // now, so the battle is done with the three made so far
+    // Counter-Attack follows Red Alert, Outpost D-34 Has Fallen Counter-Attack
     assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne']), STATE.LOCKED);
     assert.equal(missionState(battles, 1, 2, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.AVAILABLE);
-    assert.equal(missionState(battles, 1, 3, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']), STATE.COMING_SOON);
+    const throughThree = [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack'];
+    assert.equal(missionState(battles, 1, 3, throughThree), STATE.AVAILABLE);
+    const throughFour = [...throughThree, 'missionOutpostFallen'];
+    // Mission 5 follows Counter-Attack (Mission 4, still COMING SOON, holds it
+    // back no longer), and Mission 6 follows Mission 5
+    assert.equal(missionState(battles, 1, 4, [...ACADEMY, 'missionOne', 'missionRedAlert']), STATE.LOCKED);
+    assert.equal(missionState(battles, 1, 4, throughThree), STATE.LOCKED);
+    assert.equal(missionState(battles, 1, 4, throughFour), STATE.AVAILABLE);
+    assert.equal(missionState(battles, 1, 5, throughFour), STATE.LOCKED);
+    assert.equal(missionState(battles, 1, 5, [...throughFour, 'missionAttackCruiser']), STATE.AVAILABLE);
+    const throughSix = [...throughFour, 'missionAttackCruiser', 'missionDestroyLulsla'];
     assert.equal(battleState(battles, 1, ['missionOne']), STATE.AVAILABLE);
-    assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert']), STATE.AVAILABLE);
-    assert.equal(battleState(battles, 1, ['missionOne', 'missionRedAlert', 'missionCounterAttack']), STATE.COMPLETED);
-    // and the campaign then opens on Battle 1, not back at the academy
-    assert.equal(currentBattleIndex(battles, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']), 1);
+    assert.equal(battleState(battles, 1, throughThree.slice(ACADEMY.length)), STATE.AVAILABLE);
+    assert.equal(battleState(battles, 1, throughSix.slice(ACADEMY.length)), STATE.COMPLETED);
+    // and that would open Battle 2, where the campaign then opens (Battle 2 is
+    // devOnly for now: the rule on a copy without that)
+    assert.equal(battleState(battles, 2, throughSix), STATE.COMING_SOON);
+    const unlocked = battles.map(battle => ({ ...battle, devOnly: false }));
+    assert.equal(battleState(unlocked, 2, throughSix), STATE.AVAILABLE);
+    assert.equal(missionState(unlocked, 2, 0, throughSix), STATE.AVAILABLE);
+    assert.equal(missionState(unlocked, 2, 1, throughSix), STATE.LOCKED);
+    assert.equal(currentBattleIndex(unlocked, throughSix), 2);
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {
@@ -176,9 +220,10 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     assert.equal(element('galaxyBattleState').textContent, 'AVAILABLE');
     assert.equal(element('campaignEnterBtn').disabled, false);
 
-    // the next battle isn't made yet
+    // the next battle waits for this one
     CampaignMenu.onKeyDown(39);
     assert.equal(element('galaxyBattleTitle').textContent, 'THE SEPAN CIVIL WAR');
+    // (devOnly for now: COMING SOON, not LOCKED)
     assert.equal(element('galaxyBattleState').textContent, 'COMING SOON');
     assert.equal(element('campaignEnterBtn').disabled, true);
     CampaignMenu.onKeyDown(13);
@@ -194,7 +239,7 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     assert.ok(rows[0].className.includes('state-available') && rows[0].className.includes('selected'));
     assert.ok(rows[1].className.includes('state-locked'));   // Red Alert, after Mission One
     assert.ok(rows[2].className.includes('state-locked'));   // Counter-Attack, after Red Alert
-    assert.ok(rows[3].className.includes('state-comingSoon'));   // Outpost D-34 Has Fallen, for now
+    assert.ok(rows[3].className.includes('state-locked'));   // Outpost D-34 Has Fallen, after Counter-Attack
     assert.equal(element('campaignJoinBtn').disabled, false);
     let named = null;
     element('campaignJoinBtn').setAttribute = (name, value) => { named = value; };
@@ -314,8 +359,19 @@ test('Battle 1\'s scene shows the picked mission: its own ships under the battle
     assert.ok(models(4).includes('GUN_BOAT') && models(5).includes('GUN_BOAT'));
     // the Rebel light cruisers (the original's CRL), the Lulsla among them
     assert.ok(models(4).includes('LIGHT_CRUISER') && models(5).includes('LIGHT_CRUISER'));
+    // Battle 2's after the first: Youst under the raid, the refugees' Glas, the
+    // two frigates of the rendezvous, the escort carrier; all under Sepan's sky
+    const b2 = battles[2];
+    const b2models = i => missionSetting(b2, i).ships.map(ship => ship.model);
+    assert.equal(missionSetting(b2, 0), b2.setting);
+    assert.ok(b2models(1).includes('PLATFORM') && b2models(1).includes('TIE_BOMBER'));
+    assert.ok(b2models(2).includes('PATROL_CRAFT') && b2models(2).includes('TIE_INTERCEPTOR'));
+    assert.equal(b2models(3).filter(model => model === 'FRIGATE').length, 2);
+    assert.ok(b2models(3).includes('GUN_BOAT'));
+    assert.ok(b2models(4).includes('ESCORT_CARRIER') && b2models(4).includes('TIE_ADVANCED'));
+    b2.missions.forEach((mission, i) => assert.equal(missionSetting(b2, i).planet, b2.setting.planet));
     // a battle without missions of its own shows its setting for any of them
-    assert.equal(missionSetting(battles[2], 3), battles[2].setting);
+    assert.equal(missionSetting(battles[3], 2), battles[3].setting);
 });
 
 // a parked ship's box, as shares of its length (measured from the models:
@@ -324,6 +380,7 @@ const BOX_SHARE = {
     ISD: [0.656, 0.297, 1], FRIGATE: [0.243, 0.557, 1], LIGHT_CRUISER: [0.446, 0.217, 1],
     CORVETTE: [0.323, 0.216, 1], PLATFORM: [1, 0.418, 0.932], SHUTTLE: [0.726, 1, 0.844],
     // (the X-wing with its S-foils open)
+    VSD: [0.608, 0.343, 1], MOD_CORVETTE: [0.422, 0.267, 1], PATROL_CRAFT: [0.51, 0.304, 1], ESCORT_CARRIER: [0.41, 0.33, 1], ASSAULT_TRANSPORT: [0.308, 0.201, 1],
     X_WING: [0.906, 0.4, 1], Y_WING: [0.49, 0.143, 1], TRANSPORT: [0.307, 0.202, 1], FREIGHTER: [0.638, 0.287, 1], LITE_FREIGHTER: [1, 0.283, 0.624],
 };
 
@@ -358,6 +415,32 @@ test('in the missions\' own scenes, no patrol flies through a ship on station (i
             });
         });
     }
+});
+
+test("Battle 2's scenes: no patrol turns tight where it can be seen, and none flies into Sepan", () => {
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 1, 5000);
+    camera.position.copy(CAMERA.position);
+    camera.lookAt(CAMERA.target);
+    camera.updateMatrixWorld();
+    const seen = point => { const p = point.clone().project(camera); return Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1 && p.z < 1; };
+    const b2 = battles.find(battle => battle.id === 'B2');
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    b2.missions.forEach((mission, i) => {
+        const { ships, planet } = missionSetting(b2, i);
+        ships.filter(ship => ship.behaviour === 'patrol').forEach(entry => {
+            const route = patrolRoute(entry);
+            const steps = 2000;
+            for (let k = 0; k < steps; k++) {
+                [a, b, c].forEach((point, j) => patrolPoint(route, (k + j) / steps, point));
+                const turn = b.clone().sub(a).normalize().angleTo(c.clone().sub(b).normalize());
+                const radius = turn > 1e-9 ? b.distanceTo(a) / turn : Infinity;
+                // (a wide turn round, a radius of 25 or more; a tight one only behind the camera)
+                assert.ok(radius >= 25 || !seen(b), `${mission.title}: a ${entry.model} turns at radius ${radius.toFixed(1)} at ${b.toArray().map(Math.round)}`);
+                const above = b.distanceTo(new THREE.Vector3(...planet.at)) - planet.radius;
+                assert.ok(above >= 30, `${mission.title}: a ${entry.model} ${above.toFixed(0)} from Sepan`);
+            }
+        });
+    });
 });
 
 test('patrols fly a V round their route, out and back, nose first, banked into the turns', () => {

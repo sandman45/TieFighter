@@ -14,7 +14,9 @@ module.exports = defineConfig({
         command: 'node main.js',
         cwd: 'server/src',
         url: `http://localhost:${PORT}/`,
-        env: { WEB_SERVER: String(PORT) },
+        // MISSION_FILES off whatever server/src/.env says: the mission builder's
+        // tests save in the browser, never into webGL/missions
+        env: { WEB_SERVER: String(PORT), MISSION_FILES: '0' },
         reuseExistingServer: !process.env.CI,
         timeout: 15000
     },

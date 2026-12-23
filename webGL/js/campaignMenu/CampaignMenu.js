@@ -2,10 +2,14 @@ import battles, { BATTLE_COUNT } from "./battles.js";
 import { STATE, battleState, missionState, currentBattleIndex } from "./campaignProgress.js";
 import PilotStore from "../pilot/PilotStore.js";
 import GalaxyMap from "./galaxyMap.js";
+import customMissions from "../missionBuilder/customMissions.js";
+import { CRAFT_NAMES } from "../missionBriefing/craftRoster.js";
 
-// The campaign screen (#campaign-menu), in two modes over the galaxy map:
+// The campaign screen (#campaign-menu), in three modes over the galaxy map:
 //   galaxy: pick a battle (its system on the map, ◄ ► or the arrow keys)
 //   battle: the battle's missions, in order; BRIEFING ► opens the one picked
+//   custom: the missions made in the mission builder (customMissions.js),
+//           always open, apart from the campaign and the service record
 // BRIEFING ► is #campaignJoinBtn, a .sub-menu-item named after the mission's
 // campaign.js key: main.js's onSubMenuItemClick takes it to the briefing.
 
@@ -80,7 +84,48 @@ function backToGalaxy() {
     render();
 }
 
+// the mission builder's missions, any of them open
+function enterCustom() {
+    mode = 'custom';
+    missionIndex = 0;
+    if (map) map.showBattle(-1);
+    render();
+}
+
+function renderCustom() {
+    const missions = customMissions.list();
+    $('campaign-menu').dataset.mode = mode;
+    $('campaignBattleLabel').textContent = 'CUSTOM MISSIONS';
+    $('galaxyPanel').style.display = 'none';
+    $('battlePanel').style.display = '';
+    ['campaignMainMenuBtn', 'campaignBrowseRow', 'campaignEnterBtn', 'campaignCustomBtn'].forEach(id => { $(id).style.display = 'none'; });
+    $('campaignBackBtn').style.display = '';
+    $('campaignJoinBtn').style.display = '';
+    $('battlePanelTitle').textContent = 'CUSTOM MISSIONS';
+    $('battlePanelSummary').textContent = 'Made in the mission builder (Settings · Developer). They don\'t count toward the campaign or your service record.';
+    missionIndex = Math.max(0, Math.min(missions.length - 1, missionIndex));
+    const list = $('campaignMissionList');
+    list.innerHTML = '';
+    missions.forEach(({ title, mission, repo }, index) => {
+        const row = document.createElement('div');
+        const flown = (mission.player && mission.player.name) || '';
+        row.className = `campaign-mission-row state-available${index === missionIndex ? ' selected' : ''}`;
+        row.innerHTML = `
+            <span class="campaign-mission-number">${index + 1}</span>
+            <span class="campaign-mission-name">${escapeHtml(title)}</span>
+            <span class="campaign-mission-craft">${escapeHtml(CRAFT_NAMES[flown] || flown)}</span>
+            <span class="campaign-state state-available">${repo ? 'SHIPPED' : 'THIS BROWSER'}</span>`;
+        row.addEventListener('click', () => { missionIndex = index; render(); });
+        row.addEventListener('dblclick', () => $('campaignJoinBtn').click());
+        list.appendChild(row);
+    });
+    const join = $('campaignJoinBtn');
+    join.disabled = !missions.length;
+    join.setAttribute('name', missions.length ? missions[missionIndex].key : 'none');
+}
+
 function render() {
+    if (mode === 'custom') return renderCustom();
     const battle = battles[battleIndex];
     const state = battleStates()[battleIndex];
     const galaxy = mode === 'galaxy';
@@ -94,6 +139,7 @@ function render() {
     $('campaignBrowseRow').style.display = galaxy ? '' : 'none';
     $('campaignEnterBtn').style.display = galaxy ? '' : 'none';
     $('campaignJoinBtn').style.display = galaxy ? 'none' : '';
+    $('campaignCustomBtn').style.display = galaxy && customMissions.list().length ? '' : 'none';
 
     if (galaxy) {
         $('galaxyBattleNumber').textContent = battle.prologue ? 'PROLOGUE · FLIGHT TRAINING' : `BATTLE ${battle.number} OF ${BATTLE_COUNT}`;
@@ -132,7 +178,7 @@ function render() {
     const mission = battle.missions[missionIndex];
     const join = $('campaignJoinBtn');
     join.disabled = !OPEN.includes(states[missionIndex]);
-    join.setAttribute('name', mission.key || 'none');
+    join.setAttribute('name', (join.disabled ? null : mission.key) || 'none');
 }
 
 function wire() {
@@ -142,6 +188,7 @@ function wire() {
     $('campaignNextBtn').addEventListener('click', () => selectBattle(battleIndex + 1));
     $('campaignEnterBtn').addEventListener('click', () => enterBattle());
     $('campaignBackBtn').addEventListener('click', backToGalaxy);
+    $('campaignCustomBtn').addEventListener('click', enterCustom);
 }
 
 function show() {
@@ -161,6 +208,14 @@ function open() {
     battleIndex = currentBattleIndex(battles, completed());
     show();
     selectBattle(battleIndex);
+}
+
+// straight to the custom missions (back from one's briefing or debrief)
+function openCustom(key) {
+    show();
+    const index = customMissions.list().findIndex(entry => entry.key === key);
+    enterCustom();
+    if (index >= 0) { missionIndex = index; render(); }
 }
 
 // straight to a battle's missions (back from a briefing or a debrief)
@@ -186,6 +241,11 @@ function onKeyDown(keyCode) {
         if (keyCode === KEY.LEFT) selectBattle(battleIndex - 1);
         if (keyCode === KEY.RIGHT) selectBattle(battleIndex + 1);
         if (keyCode === KEY.ENTER) enterBattle();
+    } else if (mode === 'custom') {
+        if (keyCode === KEY.UP) { missionIndex = Math.max(0, missionIndex - 1); render(); }
+        if (keyCode === KEY.DOWN) { missionIndex += 1; render(); }
+        if (keyCode === KEY.BACKSPACE) backToGalaxy();
+        if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
     } else {
         if (keyCode === KEY.UP) selectMission(missionIndex - 1);
         if (keyCode === KEY.DOWN) selectMission(missionIndex + 1);
@@ -197,6 +257,7 @@ function onKeyDown(keyCode) {
 export default {
     open,
     openBattle,
+    openCustom,
     close,
     isOpen,
     onKeyDown,

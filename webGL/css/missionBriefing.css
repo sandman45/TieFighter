@@ -529,3 +529,58 @@
 }
 .debrief-stats-panel::-webkit-scrollbar { width: 4px; }
 .debrief-stats-panel::-webkit-scrollbar-thumb { background: var(--green-dim); }
+
+/* ── DEBRIEF MISSION STATISTICS (missionBriefing/missionStatsView.js) ── */
+#mission-debrief .main-content {
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding: 12px 0;
+}
+/* (the panels keep their height, so the page scrolls rather than clipping them) */
+#mission-debrief .main-content > * { flex-shrink: 0; }
+#mission-debrief .debrief-panel { max-width: 760px; flex: none; }
+#mission-debrief .debrief-stats-panel { max-width: 760px; }
+.debrief-mission-stats { padding: 0 16px 14px; font-family: var(--font-mono); }
+.debrief-mission-stats:empty { display: none; }
+.mstat-summary .stat-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+}
+.mstat-summary .stat-label { color: var(--text-dim); letter-spacing: 2px; }
+.mstat-summary .stat-value { color: var(--green); text-align: right; }
+.mstat-summary .mstat-bad .stat-value { color: #ff6644; }
+.mstat-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; table-layout: fixed; }
+/* (the same columns in every table) */
+.mstat-table th:nth-child(1) { width: 24%; }
+.mstat-table th:nth-child(2) { width: 27%; }
+.mstat-table th:nth-child(3), .mstat-table th:nth-child(4) { width: 9%; }
+.mstat-table th {
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: normal;
+    letter-spacing: 2px;
+    font-size: 11px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border-bright);
+}
+.mstat-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: top; color: #9fe0a0; }
+.mstat-table .mstat-num { text-align: right; width: 54px; }
+.mstat-table tr.mstat-hostile td:first-child { color: #ff6644; }
+.mstat-table tr.mstat-friendly td:first-child { color: var(--green); }
+.mstat-table tr.mstat-neutral td:first-child { color: #66aaff; }
+.mstat-table tr.mstat-you td { color: #ffcc66; }
+.mstat-table tr.mstat-lost td:last-child { color: var(--text-dim); }
+.mstat-victims { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.mstat-all { margin-top: 12px; }
+.mstat-all summary {
+    cursor: pointer;
+    color: var(--amber);
+    letter-spacing: 3px;
+    font-size: 13px;
+    padding: 6px 0;
+}
+.mstat-side { margin: 10px 0 2px; color: var(--text-dim); letter-spacing: 3px; font-size: 11px; }

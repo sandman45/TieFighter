@@ -4,14 +4,25 @@ import events from "../../eventBus/events.js";
 import { perSecond } from "../../data/handling.js";
 import { faceToward } from "../../sceneSubjects/Hyperspace.js";
 import { boxOf } from "../../utils/shipBox.js";
+import { hasHyperdrive } from "../../data/shipStats.js";
+import { MOTHERSHIPS, LAUNCH_DROP } from "../../ai/dockHome.js";
 
 // Ships that join a mission part way through, as the original's flight groups
 // do: a ship config's `arrival` is a trigger (missionTriggers.js), and the
 // ship waits out of the battle (hidden, arrived false) until it is met, then
 // comes out of hyperspace at its position, flying toward `arrival.toward`
 // (a designation or an [x, y, z] point; the middle of the map if left out).
-// Ships the same trigger brings in come a moment apart.
+// Ships the same trigger brings in come a moment apart. With `appear: true`
+// it is simply there, no jump (mines a transport has laid).
 const STAGGER = 0.35;   // seconds between the ships of one trigger
+// A craft with no hyperdrive (the TIEs) can't jump in: it launches from a
+// mothership of its side instead, out from under the hull (the hangar), already
+// headed for `toward`. The mothership is the player's dock ship if that is its
+// side (dockRank), else the nearest Star Destroyer (ISD or VSD), frigate or
+// escort carrier of its side; with
+// none there it jumps in after all.
+// (the hangar, LAUNCH_DROP below the hull's box, is where they dock again: ai/dockHome.js)
+const LAUNCH_GAP = 14;   // between craft launched together
 
 export default ({ ships, configs, triggers, hyperspace, scene }) => {
     const waiting = [];
@@ -33,6 +44,19 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
         return new THREE.Vector3(0, ship.position.y, 0);
     }
 
+    function mothershipFor(ship) {
+        if (!scene) return null;
+        const ours = scene.children.filter(other => other !== ship && other.faction === ship.faction
+            && other.hull > 0 && other.arrived !== false && !other.jumping);
+        const docks = ours.filter(other => other.dockRank !== undefined).sort((a, b) => a.dockRank - b.dockRank);
+        if (docks.length) return docks[0];
+        let nearest = null;
+        ours.filter(other => MOTHERSHIPS.includes(other.name)).forEach(other => {
+            if (!nearest || other.position.distanceTo(ship.position) < nearest.position.distanceTo(ship.position)) nearest = other;
+        });
+        return nearest;
+    }
+
     function bringIn({ ship, config }, index) {
         if (!(ship.hull > 0)) return;
         // near: { target, distance } comes out that far from a craft that
@@ -44,6 +68,30 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
             const centre = boxOf(other).getCenter(new THREE.Vector3());
             const away = ship.position.clone().sub(centre).setLength(near.distance || 400);
             ship.position.copy(centre).add(away);
+        }
+        // (arrival.from: launched from that carrier, while it is in the battle)
+        const named = config.arrival.from && scene && scene.children.find(other => other.designation === config.arrival.from
+            && other.faction === ship.faction && other.hull > 0 && other.arrived !== false && !other.jumping);
+        const mother = named || (!config.arrival.near && !hasHyperdrive(ship.name) && mothershipFor(ship));
+        if (mother) {
+            const box = boxOf(mother);
+            const centre = box.getCenter(new THREE.Vector3());
+            const side = index % 2 ? -1 : 1;
+            const sideways = new THREE.Vector3(1, 0, 0).applyQuaternion(mother.quaternion).setY(0).normalize();
+            ship.position.copy(centre).setY(box.min.y - LAUNCH_DROP)
+                .addScaledVector(sideways, side * Math.ceil(index / 2) * LAUNCH_GAP);
+            faceToward(ship, pointOf(config.arrival.toward, ship));
+            ship.visible = true;
+            ship.arrived = true;
+            ship.launchedFrom = mother.designation;
+            EventBus.post(events.SHIP_ARRIVED, { designation: ship.designation, name: ship.name, faction: ship.faction, launchedFrom: mother.designation });
+            return;
+        }
+        if (config.arrival.appear) {
+            ship.visible = true;
+            ship.arrived = true;
+            EventBus.post(events.SHIP_ARRIVED, { designation: ship.designation, name: ship.name, faction: ship.faction });
+            return;
         }
         faceToward(ship, pointOf(config.arrival.toward, ship));
         // fighters keep flying when they come out; big ships brake to their cruise
@@ -61,5 +109,13 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
         });
     }
 
-    return { update, waiting: () => waiting.map(({ ship }) => ship.designation) };
+    // called off before it came (MissionWithdrawals): true if it was waiting
+    function cancel(designation) {
+        const index = waiting.findIndex(({ ship }) => ship.designation === designation);
+        if (index < 0) return false;
+        waiting.splice(index, 1);
+        return true;
+    }
+
+    return { update, cancel, waiting: () => waiting.map(({ ship }) => ship.designation) };
 };

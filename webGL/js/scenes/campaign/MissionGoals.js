@@ -8,6 +8,8 @@
 //   destroy: [designations]         all destroyed (by anyone)
 //   inspect: [designations]         all identified
 //   captured: [designations]        all boarded and taken (SHIP_CAPTURED)
+//   disable: [designations]         all disabled (SHIP_DISABLED; a craft
+//                                   captured since counts)
 //   survive: [designations]         none destroyed
 //   killedByPlayer: [designations]  all destroyed by the player's own fire
 //   within: seconds                 the primary objectives met within this time
@@ -24,9 +26,16 @@ import { logMessage } from "../../HUD/hud.js";
 // EventBus has no unsubscribe: only the latest run's subscriptions act
 let latestRunId = 0;
 let latest = null;
+let latestStatus = null;
+
+// the latest mission's secondary and bonus goals as they stand, for the
+// pause menu: [{ kind, text, state: met | holding | failed | open, note }]
+export function goalStatus() {
+    return latestStatus ? latestStatus() : [];
+}
 
 const all = (list, set) => (list || []).every(name => set.has(name));
-const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured'];   // can't come undone once met
+const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured', 'disable'];   // can't come undone once met
 
 export default ({ config = {}, playerUserId }) => {
     const runId = ++latestRunId;
@@ -37,6 +46,7 @@ export default ({ config = {}, playerUserId }) => {
     const destroyed = new Set();
     const identified = new Set();
     const captured = new Set();
+    const disabled = new Set();
     const playerKills = new Set();
     const stats = { laserShots: 0, laserHits: 0, warheadsFired: 0, warheadsHit: 0 };
     let damaged = false;
@@ -51,6 +61,7 @@ export default ({ config = {}, playerUserId }) => {
         if (!all(goal.destroy, destroyed)) return false;
         if (!all(goal.inspect, identified)) return false;
         if (!all(goal.captured, captured)) return false;
+        if (!(goal.disable || []).every(name => disabled.has(name) || captured.has(name))) return false;
         if (!all(goal.killedByPlayer, playerKills)) return false;
         if ((goal.survive || []).some(name => destroyed.has(name))) return false;
         if (goal.within !== undefined && !(metAfter !== null && metAfter <= goal.within)) return false;
@@ -100,11 +111,43 @@ export default ({ config = {}, playerUserId }) => {
         captured.add(designation);
         report(true);
     });
+    EventBus.subscribe(events.SHIP_DISABLED, ({ designation } = {}) => {
+        if (!mine() || !designation) return;
+        disabled.add(designation);
+        report(true);
+    });
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
         if (!mine() || metAfter !== null) return;
         metAfter = startedAt === null ? 0 : now - startedAt;
         report(false);
     });
+
+    // a goal as it stands now, for the pause menu: met (for good), holding
+    // (met so far, can still be lost), failed (can't be met any more) or open
+    function stateOf(goal) {
+        const gone = name => destroyed.has(name);
+        const elapsed = startedAt === null ? 0 : now - startedAt;
+        if((goal.survive || []).some(gone)) return 'failed';
+        if(goal.noDamage && damaged) return 'failed';
+        if((goal.killedByPlayer || []).some(name => gone(name) && !playerKills.has(name))) return 'failed';
+        if((goal.inspect || []).some(name => gone(name) && !identified.has(name))) return 'failed';
+        if((goal.captured || []).some(name => gone(name) && !captured.has(name))) return 'failed';
+        if((goal.disable || []).some(name => gone(name) && !disabled.has(name) && !captured.has(name))) return 'failed';
+        if(goal.within !== undefined && (metAfter === null ? elapsed > goal.within : metAfter > goal.within)) return 'failed';
+        if(!isMet(goal)) return 'open';
+        return Object.keys(goal).every(k => SETTLED.includes(k) || ['text', 'kind', 'within'].includes(k)) ? 'met' : 'holding';
+    }
+
+    function status() {
+        const percent = (hits, shots) => (shots ? `${Math.round(100 * hits / shots)}%` : '--');
+        return goals.map(goal => ({
+            kind: goal.kind,
+            text: goal.text,
+            state: stateOf(goal),
+            note: goal.accuracy !== undefined ? `NOW ${percent(stats.laserHits, stats.laserShots)}`
+                : goal.warheadAccuracy !== undefined ? `NOW ${percent(stats.warheadsHit, stats.warheadsFired)}` : '',
+        }));
+    }
 
     function judge() {
         const of = kind => {
@@ -120,6 +163,7 @@ export default ({ config = {}, playerUserId }) => {
     }
 
     latest = judge;
+    latestStatus = status;
 
     return {
         name: 'MISSION_GOALS',

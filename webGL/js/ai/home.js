@@ -7,7 +7,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { findPlayer } from './shipContact.js';
 import { boxOf } from '../utils/shipBox.js';
-import { sizeClass } from '../data/shipStats.js';
+import { sizeClass, isStarDestroyer } from '../data/shipStats.js';
 
 const STATION_GAP = 60;   // this far out from the hull's box
 const STATION_RISE = 25;  // every other one this far above, the rest below
@@ -21,7 +21,7 @@ export function homeShip(scene, ship) {
     const docks = ours.filter(other => other.dockRank !== undefined).sort((a, b) => a.dockRank - b.dockRank);
     if(docks.length) return docks[0];
     let nearest = null;
-    ours.filter(other => other.name === 'ISD').forEach(isd => {
+    ours.filter(other => isStarDestroyer(other.name)).forEach(isd => {
         if(!nearest || isd.position.distanceTo(ship.position) < nearest.position.distanceTo(ship.position)) nearest = isd;
     });
     return nearest;

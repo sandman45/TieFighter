@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
+import { standing } from "../data/sides.js";
 
 const SEGMENT_COUNT = 10;
 // a fall smaller than this is power draining away, not a hit (the weakest hit,
@@ -38,15 +39,47 @@ export function updateBar(barId, current, max, flash = true) {
     });
 }
 
+// The power settings (F9 / F10, controls/PowerSystem.js) on the ship status:
+// each bar's label gets its rate (▲▲ recharging hard at 4, ▲ at 3, ■ holding
+// at 2, ▼ draining at 1, ▼▼ at 0) and the panel's data-laser / data-shield
+// make the bar glow and pulse as it charges, dim and flicker as it drains
+// (hud.css); ENG is the top speed the settings give, the original's
+// 1 + (6 - lasers - shields - beam) / 8.
+const RATES = ['▼▼', '▼', '■', '▲', '▲▲'];
+export function powerRate(setting) {
+    return setting === null || setting === undefined ? '' : RATES[Math.max(0, Math.min(4, setting))];
+}
+export function showPowerRates({ laser, shield, engine } = {}) {
+    const panel = document.getElementById('ship-status');
+    if(panel && panel.dataset) {
+        panel.dataset.laser = laser;
+        panel.dataset.shield = shield === null || shield === undefined ? 'none' : shield;
+    }
+    const set = (id, text) => { const el = document.getElementById(id); if(el) el.textContent = text; };
+    set('laser-rate', powerRate(laser));
+    set('shield-rate', powerRate(shield));
+    if(engine !== undefined) set('engine-power-readout', `${Math.round(engine * 100)}%`);
+}
+
 let toastTimeout = null;
 
 // what the pilot docks at to end the mission (a mission's objectives.dockName)
 let dockShip = 'ISD VICTORIOUS';
 export function setDockName(name) { dockShip = name || 'ISD VICTORIOUS'; }
 export const dockName = () => dockShip;
+// a mission that ends with a jump home rather than docking (objectives.hyperspaceHome)
+let homeByHyperspace = false;
+export function setHyperspaceHome(on) { homeByHyperspace = !!on; }
+// what the pilot is told to do to end the mission
+export const returnOrder = () => (homeByHyperspace ? 'HYPERSPACE HOME' : `RETURN TO ${dockShip} AND DOCK`);
 const MAX_LOG_ENTRIES = 20;
 
+// others that keep the comms log too (the watch view's)
+const logListeners = [];
+export function onLogMessage(listener) { logListeners.push(listener); }
+
 export function logMessage(message) {
+    logListeners.forEach(listener => listener(message));
     const entriesEl = document.getElementById('message-log-entries');
     if(!entriesEl) return;
 
@@ -78,14 +111,29 @@ export function showToast(message, durationMs = 8000) {
 }
 
 let subscribed = false;
+// the player's craft, so a kill of theirs reads BY YOU (none while watching:
+// the player is then an observer)
+let playerDesignation = null;
+
+// who destroyed a craft, for the log: " BY RED 2", " BY YOU", or a collision
+export function killerText({ killer, crashed } = {}, you = playerDesignation) {
+    if(killer) return ` BY ${killer === you ? 'YOU' : String(killer).replace(/_/g, ' ')}`;
+    return crashed ? ' IN A COLLISION' : '';
+}
 
 export function initHUD(playerConfig) {
+    playerDesignation = playerConfig.observer ? null : playerConfig.designation;
     const entriesEl = document.getElementById('message-log-entries');
     if(entriesEl) entriesEl.innerHTML = '';
 
     updateBar('shield-bar', playerConfig.shields, playerConfig.shields, false);
     updateBar('hull-bar', playerConfig.hull, playerConfig.hull, false);
     updateBar('laser-bar', 1, 1, false);
+    // (no threats until a mission's threat warning shows them: HUD/threatWarning.js)
+    const threats = document.getElementById('threat-panel');
+    if(threats) threats.style.display = 'none';
+    const markers = document.getElementById('threat-markers');
+    if(markers) markers.innerHTML = '';
 
     // this runs for every mission, and EventBus has no unsubscribe: listening
     // again would do all of the below once more per mission played
@@ -94,7 +142,7 @@ export function initHUD(playerConfig) {
 
     // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-        logMessage(`OBJECTIVES COMPLETE — RETURN TO ${dockShip} AND DOCK`);
+        logMessage(`OBJECTIVES COMPLETE — ${returnOrder()}`);
     });
 
     EventBus.subscribe(events.PLAYER_DAMAGED, ({ shields, maxShields, hull, maxHull }) => {
@@ -110,7 +158,7 @@ export function initHUD(playerConfig) {
     EventBus.subscribe(events.WARHEADS_CHANGED, ({ count, type } = {}) => {
         const el = document.getElementById('warhead-readout');
         if(!el) return;
-        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP' };
+        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP', HEAVY_ROCKET: 'ROCKET' };
         el.textContent = type ? `${short[type] || type} ${count}` : 'NONE';
     });
 
@@ -122,10 +170,19 @@ export function initHUD(playerConfig) {
         showToast(text);
     });
 
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {
-        const label = designation || name || userId || 'UNKNOWN CONTACT';
-        const side = faction === 'REBELLION' ? 'ENEMY' : 'FRIENDLY';
-        logMessage(`${side} SHIP DESTROYED — ${label}`);
+    // the player flies for the Empire: whoever is at war with it is the enemy
+    // (sides.js), anyone else neutral
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction, killer, crashed } = {}) => {
+        const label = String(designation || name || userId || 'UNKNOWN CONTACT').replace(/_/g, ' ');
+        const side = { friendly: 'FRIENDLY', hostile: 'ENEMY', neutral: 'NEUTRAL' }[standing(faction)];
+        logMessage(`${side} SHIP DESTROYED — ${label}${killerText({ killer, crashed })}`);
+    });
+
+    // a fighter of ours home aboard its carrier (ai/dockHome.js; an enemy's
+    // is MissionObjectives' ENEMY RETREATED)
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation, faction, docked } = {}) => {
+        if(!docked || standing(faction) === 'hostile') return;
+        logMessage(`${String(designation).replace(/_/g, ' ')} DOCKED WITH ${String(docked).replace(/_/g, ' ')}`);
     });
 
     // applies the identified look (cargo readout + hostile/neutral/friendly name
@@ -135,14 +192,14 @@ export function initHUD(playerConfig) {
         const cargoEl = document.getElementById('target-cargo-readout');
         if(cargoEl) cargoEl.textContent = (cargo || 'None').toUpperCase();
 
-        nameEl.classList.remove('hostile', 'friendly', 'neutral');
-        if(faction === 'REBELLION') {
-            nameEl.classList.add('hostile');
-        } else if(faction === 'NEUTRAL') {
-            nameEl.classList.add('neutral');
-        } else {
-            nameEl.classList.add('friendly');
-        }
+        sideClass(nameEl, faction);
+    }
+
+    // hostile / friendly / neutral, and a battle's own sides in their CMD colour
+    function sideClass(nameEl, faction) {
+        nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
+        nameEl.classList.add(standing(faction));
+        if(faction === 'DIMOK' || faction === 'RIPOBLUS') nameEl.classList.add(`side-${faction.toLowerCase()}`);
     }
 
     // userId is now destructured from the event payload
@@ -156,7 +213,7 @@ export function initHUD(playerConfig) {
             if(label && identified) {
                 applyIdentification(nameEl, faction, cargo);
             } else {
-                nameEl.classList.remove('hostile', 'friendly', 'neutral');
+                nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
                 const cargoEl = document.getElementById('target-cargo-readout');
                 if(cargoEl) cargoEl.textContent = label ? 'UNKNOWN' : '--';
             }
@@ -188,8 +245,7 @@ export function initHUD(playerConfig) {
         logMessage(`${designation || 'CONTACT'} CAPTURED`);
         const nameEl = document.getElementById('target-name');
         if(nameEl && isCurrentTarget(designation, designation)) {
-            nameEl.classList.remove('hostile', 'friendly', 'neutral');
-            nameEl.classList.add(faction === 'REBELLION' ? 'hostile' : 'friendly');
+            sideClass(nameEl, faction);
         }
     });
 

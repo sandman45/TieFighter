@@ -10,12 +10,12 @@ const PLACED = 50;       // units in one step: put there, not flown, so not smoo
 export function createStepper() {
     let owed = 0;
     return {
-        // how many steps to run now
-        steps(frameSeconds, stepSeconds) {
+        // how many steps to run now (at most max: more when the game runs fast)
+        steps(frameSeconds, stepSeconds, max = MAX_STEPS) {
             owed += frameSeconds;
             const due = Math.floor(owed / stepSeconds + 1e-9);
             owed = Math.max(0, owed - due * stepSeconds);
-            return Math.min(due, MAX_STEPS);
+            return Math.min(due, max);
         },
         // how far the picture is from the last step but one to the last
         share: stepSeconds => Math.min(1, owed / stepSeconds),

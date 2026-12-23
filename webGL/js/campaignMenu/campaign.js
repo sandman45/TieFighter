@@ -1,6 +1,8 @@
 import { withShipStats, applyShipStats } from "../data/shipStats.js";
+import { applyBattleRanks } from "./enemyRanks.js";
 import academy from "./academy.js";
 import battle1, { HOTH } from "./battle1.js";
+import battle2 from "./battle2.js";
 
 const campaign = {
     missionOne: {
@@ -368,6 +370,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -385,6 +388,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -402,6 +406,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -434,6 +439,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "OFFICER",   // the flight's leader (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {
@@ -451,6 +457,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {
@@ -468,6 +475,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {
@@ -482,10 +490,14 @@ const campaign = {
 Object.assign(campaign, academy);
 // the rest of Battle 1 (battle1.js)
 Object.assign(campaign, battle1);
+// Battle 2, the Sepan Civil War (battle2.js)
+Object.assign(campaign, battle2);
 
 // fill in each ship's hull, shields, top speed and agility from the per-craft
 // table wherever a mission entry leaves them out
-Object.values(campaign).forEach((mission) => {
+Object.entries(campaign).forEach(([key, mission]) => {
+    // its enemy pilots' ranks, by the battle (enemyRanks.js)
+    applyBattleRanks(key, mission);
     withShipStats(mission.player);
     applyShipStats(mission.imperials);
     applyShipStats(mission.rebels);

@@ -1,5 +1,10 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { flyToward } from './pilot.js';
+import { handling } from '../data/handling.js';
+import { combatFor } from '../data/pilotSkill.js';
+
+// a computer pilot's fighting by its skill (pilotSkill.js#combatFor)
+export const combatOf = mesh => combatFor(typeof mesh.skill === 'number' ? mesh.skill : handling.enemySkill);
 
 export default (scene, gameObjMesh, config, command, direction, collisionManager, audio, laser, target) => {
     let collision = false;
@@ -148,7 +153,7 @@ function lookAtTarget(mesh, target, config) {
 function fireWeapon(mesh, config, laser) {
     if(!config.weapons.firing){
         config.weapons.firing = true;
-        laser.fire(mesh, 2, mesh.faction);
+        laser.fire(mesh, 2, mesh.faction, { spread: combatOf(mesh).spread });
         config.weapons.firing = false;
     }
 }
@@ -170,7 +175,8 @@ function burstFire(mesh, config, laser, canFireNow) {
     const now = Date.now();
 
     if(!config.weapons.inBurst && now > config.weapons.burstCooldown) {
-        // start a new burst — fire 3 shots 300ms apart
+        // start a new burst — 3 shots 300ms apart (more for an ace, its pauses shorter)
+        const combat = combatOf(mesh);
         config.weapons.inBurst = true;
         config.weapons.burstCount = 0;
 
@@ -178,7 +184,7 @@ function burstFire(mesh, config, laser, canFireNow) {
         // callback until after the first 300ms delay, which was letting a
         // fast-moving fighter fly past the target before even the first
         // shot of the burst went out
-        laser.fire(mesh, 2, mesh.faction);
+        laser.fire(mesh, 2, mesh.faction, { spread: combatOf(mesh).spread });
         config.weapons.burstCount++;
 
         const burstInterval = setInterval(() => {
@@ -200,19 +206,23 @@ function burstFire(mesh, config, laser, canFireNow) {
                 return;
             }
 
-            laser.fire(mesh, 2, mesh.faction);
+            laser.fire(mesh, 2, mesh.faction, { spread: combatOf(mesh).spread });
             config.weapons.burstCount++;
-            if(config.weapons.burstCount >= 3) {
+            if(config.weapons.burstCount >= combat.burst) {
                 clearInterval(burstInterval);
                 config.weapons.inBurst = false;
-                // cooldown between bursts, at random for variety: 2-4 seconds,
+                // cooldown between bursts, at random for variety: 2-4 seconds
+                // (ours: the player's side 1-2, so allied TIEs pull their weight),
                 // unless the ship's weapons say otherwise (burstPause: [least, more] ms)
-                const [least, more] = config.weapons.burstPause || [2000, 2000];
-                config.weapons.burstCooldown = now + least + Math.random() * more;
+                const [least, more] = config.weapons.burstPause || burstPauseFor(mesh);
+                config.weapons.burstCooldown = now + (least + Math.random() * more) * combat.pause;
             }
         }, 300);
     }
 }
+
+export const BURST_PAUSE = { IMPERIAL: [1000, 1000], other: [2000, 2000] };
+export const burstPauseFor = mesh => BURST_PAUSE[mesh.faction] || BURST_PAUSE.other;
 
 /**
  * rotate

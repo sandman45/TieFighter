@@ -45,6 +45,11 @@ Create a `.env` file in `server/src/` (gitignored, not committed):
 WEB_SERVER=3000
 ```
 
+Add `MISSION_FILES=1` to it as well if you want the mission builder (below)
+to write the missions you save into the repo (`webGL/missions/`). Leave it
+out anywhere else: the live site never has it, so there a save stays in the
+browser.
+
 ### Launch the server
 
 From the repo root:
@@ -72,6 +77,93 @@ browser's `localStorage`, so it's local to that browser/device (no accounts,
 nothing sent to the server) — you can keep multiple pilots and cycle between
 them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 
+### The campaign
+
+The prologue (flight training at Skystrike Academy) and the original's 13
+battles, each from the original's own mission files: Battle 1, *The Aftermath
+of Hoth*, is built; Battle 2, *The Sepan Civil War*, has its first two
+missions (*Respond to S.O.S.* and *Intercept Attack*; the battle shows as
+COMING SOON for now, and Settings → DEVELOPER → ALL MISSIONS OPEN plays it), where two Sepan peoples,
+the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
+a side at peace with you can turn on you mid-mission. The missions after Red
+Alert are laid out at about twice the original's distances, as craft here fly
+faster for their size. The enemy gets better as the campaign goes on: novices
+at the academy and in Battle 1, officers in Battle 2, up to top aces by the
+last battles. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
+the pilots' ranks and the rest work.
+
+### Mission builder
+
+Settings → DEVELOPER (click the SETTINGS title five times quickly to show it)
+→ **MISSION BUILDER** lays out a mission of your own:
+
+- **the map**: a top-down view of the battle area with every craft, which you
+  can drag to move. The bar beside the map sets the height. Shift-click adds a
+  waypoint to the picked craft's route or patrol, and alt-click removes one.
+  (In missions and WATCH, the log says who destroyed each craft.)
+  Shift-click on a nav buoy (or FLY TO… in the craft's orders) makes it fly
+  to that buoy, wherever it is.
+  The 3D preview shows it all as it will look, the sun and engine glow
+  included. Drag the edges between the panels to resize them (double-click
+  an edge to put it back); the sizes are kept for next time.
+- **the tabs**:
+  - MISSION: title, ending (the ship to dock with, or a jump home), map size.
+  - ENVIRONMENT: the sun's colour, bearing and elevation (or drag the ☀
+    round the map's rim); planets, near or far in the distance.
+  - CRAFT: add a flight group or a nav buoy, and give each craft its side,
+    skill, warheads, orders (patrol, dogfight, hunt, attack, disable, board,
+    rearm, fly with a leader, fly to nav points), when it arrives and when it
+    withdraws. Any of these events can wait on REACHED A NAV POINT: craft
+    coming within a range of a nav buoy (or, with no buoy picked, getting to
+    the end of their route). A fighter that withdraws can fly home and dock
+    with a Star Destroyer, frigate or carrier of its side instead of jumping
+    out: TIEs, which have no hyperdrive, always do. It goes to the one you
+    pick, else the one it launched from, and to the nearest other if that
+    one is destroyed. A Star Destroyer, frigate or carrier has a FIGHTERS
+    section: LAUNCH A FLIGHT FROM IT adds TIEs that launch from under it 5 s
+    after it arrives, RECALLS THEM WHEN calls them all home, and JUMPS OUT
+    ONCE ABOARD sends it away once every one left is aboard or destroyed. So
+    an ISD can jump in at a set time, put out its TIEs, take them back and
+    leave.
+  - OBJECTIVES: the primary goals (destroy, protect, inspect, capture, escort,
+    arrive, keep, survive for a time), and the secondary and bonus ones.
+  - EVENTS: truces and the radio.
+  - BRIEFING: the officer, and the briefing's pages.
+- **AUTO**: on by default for the briefing and the radio, which are then
+  written from what you built (the map, the plan, the pages, arrivals,
+  losses, "Primary objectives complete"). Switch it off to write your own.
+- **CLONE** starts from any mission in the game. **EXPORT** / **IMPORT** move
+  one between browsers as a .json file. The line at the bottom says what
+  would keep it from flying.
+- **TEST FLY** saves it and goes to its briefing. After the mission you come
+  back to the builder.
+- **WATCH** saves it and runs it with nobody flying, seen from above like a
+  strategy game. Your craft is flown by the computer (★ in the list). You can:
+  - **move the camera**: drag or WASD to move over the map, right-drag or Q/E
+    to turn and tilt, and the wheel or Z/X to zoom toward the pointer;
+  - **follow a craft**: click a craft (or its row in the list) to see its hull,
+    shields, what it's doing and what it's after. F or a double-click follows
+    it, and N goes to the next;
+  - **set the pace**: SPACE holds the battle, and 1-4 run it at 1×, 2×, 4× or
+    8×. The bar shows the goals, and the log shows the radio, arrivals and
+    losses (who got whom).
+
+  Esc goes back to the builder.
+
+Saved missions are kept in the browser, and in `webGL/missions/` when the
+server has `MISSION_FILES=1` (commit them to ship them). They're listed under
+**CUSTOM MISSIONS** on the campaign's galaxy map, and they never count toward
+the campaign or your service record.
+
+### Model viewer
+
+**MODEL VIEWER** on the main menu shows every craft in the game on a
+turntable, grouped by kind (starfighters, shuttles and transports, freighters
+and cargo, capital ships, stations and mines), with its numbers: hull,
+shields, speed, agility, size class, hyperdrive and warheads. Drag to turn
+and tilt it, use the wheel to zoom, and step through the craft with ◄ ► (or
+the arrow keys) or the list.
+
 ### Controls
 
 - **Mouse** — move to steer (no need to hold a button), left click to fire
@@ -83,10 +175,34 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 - **Q / E** — roll
 - **T / Y** — next / previous target
 - **R** — target the ship nearest the centre of your view
+- **I** — target the nearest warhead homing on you (else the nearest enemy one)
 - **F9 / F10** — laser / shield power (0–4, as in the original: above 2
-  recharges, below drains, and each step costs or gives speed)
-- **G** — dock (when near a friendly ship that accepts docking)
-- **Esc** — pause menu
+  recharges, below drains, and each step costs or gives speed). The ship status
+  shows each setting on its bar: ▲▲ / ▲ charging (the bar glows and pulses),
+  ■ holding, ▼ / ▼▼ draining (it dims and flickers), and ENG the top speed
+  the settings leave you
+- **G** — dock (when near a friendly ship that accepts docking), or hyperspace
+  home in a mission with no ship to dock with
+- **X** — lasers or ion cannons, in a craft that has both (the Assault Gunboat)
+- **F8** — the flight tuning panel, once Settings → DEVELOPER → FLIGHT TUNING is on
+  (the DEVELOPER panel is hidden: click the SETTINGS title five times quickly to
+  show it; it also has ALL MISSIONS OPEN, for playing any built mission in any
+  order, and the briefing's layout, WIDE or CLASSIC)
+- **The debrief** keeps the mission's statistics, as the original's did (ships
+  destroyed, and by you; ships lost; ships captured): the mission time, enemy
+  craft destroyed, escaped, captured and disabled, friendly craft lost (and
+  which), your kills and hits, then every craft that scored with its kills,
+  hits landed and fate, and, opened, every craft in the battle by side
+- **Esc** — pause menu, with the mission's objectives as they stand: the
+  primary objectives with their progress, then how to end the mission, and
+  each secondary and bonus goal done, failed or still to do
+
+Over the ship status, the threat lights warn of who is after you: **LOCK** while
+an enemy tries for a missile lock ("An enemy craft is attempting missile lock",
+as the original says it, with a beep), **MISSILE** with one homing in (press I to
+target it), **IN SIGHTS** with an enemy fighter's guns on you in range, and
+**ON TAIL** with one behind you; each threat is ringed on screen, or pointed to
+at the edge.
 
 ### Testing
 
@@ -120,6 +236,22 @@ It boots its own server on a scratch port, so you don't need the dev server
 running. No automated test flies a mission: play one after changing how
 something looks, a model, or the code that puts a mission together.
 
+## Tools
+
+`tools/texture-from-isd.py` textures an untextured ship model (an STL
+converted to .glb, say) with the ISD model's own plating: deck panels on
+surfaces facing up or down, the trench's machinery and lit windows on the
+walls, baked into one set of colour, normal and emissive maps. The VSD and
+the escort carrier were made with it. It runs in Blender (4.2 or later),
+from the repo root:
+
+```
+blender -b --factory-startup --python tools/texture-from-isd.py -- IN.glb OUT.glb --tile 4 --preview preview
+```
+
+`--tile` sets the panels' size in the model's units; the script's own
+comments say how to choose it, and the other options.
+
 ## Model credits
 
 These models are used under CC BY 4.0:
@@ -132,11 +264,25 @@ These models are used under CC BY 4.0:
 - "[Star Wars: BFF-1 Bulk Freighter](https://sketchfab.com/3d-models/star-wars-bff-1-bulk-freighter-2131f750afff479588a46321d17ee25f)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/freighter/star_wars_bff-1_bulk_freighter.glb`)
 - "[Star Wars: YT-2400 Light Freighter](https://sketchfab.com/3d-models/star-wars-yt-2400-light-freighter-ccd2749df33641fba7a5326500abdbfb)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/lite-freighter/star_wars_yt-2400_light_freighter.glb`)
 - "[Arquitens-Class Light Cruiser](https://sketchfab.com/3d-models/arquitens-class-light-cruiser-802fa70fb8cd46f5b741cb6b99f66229)" by [A308 Digital](https://sketchfab.com/A308), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/light-cruiser/arquitens-class_light_cruiser.glb`; packed into one file with smaller textures)
+- "[Star Wars: Z-95 Headhunter](https://sketchfab.com/3d-models/star-wars-z-95-headhunter-d2a5c2dfccbd445e8ec9bbee3e216b33)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/z-95/z-95.glb`)
+- "[Star Wars: Corellian Gunship](https://sketchfab.com/3d-models/star-wars-corellian-gunship-b3a5c7c7d60c4bcfb74f54794c803645)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/mod-corvette/mod-corvette.glb`, standing in for the modified corvette; fewer triangles)
+- "[Star Wars: Heraklon-class Transport](https://sketchfab.com/3d-models/star-wars-heraklon-class-transport-c1d686a791194ab680524094813cde17)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/modular-conveyor/modular-conveyor.glb`, standing in for the modular conveyor; fewer triangles)
+- "[Star Wars: Ministry-class Shuttle](https://sketchfab.com/3d-models/star-wars-ministry-class-shuttle-07051f10a58e48c087e433d50e0e7d29)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/civilian-shuttle/civilian-shuttle.glb`, for civilian shuttles; fewer triangles)
+- "[SW Victory Cruiser/Star Destroyer](https://www.thingiverse.com/thing:3912665)" by [MoffKalast](https://www.thingiverse.com/moffkalast), from the [Star Wars: Interregnum](http://www.moddb.com/mods/star-wars-interregnum) mod team's model (GoaFan77, Ahobgoblin, ERock72, Evillejedi, Maxloef, Warb_Null, Jeroenimo, Suk Munky), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/) (`webGL/models/vsd/vsd.glb`; converted from STL and textured with plating from the ISD model's own maps)
+
+This model is used under CC BY-NC, so the game must stay non-commercial while it's in use:
+
+- "[Ton-Falk Class Escort Carrier](https://www.thingiverse.com/thing:4942714)" by [Lopiv2](https://www.thingiverse.com/lopiv2), licensed under [CC BY-NC](https://creativecommons.org/licenses/by-nc/4.0/) (`webGL/models/escort-carrier/escort-carrier.glb`; converted from STL and textured with plating from the ISD model's own maps)
 
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
 
+The contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`) and the tug (`webGL/models/tug`) were made for this game in Blender, after the original's.
+
 ## More docs
 
+- [`RULES.md`](RULES.md) — the game's rules: craft stats, power, damage,
+  warheads, the computer pilots and their skill, maps and handling, with
+  where each number comes from.
 - [`server/README.md`](server/README.md) — deployment notes for the
   Node server.
 - [`infra/README.md`](infra/README.md) — Terraform-managed AWS deployment

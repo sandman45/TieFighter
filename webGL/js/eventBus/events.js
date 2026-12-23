@@ -14,6 +14,8 @@ export default {
     SHIP_ARRIVED: "SHIP_ARRIVED",    // a ship came out of hyperspace into the battle (MissionArrivals)
     SHIP_DISABLED: "SHIP_DISABLED",  // ion cannons knocked out a ship's systems: it is dead in space
     SHIP_CAPTURED: "SHIP_CAPTURED",  // boarded and taken by the other side
+    SHIP_REACHED: "SHIP_REACHED",  // a craft came to a named point of its route, or its route's end: { designation, nav? }
+    SHIP_DROPPED_OFF: "SHIP_DROPPED_OFF",  // a craft dropped what it carries (CraftFSM dropOff: mines): { designation }
     WEAPON_ENERGY_CHANGED: "WEAPON_ENERGY_CHANGED",
     WARHEADS_CHANGED: "WARHEADS_CHANGED",     // player warhead count/type for the HUD
     WARHEADS_EMPTY: "WARHEADS_EMPTY",         // a craft launched its last warhead: { designation }
