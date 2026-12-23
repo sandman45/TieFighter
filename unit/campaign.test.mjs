@@ -59,14 +59,28 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
 test("the DEVELOPER panel's ALL MISSIONS OPEN opens every battle and built mission, the coming-soon ones too; off, the rules are back", () => {
     const b2 = battles.findIndex(battle => battle.id === 'B2');
     const unbuilt = battles[b2].missions.findIndex(m => !m.key);
-    assert.equal(battleState(battles, b2, []), STATE.LOCKED);
+    assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
     setAllMissionsOpen(true);
     try {
         assert.equal(battleState(battles, b2, []), STATE.AVAILABLE);
         assert.equal(missionState(battles, b2, 1, []), STATE.AVAILABLE);
         assert.equal(missionState(battles, b2, unbuilt, []), STATE.COMING_SOON);
     } finally { setAllMissionsOpen(false); }
-    assert.equal(battleState(battles, b2, []), STATE.LOCKED);
+    assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
+});
+
+test('Battle 2 is COMING SOON for now (devOnly), it and its missions, even for a pilot who has done Battle 1 or flown its missions, until ALL MISSIONS OPEN', () => {
+    const b1 = battles.findIndex(battle => battle.id === 'B1');
+    const b2 = battles.findIndex(battle => battle.id === 'B2');
+    const veteran = [...ACADEMY, ...battles[b1].missions.map(mission => mission.key).filter(Boolean), 'missionRespondSOS'];
+    assert.equal(battleState(battles, b1, veteran), STATE.COMPLETED);
+    assert.equal(battleState(battles, b2, veteran), STATE.COMING_SOON);
+    assert.deepEqual(battles[b2].missions.map((mission, i) => missionState(battles, b2, i, veteran)), battles[b2].missions.map(() => STATE.COMING_SOON));
+    assert.equal(currentBattleIndex(battles, veteran), b1);
+    setAllMissionsOpen(true);
+    try {
+        assert.equal(missionState(battles, b2, 0, []), STATE.AVAILABLE);
+    } finally { setAllMissionsOpen(false); }
 });
 
 test('missions open in order, and a battle opens once the one before it is done', () => {
@@ -97,7 +111,7 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.equal(missionState(battles, 0, 0, []), STATE.AVAILABLE);
     assert.equal(missionState(battles, 0, 1, []), STATE.LOCKED);
     assert.equal(battleState(battles, 1, []), STATE.LOCKED);
-    assert.equal(battleState(battles, 2, []), STATE.LOCKED);
+    assert.equal(battleState(battles, 2, []), STATE.COMING_SOON);
     battles.slice(3).forEach((battle, i) => assert.equal(battleState(battles, i + 3, []), STATE.COMING_SOON));
     assert.equal(battleState(battles, 1, ACADEMY.slice(0, 5)), STATE.LOCKED);
     assert.equal(battleState(battles, 1, ACADEMY), STATE.AVAILABLE);
@@ -126,11 +140,14 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.equal(battleState(battles, 1, ['missionOne']), STATE.AVAILABLE);
     assert.equal(battleState(battles, 1, throughThree.slice(ACADEMY.length)), STATE.AVAILABLE);
     assert.equal(battleState(battles, 1, throughSix.slice(ACADEMY.length)), STATE.COMPLETED);
-    // and that opens Battle 2, where the campaign then opens
-    assert.equal(battleState(battles, 2, throughSix), STATE.AVAILABLE);
-    assert.equal(missionState(battles, 2, 0, throughSix), STATE.AVAILABLE);
-    assert.equal(missionState(battles, 2, 1, throughSix), STATE.LOCKED);
-    assert.equal(currentBattleIndex(battles, throughSix), 2);
+    // and that would open Battle 2, where the campaign then opens (Battle 2 is
+    // devOnly for now: the rule on a copy without that)
+    assert.equal(battleState(battles, 2, throughSix), STATE.COMING_SOON);
+    const unlocked = battles.map(battle => ({ ...battle, devOnly: false }));
+    assert.equal(battleState(unlocked, 2, throughSix), STATE.AVAILABLE);
+    assert.equal(missionState(unlocked, 2, 0, throughSix), STATE.AVAILABLE);
+    assert.equal(missionState(unlocked, 2, 1, throughSix), STATE.LOCKED);
+    assert.equal(currentBattleIndex(unlocked, throughSix), 2);
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {
@@ -206,7 +223,8 @@ test('the campaign screen: the galaxy, a battle\'s missions, the briefing button
     // the next battle waits for this one
     CampaignMenu.onKeyDown(39);
     assert.equal(element('galaxyBattleTitle').textContent, 'THE SEPAN CIVIL WAR');
-    assert.equal(element('galaxyBattleState').textContent, 'LOCKED');
+    // (devOnly for now: COMING SOON, not LOCKED)
+    assert.equal(element('galaxyBattleState').textContent, 'COMING SOON');
     assert.equal(element('campaignEnterBtn').disabled, true);
     CampaignMenu.onKeyDown(13);
     assert.equal(element('campaign-menu').dataset.mode, 'galaxy');

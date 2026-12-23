@@ -231,6 +231,8 @@ const battles = [
     },
     {
         id: 'B2', title: 'THE SEPAN CIVIL WAR', place: 'SEPAN SYSTEM',
+        // COMING SOON for now, whatever the pilot has flown: ALL MISSIONS OPEN (Settings → DEVELOPER) opens it
+        devOnly: true,
         summary: 'End a prolonged civil war.',
         system: { color: 0xffaa55 },
         setting: {   // Sepan: a desert world, the fleet and a corvette, Interceptors on patrol

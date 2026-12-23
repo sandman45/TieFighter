@@ -62,14 +62,14 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await expect(page.locator('#galaxyBattleState')).toHaveText('LOCKED');
     await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
 
-    // once through the academy: Battle 1 open, Battle 2 waiting for it
+    // once through the academy: Battle 1 open, Battle 2 COMING SOON (devOnly, for now)
     await clickById(page, 'campaignMainMenuBtn');
     await graduate(page);
     await page.locator('.menu-item[name="campaign"]').click();
     await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
     await expect(page.locator('#galaxyBattleState')).toHaveText('AVAILABLE');
     await clickById(page, 'campaignNextBtn');
-    await expect(page.locator('#galaxyBattleState')).toHaveText('LOCKED');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('COMING SOON');
     await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
     await clickById(page, 'campaignPrevBtn');
     await clickById(page, 'campaignEnterBtn');
