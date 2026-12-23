@@ -17,6 +17,12 @@ const BIG = new Set(['ISD', 'VSD', 'FRIGATE', 'LIGHT_CRUISER', 'ESCORT_CARRIER',
 const HIT = 10;            // pixels: how near a click must be to pick something
 
 const pointOf = p => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p);
+// a route point: [x, y, z], or a craft's designation (a nav buoy) where it starts
+const routePointOf = (p, ships) => {
+    if (typeof p !== 'string') return pointOf(p);
+    const craft = ships.find(each => each.designation === p);
+    return craft ? { ...craft.position, named: p } : null;
+};
 
 export default function BuilderMap(canvas, hooks) {
     const ctx = canvas.getContext('2d');
@@ -33,7 +39,7 @@ export default function BuilderMap(canvas, hooks) {
         const { x, y } = size();
         view.cx = 0;
         view.cz = 0;
-        view.scale = Math.min(canvas.width / x, canvas.height / y) * 0.92;
+        view.scale = Math.min(canvas.width / x, canvas.height / y) * 0.85;   // (room for the sun on its ring)
         fitted = true;
         draw();
     }
@@ -49,7 +55,9 @@ export default function BuilderMap(canvas, hooks) {
 
     function path(ship) {
         const field = hooks.pathField(ship);
-        return { field, points: (ship[field] || []).map(pointOf) };
+        const ships = shipsOf(draft());
+        // (a nav point whose craft is gone draws nowhere; its index is kept)
+        return { field, points: (ship[field] || []).map(p => routePointOf(p, ships) || { x: NaN, y: 0, z: NaN }) };
     }
 
     function draw() {
@@ -97,18 +105,41 @@ export default function BuilderMap(canvas, hooks) {
             ctx.stroke();
         });
 
-        // the sun's way, from the top right
-        const sun = mission.backdrop && mission.backdrop.sun;
-        if (sun && sun.direction) {
-            const [dx, , dz] = sun.direction;
-            const length = Math.hypot(dx, dz) || 1;
-            const ox = canvas.width - 40, oy = 40;
+        // the sun, on a ring round the map at its bearing, its light toward the middle
+        // (drag it round: hooks.moveSun)
+        const sun = sunSpot();
+        if (sun) {
+            ctx.strokeStyle = 'rgba(255, 221, 102, 0.18)';
+            ctx.setLineDash([2, 6]);
+            ctx.beginPath(); ctx.arc(sun.centre.x, sun.centre.y, sun.ring, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
             ctx.strokeStyle = '#ffdd66';
             ctx.fillStyle = '#ffdd66';
-            ctx.beginPath(); ctx.arc(ox, oy, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox - dx / length * 26, oy - dz / length * 26); ctx.stroke();
+            ctx.globalAlpha = drag && drag.kind === 'sun' ? 1 : 0.9;
+            ctx.beginPath(); ctx.arc(sun.x, sun.y, 8, 0, Math.PI * 2); ctx.fill();
+            for (let ray = 0; ray < 8; ray++) {
+                const angle = ray * Math.PI / 4;
+                ctx.beginPath();
+                ctx.moveTo(sun.x + Math.cos(angle) * 11, sun.y + Math.sin(angle) * 11);
+                ctx.lineTo(sun.x + Math.cos(angle) * 15, sun.y + Math.sin(angle) * 15);
+                ctx.stroke();
+            }
+            // its light, falling in
+            const inward = { x: sun.centre.x - sun.x, y: sun.centre.y - sun.y };
+            const length = Math.hypot(inward.x, inward.y) || 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(sun.x + inward.x / length * 20, sun.y + inward.y / length * 20);
+            ctx.lineTo(sun.x + inward.x / length * 60, sun.y + inward.y / length * 60);
+            ctx.stroke();
+            ctx.setLineDash([]);
             ctx.font = '10px "Share Tech Mono", monospace';
-            ctx.fillText('SUN', ox - 10, oy + 20);
+            // the label on the map's side of it
+            const label = `SUN ${sun.bearing}° · ${sun.elevation >= 0 ? '+' : ''}${sun.elevation}°`;
+            ctx.textAlign = sun.x > canvas.width / 2 ? 'right' : 'left';
+            ctx.fillText(label, sun.x + (sun.x > canvas.width / 2 ? -18 : 18), sun.y + (sun.y > canvas.height / 2 ? -14 : 18));
+            ctx.textAlign = 'left';
+            ctx.globalAlpha = 1;
         }
 
         const ships = shipsOf(mission);
@@ -123,7 +154,7 @@ export default function BuilderMap(canvas, hooks) {
             ctx.beginPath();
             const start = toScreen(ship.position.x, ship.position.z);
             ctx.moveTo(start.x, start.y);
-            points.forEach(p => { const s = toScreen(p.x, p.z); ctx.lineTo(s.x, s.y); });
+            points.forEach(p => { if (Number.isFinite(p.x)) { const s = toScreen(p.x, p.z); ctx.lineTo(s.x, s.y); } });
             if (ship.then === 'loop' || field === 'patrol') ctx.lineTo(start.x, start.y);
             ctx.stroke();
             ctx.setLineDash([]);
@@ -197,6 +228,31 @@ export default function BuilderMap(canvas, hooks) {
         ctx.fillText(`GRID 500 · MAP ${width} × ${depth}`, 8, canvas.height - 8);
     }
 
+    // where the sun is drawn: on a ring just outside the map, at its bearing
+    function sunSpot() {
+        const sun = draft().backdrop && draft().backdrop.sun;
+        if (!sun || !sun.direction) return null;
+        const [dx, dy, dz] = sun.direction;
+        const level = Math.hypot(dx, dz) || 1;
+        const { x: width, y: depth } = size();
+        const centre = toScreen(0, 0);
+        const ring = Math.max(width, depth) / 2 * 1.06 * view.scale;
+        // (kept on the screen: brought in along its bearing when the ring runs off it)
+        const ux = dx / level, uy = dz / level, MARGIN = 20;
+        let reach = ring;
+        if (ux > 0) reach = Math.min(reach, (canvas.width - MARGIN - centre.x) / ux);
+        if (ux < 0) reach = Math.min(reach, (MARGIN - centre.x) / ux);
+        if (uy > 0) reach = Math.min(reach, (canvas.height - MARGIN - centre.y) / uy);
+        if (uy < 0) reach = Math.min(reach, (MARGIN - centre.y) / uy);
+        reach = Math.max(0, reach);
+        return {
+            centre, ring,
+            x: centre.x + ux * reach, y: centre.y + uy * reach,
+            bearing: Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360),
+            elevation: Math.round(Math.atan2(dy, level) * 180 / Math.PI),
+        };
+    }
+
     // ── picking and dragging ─────────────────────────────────────────────
     function shipAt(sx, sy) {
         let best = null, bestDistance = HIT;
@@ -230,7 +286,14 @@ export default function BuilderMap(canvas, hooks) {
             drag = { kind: 'waypoint', ship: picked, index: handle };
             return;
         }
-        if (event.shiftKey && picked) { hooks.addWaypoint(picked, Math.round(world.x), Math.round(world.z)); return; }
+        if (event.shiftKey && picked) {
+            // on a nav buoy (or another craft): fly to it, wherever it is
+            const on = shipAt(at.x, at.y);
+            hooks.addWaypoint(picked, Math.round(world.x), Math.round(world.z), on && on !== picked ? on.designation : undefined);
+            return;
+        }
+        const sun = sunSpot();
+        if (sun && Math.hypot(sun.x - at.x, sun.y - at.y) < 16) { drag = { kind: 'sun', moved: false }; return; }
         const ship = shipAt(at.x, at.y);
         if (ship) {
             hooks.select({ kind: 'ship', designation: ship.designation });
@@ -261,6 +324,11 @@ export default function BuilderMap(canvas, hooks) {
         } else if (drag.kind === 'waypoint') {
             hooks.moveWaypoint(drag.ship, drag.index, Math.round(world.x), Math.round(world.z), { live: true });
             drag.moved = true;
+        } else if (drag.kind === 'sun') {
+            // its bearing from the map's middle (0° the top, the map's north)
+            drag.azimuth = Math.atan2(world.x, -world.z);
+            hooks.moveSun(drag.azimuth, { live: true });
+            drag.moved = true;
         } else if (drag.kind === 'planet') {
             drag.spec.at[0] = Math.round(world.x - drag.dx);
             drag.spec.at[2] = Math.round(world.z - drag.dz);
@@ -271,6 +339,7 @@ export default function BuilderMap(canvas, hooks) {
     window.addEventListener('mouseup', () => {
         if (!drag) return;
         if (drag.kind === 'pan' && !drag.moved) hooks.select(null);
+        else if (drag.kind === 'sun' && drag.moved) hooks.moveSun(drag.azimuth, { live: false });
         else if (drag.moved) hooks.changed({ live: false });
         drag = null;
     });

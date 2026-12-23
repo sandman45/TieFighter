@@ -37,7 +37,9 @@ export function boltLead(shooter, target, motion, boltSpeed) {
 // would bolts fired now strike it (within range)? First by its box, then by
 // the bolts' own test (boltHit.js) against its hull where it will be: a ship
 // seen from the side or the tail is much less than its box
-export function onTarget(shooter, target, motion, boltSpeed, range) {
+// aim > 1 (an ace's snap shots, pilotSkill.js#combatFor): fire while the lead
+// point is within aim times the target's size, sure of a strike or not
+export function onTarget(shooter, target, motion, boltSpeed, range, aim = 1) {
     const box = boxOf(target);
     const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
     const centre = box.getCenter(new THREE.Vector3());
@@ -47,7 +49,9 @@ export function onTarget(shooter, target, motion, boltSpeed, range) {
     const forward = nose(shooter);
     const along = toLead.dot(forward);
     if (along <= 0) return false;
-    if (toLead.addScaledVector(forward, -along).length() > radius + BOLT_RADIUS) return false;
+    const off = toLead.addScaledVector(forward, -along).length();
+    if (off > radius * aim + BOLT_RADIUS) return false;
+    if (aim > 1) return true;
     // the target where it is, the shooter moved back by how far it will go
     const origin = shooter.position.clone().sub(lead.sub(centre));
     return !!boltStrike(origin, forward, target, along + radius);

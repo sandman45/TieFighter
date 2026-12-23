@@ -6,6 +6,7 @@ import { noseOf } from "../controls/flight.js";
 import { hasHyperdrive } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { createTurrets } from "./turrets.js";
+import { routePoint, reachOf, isNamed } from "./routePoints.js";
 
 // Craft that fly a plan rather than fight: the original's orders for
 // shuttles, transports and capital ships (fly to waypoints, wait, board,
@@ -27,7 +28,12 @@ import { createTurrets } from "./turrets.js";
 //           home, so it is no longer disabled and is set `goHome`; a
 //           captured craft flying this FSM jumps out GO_HOME_DELAY later.
 //   route:  [[x, y, z], ...] waypoints, flown at `throttle` (default 1) of
-//           top speed, turning at `turnRate` radians a step
+//           top speed, turning at `turnRate` radians a step. A point may be
+//           a craft's designation (a nav buoy): flown to wherever it is, and
+//           counted as reached at its hull; one that is gone is skipped.
+//           Each named point reached posts SHIP_REACHED { designation, nav },
+//           and the route's end SHIP_REACHED { designation } (triggers'
+//           `reached`)
 //   dropOff: true: drops what it carries at the last waypoint
 //           (SHIP_DROPPED_OFF; the original's order 18 and condition 19:
 //           Mission 5's transports laying mines by the Lulsla)
@@ -57,7 +63,8 @@ const radiusOf = mesh => boxOf(mesh).getBoundingSphere(new THREE.Sphere()).radiu
 
 
 export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspace }) => {
-    const route = (config.route || []).map(point => new THREE.Vector3(...point));
+    const route = config.route || [];
+    const routeAt = new THREE.Vector3();
     const throttle = config.throttle === undefined ? 1 : config.throttle;
     const turnRate = config.turnRate || DEFAULT_TURN;
     // its gun batteries, each with its own targets and timer
@@ -211,12 +218,16 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     }
 
     function flyRoute() {
-        const point = route[leg];
-        if(!point) { next('afterRoute'); return; }
-        flyToward(point);
-        if(modelGroup.position.distanceTo(point) < ARRIVE_RANGE + speed()) {
+        if(leg >= route.length) { next('afterRoute'); return; }
+        const point = routePoint(scene, route[leg], routeAt);
+        // (a nav point whose craft is gone: on to the next)
+        const reach = point ? reachOf(scene, route[leg]) : 0;
+        if(point) flyToward(point);
+        if(!point || modelGroup.position.distanceTo(point) < ARRIVE_RANGE + reach + speed()) {
+            if(point && isNamed(route[leg])) EventBus.post(events.SHIP_REACHED, { designation: modelGroup.designation, nav: route[leg] });
             leg++;
             if(leg >= route.length) {
+                EventBus.post(events.SHIP_REACHED, { designation: modelGroup.designation });
                 if(config.dropOff && !modelGroup.droppedOff) {
                     modelGroup.droppedOff = true;
                     EventBus.post(events.SHIP_DROPPED_OFF, { designation: modelGroup.designation });

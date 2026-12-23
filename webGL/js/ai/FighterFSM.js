@@ -1,6 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import FiniteStateMachine from "./FiniteStateMachine.js";
-import NpcControls from "../controls/NpcControls.js";
+import NpcControls, { combatOf } from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
 import { noseOf } from "../controls/flight.js";
 import { perSecond } from "../data/handling.js";
@@ -437,7 +437,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 let target = attackWaypoint || getISDCenter(isd);
                 if(!egressing && hullAim && !brokeOff) {
                     const hullPoint = hullAimWorld(isd);
-                    const hit = hitsThisRun >= RUN_HITS;
+                    const hit = hitsThisRun >= Math.max(1, RUN_HITS + combatOf(modelGroup).nerve);
                     if(hit || modelGroup.position.distanceTo(hullPoint) < BREAKOFF_RANGE) {
                         brokeOff = true;
                         warheadAttack.newPass();

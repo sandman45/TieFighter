@@ -39,6 +39,28 @@ export function updateBar(barId, current, max, flash = true) {
     });
 }
 
+// The power settings (F9 / F10, controls/PowerSystem.js) on the ship status:
+// each bar's label gets its rate (▲▲ recharging hard at 4, ▲ at 3, ■ holding
+// at 2, ▼ draining at 1, ▼▼ at 0) and the panel's data-laser / data-shield
+// make the bar glow and pulse as it charges, dim and flicker as it drains
+// (hud.css); ENG is the top speed the settings give, the original's
+// 1 + (6 - lasers - shields - beam) / 8.
+const RATES = ['▼▼', '▼', '■', '▲', '▲▲'];
+export function powerRate(setting) {
+    return setting === null || setting === undefined ? '' : RATES[Math.max(0, Math.min(4, setting))];
+}
+export function showPowerRates({ laser, shield, engine } = {}) {
+    const panel = document.getElementById('ship-status');
+    if(panel && panel.dataset) {
+        panel.dataset.laser = laser;
+        panel.dataset.shield = shield === null || shield === undefined ? 'none' : shield;
+    }
+    const set = (id, text) => { const el = document.getElementById(id); if(el) el.textContent = text; };
+    set('laser-rate', powerRate(laser));
+    set('shield-rate', powerRate(shield));
+    if(engine !== undefined) set('engine-power-readout', `${Math.round(engine * 100)}%`);
+}
+
 let toastTimeout = null;
 
 // what the pilot docks at to end the mission (a mission's objectives.dockName)
@@ -89,14 +111,29 @@ export function showToast(message, durationMs = 8000) {
 }
 
 let subscribed = false;
+// the player's craft, so a kill of theirs reads BY YOU (none while watching:
+// the player is then an observer)
+let playerDesignation = null;
+
+// who destroyed a craft, for the log: " BY RED 2", " BY YOU", or a collision
+export function killerText({ killer, crashed } = {}, you = playerDesignation) {
+    if(killer) return ` BY ${killer === you ? 'YOU' : String(killer).replace(/_/g, ' ')}`;
+    return crashed ? ' IN A COLLISION' : '';
+}
 
 export function initHUD(playerConfig) {
+    playerDesignation = playerConfig.observer ? null : playerConfig.designation;
     const entriesEl = document.getElementById('message-log-entries');
     if(entriesEl) entriesEl.innerHTML = '';
 
     updateBar('shield-bar', playerConfig.shields, playerConfig.shields, false);
     updateBar('hull-bar', playerConfig.hull, playerConfig.hull, false);
     updateBar('laser-bar', 1, 1, false);
+    // (no threats until a mission's threat warning shows them: HUD/threatWarning.js)
+    const threats = document.getElementById('threat-panel');
+    if(threats) threats.style.display = 'none';
+    const markers = document.getElementById('threat-markers');
+    if(markers) markers.innerHTML = '';
 
     // this runs for every mission, and EventBus has no unsubscribe: listening
     // again would do all of the below once more per mission played
@@ -135,10 +172,17 @@ export function initHUD(playerConfig) {
 
     // the player flies for the Empire: whoever is at war with it is the enemy
     // (sides.js), anyone else neutral
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {
-        const label = designation || name || userId || 'UNKNOWN CONTACT';
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction, killer, crashed } = {}) => {
+        const label = String(designation || name || userId || 'UNKNOWN CONTACT').replace(/_/g, ' ');
         const side = { friendly: 'FRIENDLY', hostile: 'ENEMY', neutral: 'NEUTRAL' }[standing(faction)];
-        logMessage(`${side} SHIP DESTROYED — ${label}`);
+        logMessage(`${side} SHIP DESTROYED — ${label}${killerText({ killer, crashed })}`);
+    });
+
+    // a fighter of ours home aboard its carrier (ai/dockHome.js; an enemy's
+    // is MissionObjectives' ENEMY RETREATED)
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation, faction, docked } = {}) => {
+        if(!docked || standing(faction) === 'hostile') return;
+        logMessage(`${String(designation).replace(/_/g, ' ')} DOCKED WITH ${String(docked).replace(/_/g, ' ')}`);
     });
 
     // applies the identified look (cargo readout + hostile/neutral/friendly name

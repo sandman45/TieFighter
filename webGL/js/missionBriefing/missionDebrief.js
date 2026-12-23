@@ -1,4 +1,5 @@
 import { awardArt } from "../pilot/awardArt.js";
+import { missionStatsMarkup } from "./missionStatsView.js";
 
 // the mission's secondary and bonus goals, met or not
 function goalsMarkup(goals = []) {
@@ -49,6 +50,8 @@ export function initDebrief(campaignConfig, result, reason, stats, onReturnToMen
     }
     const goalsEl = document.getElementById('debrief-goals');
     if(goalsEl) goalsEl.innerHTML = goalsMarkup(stats && result === 'success' ? stats.goals : []);
+    const missionEl = document.getElementById('debrief-mission-stats');
+    if(missionEl) missionEl.innerHTML = missionStatsMarkup(stats && stats.mission, stats && stats.shooting);
     const awardsEl = document.getElementById('debrief-awards');
     if(awardsEl) awardsEl.innerHTML = awardsMarkup(stats ? stats.awards : []);
 

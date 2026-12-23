@@ -16,7 +16,10 @@ import { FX_LAYER } from "./glow.js";
 import eventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { resolveShieldRechargeRate } from "./shipRechargeConfig.js";
-import { SHIELD_CAP_MULTIPLIER, systemThreshold } from "../data/shipStats.js";
+import { SHIELD_CAP_MULTIPLIER, systemThreshold, hasHyperdrive } from "../data/shipStats.js";
+import { createDockHome } from "../ai/dockHome.js";
+import { spaced } from "../ai/spacing.js";
+import NpcControls from "../controls/NpcControls.js";
 import { warheadLoadout } from "../data/warheadStats.js";
 import { prepareForRays } from "./meshRaycast.js";
 
@@ -210,6 +213,16 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     } else if(pilot === 'fighter') {
         fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
     }
+    // (a ship with none, a Star Destroyer holding station, jumps out itself when withdrawn)
+    group.piloted = !!fsm;
+    // a fighter sent home (withdraw) with dockHome, or with no hyperdrive,
+    // docks with its carrier (ai/dockHome.js), flown by the same flight model
+    const dockHome = ['fighter', 'interceptor', 'wingman'].includes(pilot)
+        && (modelConfiguration.dockHome || !hasHyperdrive(modelConfiguration.name || group.name))
+        ? createDockHome({ scene, ship: group, config: modelConfiguration, fly: (point, throttle) => {
+            modelConfiguration.throttle = throttle;
+            NpcControls(scene, group, modelConfiguration, "fly", -1, cm, audio, laser, spaced(scene, group, point));
+        } }) : null;
     // a computer pilot's own laser and shield power, and the speed they cost
     // (ai/aiPower.js); a remote player's ship or the player's own has none
     group.aiPower = pilot && pilot !== 'drone' ? createAiPower(group) : null;
@@ -328,7 +341,13 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         if(group.disabled) return;
         if(fsm) {
             // its side has given up the fight (MissionWithdrawals): a fighter
-            // breaks off and jumps out (a CraftFSM craft goes home by goHome)
+            // with dockHome, or no hyperdrive, flies home to its carrier and
+            // docks (ai/dockHome.js), while there is one to go to
+            if(dockHome && group.withdraw && group.arrived !== false && !group.jumping && fsm.state !== 'departed') {
+                if(dockHome.update()) { group.aiState = dockHome.docked ? 'docked' : 'dockHome'; return regenShields(delta); }
+            }
+            if(dockHome && dockHome.docked) return;
+            // else it breaks off and jumps out (a CraftFSM craft goes home by goHome)
             if(group.withdraw && fsm.states && fsm.states.withdraw && group.arrived !== false
                 && !['withdraw', 'jumping', 'departed', 'arrive'].includes(fsm.state)) fsm.transition('withdraw');
             fsm.update();

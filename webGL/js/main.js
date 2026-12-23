@@ -1,3 +1,4 @@
+import { pauseObjectivesHtml } from "./HUD/pauseObjectives.js";
 import SceneManager from './SceneManager.js';
 import { startMenuMusic } from './scenes/menu/MainMenu.js';
 import initSocketIO from './SocketIO.js';
@@ -16,8 +17,9 @@ import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
 import ModelViewerScreen from "./modelViewer/ModelViewerScreen.js";
 import initFlightTuner from "./HUD/flightTuner.js";
-import { getMissionScore } from "./scenes/campaign/MissionObjectives.js";
-import { missionGoalResults } from "./scenes/campaign/MissionGoals.js";
+import { getMissionScore, objectiveStatus } from "./scenes/campaign/MissionObjectives.js";
+import { missionGoalResults, goalStatus } from "./scenes/campaign/MissionGoals.js";
+import { missionStats } from "./scenes/campaign/MissionStats.js";
 import { newAwards } from "./pilot/awards.js";
 import SettingsStore from "./settings/SettingsStore.js";
 import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
@@ -224,6 +226,7 @@ function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals =
 		missionsFlown: activePilot.missionsFlown,
 		goals: goals.goals,
 		shooting: goals.stats,
+		mission: missionStats(),
 		awards: newAwards(before, PilotStore.getServiceRecord()),
 	};
 
@@ -674,7 +677,23 @@ function openBattleOf(missionKey) {
 
 function togglePauseMenu() {
 	paused = !paused;
+	if (paused) showPauseObjectives();
 	document.getElementById('pause-menu').style.visibility = paused ? 'visible' : 'hidden';
+}
+
+// the campaign mission's objectives beside the pause menu (none in multiplayer)
+function showPauseObjectives() {
+	const panel = document.getElementById('pause-objectives');
+	if (!panel) return;
+	const say = document.getElementById('training-say');
+	const html = activeMissionKey ? pauseObjectivesHtml({
+		status: objectiveStatus(),
+		goals: goalStatus(),
+		ending: returnOrder(),
+		training: say ? say.textContent : '',
+	}) : '';
+	panel.innerHTML = html;
+	panel.style.display = html ? '' : 'none';
 }
 
 function resumeFromPause() {

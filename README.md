@@ -86,8 +86,10 @@ missions (*Respond to S.O.S.* and *Intercept Attack*), where two Sepan peoples,
 the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
 a side at peace with you can turn on you mid-mission. The missions after Red
 Alert are laid out at about twice the original's distances, as craft here fly
-faster for their size. See [RULES.md](RULES.md) for how sides, withdrawals,
-distances and the rest work.
+faster for their size. The enemy gets better as the campaign goes on: novices
+at the academy and in Battle 1, officers in Battle 2, up to top aces by the
+last battles. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
+the pilots' ranks and the rest work.
 
 ### Mission builder
 
@@ -97,14 +99,31 @@ Settings → DEVELOPER (click the SETTINGS title five times quickly to show it)
 - **the map**: a top-down view of the battle area with every craft, which you
   can drag to move. The bar beside the map sets the height. Shift-click adds a
   waypoint to the picked craft's route or patrol, and alt-click removes one.
-  The 3D preview shows it all as it will look.
+  (In missions and WATCH, the log says who destroyed each craft.)
+  Shift-click on a nav buoy (or FLY TO… in the craft's orders) makes it fly
+  to that buoy, wherever it is.
+  The 3D preview shows it all as it will look, the sun and engine glow
+  included. Drag the edges between the panels to resize them (double-click
+  an edge to put it back); the sizes are kept for next time.
 - **the tabs**:
   - MISSION: title, ending (the ship to dock with, or a jump home), map size.
-  - ENVIRONMENT: the sun's colour and direction; planets, near or far in the
-    distance.
+  - ENVIRONMENT: the sun's colour, bearing and elevation (or drag the ☀
+    round the map's rim); planets, near or far in the distance.
   - CRAFT: add a flight group or a nav buoy, and give each craft its side,
     skill, warheads, orders (patrol, dogfight, hunt, attack, disable, board,
-    rearm, fly with a leader), when it arrives and when it withdraws.
+    rearm, fly with a leader, fly to nav points), when it arrives and when it
+    withdraws. Any of these events can wait on REACHED A NAV POINT: craft
+    coming within a range of a nav buoy (or, with no buoy picked, getting to
+    the end of their route). A fighter that withdraws can fly home and dock
+    with a Star Destroyer, frigate or carrier of its side instead of jumping
+    out: TIEs, which have no hyperdrive, always do. It goes to the one you
+    pick, else the one it launched from, and to the nearest other if that
+    one is destroyed. A Star Destroyer, frigate or carrier has a FIGHTERS
+    section: LAUNCH A FLIGHT FROM IT adds TIEs that launch from under it 5 s
+    after it arrives, RECALLS THEM WHEN calls them all home, and JUMPS OUT
+    ONCE ABOARD sends it away once every one left is aboard or destroyed. So
+    an ISD can jump in at a set time, put out its TIEs, take them back and
+    leave.
   - OBJECTIVES: the primary goals (destroy, protect, inspect, capture, escort,
     arrive, keep, survive for a time), and the secondary and bonus ones.
   - EVENTS: truces and the radio.
@@ -157,7 +176,10 @@ the arrow keys) or the list.
 - **R** — target the ship nearest the centre of your view
 - **I** — target the nearest warhead homing on you (else the nearest enemy one)
 - **F9 / F10** — laser / shield power (0–4, as in the original: above 2
-  recharges, below drains, and each step costs or gives speed)
+  recharges, below drains, and each step costs or gives speed). The ship status
+  shows each setting on its bar: ▲▲ / ▲ charging (the bar glows and pulses),
+  ■ holding, ▼ / ▼▼ draining (it dims and flickers), and ENG the top speed
+  the settings leave you
 - **G** — dock (when near a friendly ship that accepts docking), or hyperspace
   home in a mission with no ship to dock with
 - **X** — lasers or ion cannons, in a craft that has both (the Assault Gunboat)
@@ -165,7 +187,21 @@ the arrow keys) or the list.
   (the DEVELOPER panel is hidden: click the SETTINGS title five times quickly to
   show it; it also has ALL MISSIONS OPEN, for playing any built mission in any
   order, and the briefing's layout, WIDE or CLASSIC)
-- **Esc** — pause menu
+- **The debrief** keeps the mission's statistics, as the original's did (ships
+  destroyed, and by you; ships lost; ships captured): the mission time, enemy
+  craft destroyed, escaped, captured and disabled, friendly craft lost (and
+  which), your kills and hits, then every craft that scored with its kills,
+  hits landed and fate, and, opened, every craft in the battle by side
+- **Esc** — pause menu, with the mission's objectives as they stand: the
+  primary objectives with their progress, then how to end the mission, and
+  each secondary and bonus goal done, failed or still to do
+
+Over the ship status, the threat lights warn of who is after you: **LOCK** while
+an enemy tries for a missile lock ("An enemy craft is attempting missile lock",
+as the original says it, with a beep), **MISSILE** with one homing in (press I to
+target it), **IN SIGHTS** with an enemy fighter's guns on you in range, and
+**ON TAIL** with one behind you; each threat is ringed on screen, or pointed to
+at the edge.
 
 ### Testing
 

@@ -1,5 +1,6 @@
 import { sizeClass } from "../data/shipStats.js";
 import { noseOf } from "../controls/flight.js";
+import { jinked } from "./evasion.js";
 
 // Keeping fighters of one side apart. Without it two after the same enemy (or
 // making the same run on a capital ship) fly the same course into each other
@@ -50,7 +51,8 @@ export function crowding(scene, ship, range = SEPARATION) {
 export function spaced(scene, ship, point, range = SEPARATION) {
     if(!ship.faction || sizeClass(ship.name) !== 0) return point;
     const away = crowding(scene, ship, range);
-    if(!away) return point;
+    // (an ace under the guns of one on its tail weaves: ai/evasion.js)
+    if(!away) return jinked(scene, ship, point);
     return ship.position.clone().addScaledVector(noseOf(ship), BREAK_AWAY).addScaledVector(away, BREAK_AWAY);
 }
 

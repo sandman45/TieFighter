@@ -41,6 +41,8 @@ export default function createWarheadAttack({ modelGroup, warheads, perPass = In
         lastTick = now;
 
         const state = lock.update(dt, modelGroup, target);
+        // (who it is locking on, for the threat warning: HUD/threatWarning.js)
+        modelGroup.userData.warheadLock = { target, state, at: now };
         if (state !== 'locked' || now < nextLaunch || tooCloseToLaunch(modelGroup, target)) return null;
         nextLaunch = now + gapMs;
         firedThisPass++;

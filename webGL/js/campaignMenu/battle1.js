@@ -749,8 +749,15 @@ const ofAt = (x, y, z) => at(x * OF_SPREAD, y * OF_SPREAD, z);
 const ofPoint = (x, y, z) => point(x * OF_SPREAD, y * OF_SPREAD, z);
 const OF_SIGMA_AT = 330;          // Sigma's arrival: the original's +330 s
 const REINFORCE = 120;            // ours: Gamma's bombers, in place of a call for reinforcements
-const OF_ALPHA = ofAt(562, -18, 0);
+// (ours) Alpha flight starts between the Fogger and the outpost, as if just
+// launched from the Fogger (the original puts it out at (562, -18), toward the
+// Rebels); the other Interceptor groups, with no hyperdrive, launch from under
+// the Fogger as they arrive (MissionArrivals)
+const OF_ALPHA = ofAt(-95, -30, 0);
 const OF_D34 = ofAt(0, -16, -20);
+// (ours) the Fogger's loop, moved from round the outpost to beyond it, away
+// from where the Rebels come in (about (1350, 480)): 380 along that line
+const OF_FOGGER_SHIFT = { x: -357, y: -131 };
 const TO_D34 = Math.atan2(-(OF_D34.x - OF_ALPHA.x), -(OF_D34.z - OF_ALPHA.z));
 const OF_BETA = names('BETA', 8), OF_DELTA = names('DELTA', 8), OF_GAMMA = names('GAMMA', 6);
 const POST = names('POST', 2), CLAF = names('CLAF', 3), GINGER = names('GINGER', 3);
@@ -793,9 +800,9 @@ const missionOutpostFallen = {
         // buoys, and where the Rebels come from
         mapWaypoints: [
             { id: 'd34',    x: 0.45, y: 0.50, label: 'OUTPOST D-34',   type: 'target', primary: true },
-            { id: 'fogger', x: 0.60, y: 0.51, label: 'FRG FOGGER',     type: 'friendly' },
-            { id: 'start',  x: 0.62, y: 0.47, label: 'ALPHA (YOU)',    type: 'player' },
-            { id: 'sigma',  x: 0.59, y: 0.56, label: '',               type: 'friendly', hidden: true },
+            { id: 'fogger', x: 0.34, y: 0.52, label: 'FRG FOGGER',     type: 'friendly' },
+            { id: 'start',  x: 0.41, y: 0.51, label: 'ALPHA (YOU)',    type: 'player' },
+            { id: 'sigma',  x: 0.35, y: 0.57, label: '',               type: 'friendly', hidden: true },
             { id: 'b17',    x: 0.39, y: 0.55, label: 'BUOY B-17',      type: 'nav' },
             { id: 'b18',    x: 0.76, y: 0.66, label: 'BUOY B-18',      type: 'nav' },
             { id: 'b19',    x: 0.60, y: 0.34, label: 'BUOY B-19',      type: 'nav' },
@@ -959,17 +966,21 @@ const missionOutpostFallen = {
         ...flight('ETA', 3, 'TIE_FIGHTER', ofAt(168, 1010), imperialTie({
             arrival: { when: { all: [{ destroyed: OF_DELTA }, { destroyed: OF_GAMMA }], delay: 35 }, toward: 'D_34' },
         })),
-        // the command ship, round the outpost at 30%, its guns for fighters
+        // the command ship, at 30% on a loop beyond the outpost, its guns for
+        // fighters. (ours) The original has it circle the outpost, between it
+        // and the Rebels' arrival; here its loop is moved 380 out on the far
+        // side (OF_FOGGER_SHIFT), so the torpedo craft have the outpost to
+        // fly past and there is time to catch them on the way
         {
             designation: 'FOGGER',
             name: 'FRIGATE',
-            position: ofAt(470, -33),
+            position: ofAt(-230, -50),
             rotation: { ...facing },
             autoForward: false,
             faction: 'IMPERIAL',
             throttle: 0.3,
             turnRate: 0.002,
-            route: [ofPoint(61, 90), ofPoint(-93, 58, 128), ofPoint(-157, -70), ofPoint(-73, -146)],
+            route: [[61, 90, 0], [-93, 58, 128], [-157, -70, 0], [-73, -146, 0]].map(([x, y, z]) => ofPoint(x + OF_FOGGER_SHIFT.x, y + OF_FOGGER_SHIFT.y, z)),
             then: 'loop',
             turrets: { interval: 0.4 },
             weapons: { firing: false },
@@ -979,7 +990,7 @@ const missionOutpostFallen = {
         {
             designation: 'SIGMA',
             name: 'TRANSPORT',
-            position: ofAt(460, -209),
+            position: ofAt(-330, -260),
             rotation: { ...facing },
             autoForward: false,
             faction: 'IMPERIAL',
@@ -988,7 +999,7 @@ const missionOutpostFallen = {
             turnRate: 0.015,
             arrival: { when: { at: OF_SIGMA_AT }, toward: 'D_34', throttle: 0.5 },
             board: { target: 'D_34' },
-            route: [ofPoint(460, -209)],
+            route: [ofPoint(-330, -260)],
             then: 'hold',
             weapons: { firing: false },
         },

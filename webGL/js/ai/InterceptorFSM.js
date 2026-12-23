@@ -1,6 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import FiniteStateMachine from "./FiniteStateMachine.js";
-import NpcControls from "../controls/NpcControls.js";
+import NpcControls, { combatOf } from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
 import { perSecond } from "../data/handling.js";
 import EventBus from "../eventBus/EventBus.js";
@@ -17,6 +17,7 @@ import { sizeClass, hitsToBreakOff } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { spaced, chase, takenByOther, TAKEN } from "./spacing.js";
 import { homeShip, stationBy } from "./home.js";
+import { routePoint, reachOf } from "./routePoints.js";
 
 // EventBus has no unsubscribe, and this factory re-subscribes on every mission
 // (re)play — without a run guard, replaying the mission would stack duplicate
@@ -161,7 +162,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     const boltSpeed = (laser && laser.boltSpeed) || 2.2;
     function gunsOn(target) {
         if(!shootsToHit()) return isAimedAt(target);
-        if(!onTarget(modelGroup, target, gunsight.motion(), boltSpeed, GUN_RANGE)) return false;
+        if(!onTarget(modelGroup, target, gunsight.motion(), boltSpeed, GUN_RANGE, combatOf(modelGroup).aim)) return false;
         const forward = new THREE.Vector3(0, 0, -1)
             .applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(modelGroup.rotation)).normalize();
         return lineOfFireClear(target, forward);
@@ -330,7 +331,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // No one to fight: fly the patrol (modelConfiguration.patrol, waypoints
     // looped, as the original's squadrons circle their station), or else
     // circle where it started
-    const patrolPoints = (modelConfiguration.patrol || []).map(point => new THREE.Vector3(...point));
+    // (a point may name a nav buoy: flown to wherever it is, ai/routePoints.js)
+    const patrolPoints = modelConfiguration.patrol || [];
+    const patrolAt = new THREE.Vector3();
     let patrolLeg = 0;
     function patrol() {
         if(handleShipCollision()) return;
@@ -342,9 +345,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             fly(new THREE.Vector3(home.x, home.y, home.z), 0.5);
             return;
         }
-        const point = patrolPoints[patrolLeg % patrolPoints.length];
+        const named = patrolPoints[patrolLeg % patrolPoints.length];
+        const point = routePoint(scene, named, patrolAt);
+        if(!point) { patrolLeg++; return; }
         fly(point, 0.75);
-        if(modelGroup.position.distanceTo(point) < 60) patrolLeg++;
+        if(modelGroup.position.distanceTo(point) < 60 + reachOf(scene, named)) patrolLeg++;
     }
 
     fsm = new FiniteStateMachine({
@@ -406,7 +411,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 const target = pickTarget();
                 if(!target) { patrol(); return; }
 
-                if(hitsThisRun >= RUN_HITS) {
+                // (an ace stays on longer: pilotSkill.js#combatFor's nerve)
+                if(hitsThisRun >= Math.max(1, RUN_HITS + combatOf(modelGroup).nerve)) {
                     breakSteps = Math.round(BREAK_STEPS[0] + Math.random() * BREAK_STEPS[1]);
                     fsm.transition("egress");
                     return;

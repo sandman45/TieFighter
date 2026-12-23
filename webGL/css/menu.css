@@ -324,7 +324,48 @@
     justify-content: center;
     background: rgba(0,5,2,0.85);
     visibility: hidden;
+    gap: 40px;
 }
+
+/* the mission's objectives as they stand, beside the pause menu (HUD/pauseObjectives.js) */
+#pause-menu .pause-objectives {
+    flex: none;
+    width: 460px;
+    max-height: 70vh;
+    overflow-y: auto;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--text);
+    padding: 18px 26px;
+}
+.pause-objectives .panel-title { margin-bottom: 8px; }
+.pause-objectives .pause-obj-title { margin-top: 16px; }
+.pause-obj {
+    display: flex;
+    gap: 10px;
+    padding: 3px 0;
+    line-height: 1.35;
+}
+.pause-obj-mark { width: 14px; flex: none; text-align: center; }
+.pause-obj.done { color: var(--green); }
+.pause-obj.done .pause-obj-mark { text-shadow: 0 0 6px var(--green); }
+.pause-obj.open { color: #9fe0a0; }
+.pause-obj.open .pause-obj-mark { color: var(--text-dim); }
+.pause-obj.holding { color: #9fe0a0; }
+.pause-obj.holding .pause-obj-mark { color: #ffcc66; }
+.pause-obj.failed { color: var(--red); text-decoration: line-through; }
+.pause-obj.failed .pause-obj-mark { text-decoration: none; }
+.pause-obj-note { color: var(--text-dim); font-size: 12px; }
+.pause-obj-say { color: #ffcc66; margin: 4px 0 0 24px; font-size: 13px; }
+.pause-obj-ending {
+    margin-top: 10px;
+    color: var(--text-dim);
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+.pause-obj-ending.now { color: #ffcc66; text-shadow: 0 0 6px rgba(255, 204, 102, 0.5); }
 
 /* ── ABORT MISSION CONFIRMATION ── */
 .abort-mission-confirm {

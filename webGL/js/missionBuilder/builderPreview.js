@@ -3,26 +3,50 @@
 // planets and every craft on its start (drawn larger than life, so a fighter
 // can be seen across a 7000 map). Drag to turn the view, wheel to zoom; it
 // looks at the picked craft. refresh(draft, selection) after any change.
+// Engines glow as in the menus; it draws to 200000 and zooms out to 60000.
 
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { craft } from '../campaignMenu/backdropModels.js';
+import { craft, addEngines, flickerEngines } from '../campaignMenu/backdropModels.js';
 import { buildPlanet, LENGTHS } from '../campaignMenu/battleScene.js';
 import { planetsOf } from '../utils/mapBounds.js';
+import { glowTexture } from '../utils/glow.js';
 import { shipsOf } from './missionDraft.js';
 
 const ENLARGE = 10;         // craft drawn this many times their backdrop length
 const lengthOf = name => (LENGTHS[name] || 6) * ENLARGE;
+// how far it draws, and how far back the view may go: past the biggest map's far corner
+const FAR = 200000, FARTHEST = 60000;
+// craft with no engines to glow (the menus' scenes light every other one)
+const UNPOWERED = ['PLATFORM', 'MINE', 'CONTAINER', 'NAV_BUOY'];
+// the sun's disc, kept this far off in its direction from the camera, the size
+// a mission draws it (MissionOne#buildSunDisc: 260 and 1400 at 4800)
+const SUN_DISTANCE = 50000, SUN_CORE = 260 * SUN_DISTANCE / 4800, SUN_GLOW = 1400 * SUN_DISTANCE / 4800;
 
 export default function BuilderPreview(canvas) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // (a logarithmic depth buffer: a fighter up close and a planet far off both draw true)
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x010205);
-    const camera = new THREE.PerspectiveCamera(50, 1, 5, 40000);
+    const camera = new THREE.PerspectiveCamera(50, 1, 5, FAR);
     scene.add(new THREE.AmbientLight(0xffffff, 0.35));
     const sun = new THREE.DirectionalLight(0xffffff, 1);
     scene.add(sun);
-    scene.add(stars());
+    // and the sun itself, seen in the sky
+    const sunDisc = new THREE.Group();
+    const sunGlows = [[SUN_GLOW, 0.55, true], [SUN_CORE * 1.6, 0.9, true], [SUN_CORE, 1, false]].map(([size, opacity, tinted]) => {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: glowTexture(), color: 0xffffff, opacity, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+        }));
+        sprite.scale.setScalar(size);
+        sprite.userData.tinted = tinted;
+        sunDisc.add(sprite);
+        return sprite;
+    });
+    scene.add(sunDisc);
+    const sunWay = new THREE.Vector3(0.7, 0.45, -0.55).normalize();
+    const starField = stars();   // (kept about the camera: never drawn past)
+    scene.add(starField);
 
     const ships = new Map();            // designation → { name, group }
     let planets = [];
@@ -46,6 +70,8 @@ export default function BuilderPreview(canvas) {
         const s = backdrop.sun || { color: 0xffffff, direction: [0.7, 0.45, -0.55] };
         sun.color.set(s.color || 0xffffff);
         sun.position.set(...(s.direction || [0.7, 0.45, -0.55])).normalize().multiplyScalar(10000);
+        sunWay.copy(sun.position).normalize();
+        sunGlows.forEach(sprite => { if (sprite.userData.tinted) sprite.material.color.set(s.color || 0xffffff); });
         // the planets, built again (few, and only on change)
         planets.forEach(planet => scene.remove(planet));
         planets = planetsOf(backdrop).map((spec, i) => {
@@ -68,6 +94,8 @@ export default function BuilderPreview(canvas) {
                 ships.set(designation, entry);
                 craft(ship.name, lengthOf(ship.name)).then(group => {
                     if (ships.get(designation) !== entry) return;
+                    // its engines aglow, as in the menus' scenes (on the stern, before it is turned)
+                    if (!UNPOWERED.includes(ship.name)) addEngines(group, ship.name);
                     entry.group = group;
                     scene.add(group);
                     pose(entry, wanted.get(designation));
@@ -97,6 +125,8 @@ export default function BuilderPreview(canvas) {
         entry.group.position.set(ship.position.x, ship.position.y, ship.position.z);
         entry.group.rotation.y = ship.heading || 0;
         entry.group.visible = true;
+        // a ship that starts disabled is dead in space
+        (entry.group.userData.engines || []).forEach(glow => { glow.visible = !ship.disabled; });
     }
 
     function mark(selection) {
@@ -118,6 +148,12 @@ export default function BuilderPreview(canvas) {
 
     function loop() {
         if (!running) return;
+        starField.position.copy(camera.position);
+        sunDisc.position.copy(camera.position).addScaledVector(sunWay, SUN_DISTANCE);
+        // the engines waver, their halos showing while the camera can see into the nozzles
+        const time = performance.now() / 1000;
+        let phase = 0;
+        ships.forEach(({ group }) => { if (group) flickerEngines(group, time, (phase += 2.3), camera); });
         renderer.render(scene, camera);
         frame = requestAnimationFrame(loop);
     }
@@ -134,7 +170,7 @@ export default function BuilderPreview(canvas) {
     window.addEventListener('mouseup', () => { drag = null; });
     canvas.addEventListener('wheel', event => {
         event.preventDefault();
-        orbit.distance = Math.max(80, Math.min(30000, orbit.distance * (event.deltaY < 0 ? 0.87 : 1.15)));
+        orbit.distance = Math.max(80, Math.min(FARTHEST, orbit.distance * (event.deltaY < 0 ? 0.87 : 1.15)));
         place();
     }, { passive: false });
 

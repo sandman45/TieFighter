@@ -229,6 +229,24 @@ export function updateVolumes(config) {
     });
 }
 
+// a short warning beep, made on the spot (the threat warning's: no recording
+// needed), at the effects volume
+export function warningTone(frequency = 880, seconds = 0.12) {
+    if(!audioReady || (audioConfig && !audioConfig.sfx)) return;
+    const ctx = THREE.AudioContext.getContext();
+    if(!ctx || ctx.state !== 'running') return;
+    const volume = Math.min(1, (audioConfig && audioConfig.sfxVolume !== undefined ? audioConfig.sfxVolume : sfxVolume)) * 0.25;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + seconds);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + seconds);
+}
+
 export function playSound(type, obj) {
     if(audioReady) {
         if(AudioType[type].sound && AudioType[type].sound.isPlaying) {

@@ -51,7 +51,9 @@ export default (scene, config, collisionManager, audio) => {
 
     // A ship whose ionCannons flag is set (an Assault Gunboat out to disable
     // its target) fires ion bolts instead of lasers.
-    function fire(sourceShipMesh, numberOfLasers, laserType) {
+    // spread: degrees, a cone the volley is thrown off its nose by, at random
+    // (a computer pilot's accuracy by its skill, pilotSkill.js#combatFor)
+    function fire(sourceShipMesh, numberOfLasers, laserType, { spread = 0 } = {}) {
         // a computer pilot's volley costs its cannons' charge (ai/aiPower.js);
         // drained, nothing fires
         if(sourceShipMesh.aiPower && !sourceShipMesh.powerManaged && !sourceShipMesh.aiPower.trySpend()) return;
@@ -62,6 +64,12 @@ export default (scene, config, collisionManager, audio) => {
         // cannons sit either side of the nose, whatever way the ship faces
         const right = new THREE.Vector3(1, 0, 0).applyMatrix4(rotation).normalize();
         const direction = new THREE.Vector3(0, 0, -1).applyMatrix4(rotation).normalize();
+        if(spread > 0) {
+            // anywhere in the cone, evenly over its disc
+            const off = Math.tan(spread * Math.PI / 180) * Math.sqrt(Math.random()), turn = Math.random() * Math.PI * 2;
+            const up = new THREE.Vector3(0, 1, 0).applyMatrix4(rotation).normalize();
+            direction.addScaledVector(right, off * Math.cos(turn)).addScaledVector(up, off * Math.sin(turn)).normalize();
+        }
 
         const fired = [];
         for(let l=0; l<numberOfLasers; l++) {

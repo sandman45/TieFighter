@@ -1,4 +1,5 @@
 import { withShipStats, applyShipStats } from "../data/shipStats.js";
+import { applyBattleRanks } from "./enemyRanks.js";
 import academy from "./academy.js";
 import battle1, { HOTH } from "./battle1.js";
 import battle2 from "./battle2.js";
@@ -494,7 +495,9 @@ Object.assign(campaign, battle2);
 
 // fill in each ship's hull, shields, top speed and agility from the per-craft
 // table wherever a mission entry leaves them out
-Object.values(campaign).forEach((mission) => {
+Object.entries(campaign).forEach(([key, mission]) => {
+    // its enemy pilots' ranks, by the battle (enemyRanks.js)
+    applyBattleRanks(key, mission);
     withShipStats(mission.player);
     applyShipStats(mission.imperials);
     applyShipStats(mission.rebels);

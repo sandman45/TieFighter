@@ -5,7 +5,7 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import eventBus from "../eventBus/EventBus.js";
 import eventBusEvents from "../eventBus/events.js";
 import PowerSystem from "./PowerSystem.js";
-import { logMessage, showToast } from "../HUD/hud.js";
+import { logMessage, showToast, showPowerRates } from "../HUD/hud.js";
 import { createWarheadLock, tooCloseToLaunch } from "../sceneSubjects/weapons/WarheadLock.js";
 import { WARHEADS } from "../data/warheadStats.js";
 import { handling } from "../data/handling.js";
@@ -221,6 +221,12 @@ export default class FlyControls {
         const shieldEl = document.getElementById('shield-power-readout');
         if(laserEl) laserEl.textContent = this.power.getLaserSetting();
         if(shieldEl) shieldEl.textContent = this.power.hasShields() ? this.power.getShieldSetting() : '--';
+        // the settings drawn on the bars (hud.js#showPowerRates): how hard each recharges or drains
+        showPowerRates({
+            laser: this.power.getLaserSetting(),
+            shield: this.power.hasShields() ? this.power.getShieldSetting() : null,
+            engine: this.power.speedFactor(),
+        });
     };
 
     // a setting change keeps the same throttle percentage of the new top speed

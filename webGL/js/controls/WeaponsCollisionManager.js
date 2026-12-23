@@ -128,6 +128,10 @@ export default (weapons, userId, scene, sceneConstants) => {
                 // console.log(`Update ${obj.mesh.name} Hull: ${obj.mesh.hull}`);
 
                 if(obj.mesh.hull <= 0){
+                    // the killer by name, for the log (a craft already gone
+                    // leaves its id: a computer pilot's is its designation)
+                    const shooter = shooterId && scene && scene.children
+                        ? scene.children.find(child => child.userId === shooterId) : null;
 
                     // post so MultiPlayer can clean up hudShips
                     eventBus.post(eventType.SHIP_DESTROYED, {
@@ -137,7 +141,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                         faction: obj.mesh.faction,
                         ...(crashed ? { crashed } : {}),
                         // who did it (a userId), when it was a shot or a ram
-                        ...(shooterId ? { killedBy: shooterId } : {}),
+                        ...(shooterId ? { killedBy: shooterId, killer: (shooter && shooter.designation) || shooterId } : {}),
                     });
 
                     if(sceneConstants.multiPlayer.active){

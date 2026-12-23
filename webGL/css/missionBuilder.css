@@ -38,9 +38,17 @@
 .mb-body {
     flex: 1;
     display: flex;
-    gap: 10px;
+    gap: 0;
     min-height: 0;
 }
+/* the edges between the panels, dragged to resize them (MissionBuilderScreen#splitters) */
+.mb-split { flex: 0 0 10px; position: relative; touch-action: none; }
+.mb-split::after { content: ''; position: absolute; background: var(--border); transition: background 0.15s; }
+.mb-split:hover::after, .mb-split.dragging::after { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.mb-split-x { cursor: col-resize; }
+.mb-split-x::after { left: 4px; width: 2px; top: 30%; bottom: 30%; }
+.mb-split-y { cursor: row-resize; }
+.mb-split-y::after { top: 4px; height: 2px; left: 30%; right: 30%; }
 .mb-left {
     flex: 0 0 330px;
     display: flex;
@@ -76,8 +84,9 @@
     flex: 0 0 320px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0;
     min-height: 0;
+    min-width: 0;
 }
 .mb-inspector {
     flex: 1;
@@ -152,7 +161,7 @@
 .mb textarea { resize: vertical; width: 100%; box-sizing: border-box; }
 .mb select[multiple] option:checked { background: var(--green-dim); color: #000; }
 .mb input[type="color"] { width: 44px; height: 22px; background: none; border: 1px solid var(--border-bright); padding: 0; }
-.mb input[type="range"] { flex: 1; accent-color: var(--green); }
+.mb input[type="range"] { flex: 1; }
 .mb input:focus, .mb select:focus, .mb textarea:focus { outline: 1px solid var(--green); }
 .mb .mb-invalid { border-color: var(--red); color: var(--red); }
 .mb-json { font-size: 11px !important; }
@@ -220,3 +229,105 @@
 .mb-warning { color: var(--amber); }
 .mb-ok { color: var(--green); }
 .mb-message { color: #fff; }
+
+/* ── every control in the game's own look (the builder and the watch view) ── */
+/* scrollbars: the thin green one of the briefing, the service record and the model viewer, everywhere */
+#mission-builder-screen *, #watch-overlay * { scrollbar-width: thin; scrollbar-color: var(--green-dim) transparent; }
+#mission-builder-screen ::-webkit-scrollbar, #watch-overlay ::-webkit-scrollbar { width: 4px; height: 4px; }
+#mission-builder-screen ::-webkit-scrollbar-track, #watch-overlay ::-webkit-scrollbar-track { background: transparent; }
+#mission-builder-screen ::-webkit-scrollbar-thumb, #watch-overlay ::-webkit-scrollbar-thumb { background: var(--green-dim); }
+#mission-builder-screen ::-webkit-scrollbar-corner, #watch-overlay ::-webkit-scrollbar-corner { background: transparent; }
+
+/* number fields: the browser's spinners off, our ▲ ▼ (forms.js#spin) beside them */
+.mb input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.mb input[type="number"]::-webkit-inner-spin-button, .mb input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.mb-num { display: inline-flex; align-items: stretch; min-width: 0; }
+.mb .mb-row > .mb-num { flex: 1; }
+.mb-num > input[type="number"] { flex: 1; min-width: 0; width: 60px; border-right: none; }
+.mb-spin { display: flex; flex-direction: column; border: 1px solid var(--border-bright); }
+.mb-spin button {
+    flex: 1;
+    width: 18px;
+    padding: 0;
+    border: none;
+    background: #020a03;
+    color: var(--green-dim);
+    font-size: 7px;
+    line-height: 1;
+    cursor: pointer;
+}
+.mb-spin button + button { border-top: 1px solid var(--border-bright); }
+.mb-spin button:hover { background: var(--green-dim); color: #000; }
+.mb-num:focus-within .mb-spin { border-color: var(--green); }
+
+/* sliders: as Settings' volume */
+.mb input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 3px;
+    background: var(--border-bright);
+    outline: none;
+    margin: 8px 0;
+}
+.mb input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    cursor: pointer;
+}
+.mb input[type="range"]::-moz-range-thumb {
+    width: 13px; height: 13px;
+    border: none;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    cursor: pointer;
+}
+.mb input[type="range"]:focus { outline: none; }
+
+/* drop-downs: dark, with a green caret */
+.mb select:not([multiple]) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 22px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%2300cc44'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 7px center;
+    cursor: pointer;
+}
+.mb select option { background: #020a03; color: var(--green); }
+.mb select[multiple] { padding: 2px; }
+.mb select[multiple] option { padding: 1px 4px; }
+
+/* tick boxes: a green square, filled when on */
+.mb input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 0 0 auto;
+    width: 14px; height: 14px;
+    margin: 0 6px 0 0;
+    border: 1px solid var(--border-bright);
+    background: #020a03;
+    position: relative;
+    cursor: pointer;
+}
+.mb input[type="checkbox"]:hover { border-color: var(--green); }
+.mb input[type="checkbox"]:checked { border-color: var(--green); box-shadow: 0 0 6px rgba(0, 204, 68, 0.4); }
+.mb input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    left: 2px; top: 2px; right: 2px; bottom: 2px;
+    background: var(--green);
+}
+
+/* colours: the swatch alone, in a green frame */
+.mb input[type="color"] { -webkit-appearance: none; appearance: none; cursor: pointer; }
+.mb input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.mb input[type="color"]::-webkit-color-swatch { border: none; }
+.mb input[type="color"]::-moz-color-swatch { border: none; }
+
+/* a file picker is never shown (IMPORT's button opens it) */
+.mb input[type="file"] { display: none; }

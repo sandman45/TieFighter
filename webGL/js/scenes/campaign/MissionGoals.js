@@ -26,6 +26,13 @@ import { logMessage } from "../../HUD/hud.js";
 // EventBus has no unsubscribe: only the latest run's subscriptions act
 let latestRunId = 0;
 let latest = null;
+let latestStatus = null;
+
+// the latest mission's secondary and bonus goals as they stand, for the
+// pause menu: [{ kind, text, state: met | holding | failed | open, note }]
+export function goalStatus() {
+    return latestStatus ? latestStatus() : [];
+}
 
 const all = (list, set) => (list || []).every(name => set.has(name));
 const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured', 'disable'];   // can't come undone once met
@@ -115,6 +122,33 @@ export default ({ config = {}, playerUserId }) => {
         report(false);
     });
 
+    // a goal as it stands now, for the pause menu: met (for good), holding
+    // (met so far, can still be lost), failed (can't be met any more) or open
+    function stateOf(goal) {
+        const gone = name => destroyed.has(name);
+        const elapsed = startedAt === null ? 0 : now - startedAt;
+        if((goal.survive || []).some(gone)) return 'failed';
+        if(goal.noDamage && damaged) return 'failed';
+        if((goal.killedByPlayer || []).some(name => gone(name) && !playerKills.has(name))) return 'failed';
+        if((goal.inspect || []).some(name => gone(name) && !identified.has(name))) return 'failed';
+        if((goal.captured || []).some(name => gone(name) && !captured.has(name))) return 'failed';
+        if((goal.disable || []).some(name => gone(name) && !disabled.has(name) && !captured.has(name))) return 'failed';
+        if(goal.within !== undefined && (metAfter === null ? elapsed > goal.within : metAfter > goal.within)) return 'failed';
+        if(!isMet(goal)) return 'open';
+        return Object.keys(goal).every(k => SETTLED.includes(k) || ['text', 'kind', 'within'].includes(k)) ? 'met' : 'holding';
+    }
+
+    function status() {
+        const percent = (hits, shots) => (shots ? `${Math.round(100 * hits / shots)}%` : '--');
+        return goals.map(goal => ({
+            kind: goal.kind,
+            text: goal.text,
+            state: stateOf(goal),
+            note: goal.accuracy !== undefined ? `NOW ${percent(stats.laserHits, stats.laserShots)}`
+                : goal.warheadAccuracy !== undefined ? `NOW ${percent(stats.warheadsHit, stats.warheadsFired)}` : '',
+        }));
+    }
+
     function judge() {
         const of = kind => {
             const list = goals.filter(goal => goal.kind === kind);
@@ -129,6 +163,7 @@ export default ({ config = {}, playerUserId }) => {
     }
 
     latest = judge;
+    latestStatus = status;
 
     return {
         name: 'MISSION_GOALS',

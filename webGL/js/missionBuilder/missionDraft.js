@@ -187,7 +187,7 @@ export function toMission(draft, writer = null) {
 }
 
 // ── checks ───────────────────────────────────────────────────────────────
-const TRIGGER_LISTS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded', 'droppedOff', 'badlyDamaged'];
+const TRIGGER_LISTS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded', 'droppedOff', 'badlyDamaged', 'reached'];
 export const TRIGGER_KINDS = TRIGGER_LISTS;
 
 // every designation a trigger names
@@ -195,6 +195,7 @@ export function namesIn(trigger) {
     if (!trigger || typeof trigger !== 'object') return [];
     return [
         ...TRIGGER_LISTS.flatMap(kind => trigger[kind] || []),
+        ...(trigger.nav ? [trigger.nav] : []),
         ...(trigger.any || []).flatMap(namesIn),
         ...(trigger.all || []).flatMap(namesIn),
         ...namesIn(trigger.not),
@@ -215,7 +216,8 @@ function triggersOf(mission) {
     return [
         ...(mission.messages || []).map(message => [`radio "${message.text}"`, message.when]),
         ...(mission.truces || []).map(truce => ['a truce', truce.until]),
-        ...shipsOf(mission).flatMap(ship => [[`${ship.designation}'s arrival`, ship.arrival && ship.arrival.when], [`${ship.designation}'s withdrawal`, ship.withdraw]]),
+        ...shipsOf(mission).flatMap(ship => [[`${ship.designation}'s arrival`, ship.arrival && ship.arrival.when], [`${ship.designation}'s withdrawal`, ship.withdraw],
+            [`${ship.designation}'s recall`, ship.recall]]),
     ].filter(([, trigger]) => trigger);
 }
 
@@ -239,6 +241,9 @@ export function namedCraft(mission) {
         add(`${where} arrival toward`, ship.arrival && typeof ship.arrival.toward === 'string' && ship.arrival.toward);
         add(`${where} arrival near`, ship.arrival && ship.arrival.near && ship.arrival.near.target);
         add(`${where} withdraw`, namesIn(ship.withdraw));
+        add(`${where} docks at`, ship.dockAt);
+        add(`${where} recall`, namesIn(ship.recall));
+        add(`${where} launches from`, ship.arrival && ship.arrival.from);
         add(`${where} attack`, ship.attackTarget);
         add(`${where} hunt`, ship.hunt);
         add(`${where} disable`, ship.disableTarget);
@@ -283,7 +288,9 @@ export function validate(mission) {
     const room = ([x, y = 0, z]) => Math.min(size.x / 2 - Math.abs(x), size.y / 2 - Math.abs(z), size.z / 2 - Math.abs(y));
     ships.forEach(({ designation, position = {}, route = [], patrol = [] }) => {
         if (room([position.x || 0, position.y || 0, position.z || 0]) < EDGE_ROOM) errors.push(`${designation} is less than ${EDGE_ROOM} from the map's edge.`);
-        if ([...route, ...patrol].some(p => room(Array.isArray(p) ? p : [p.x, p.y, p.z]) < EDGE_ROOM)) errors.push(`${designation}'s route goes within ${EDGE_ROOM} of the map's edge.`);
+        const points = [...route, ...patrol];
+        if (points.filter(p => typeof p !== 'string').some(p => room(Array.isArray(p) ? p : [p.x, p.y, p.z]) < EDGE_ROOM)) errors.push(`${designation}'s route goes within ${EDGE_ROOM} of the map's edge.`);
+        points.filter(p => typeof p === 'string' && !seen.has(p)).forEach(p => errors.push(`${designation}'s route flies to ${p}, which isn't in the mission.`));
     });
     return { ok: errors.length === 0, errors, warnings };
 }

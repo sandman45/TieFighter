@@ -5,6 +5,7 @@ import { perSecond } from "../../data/handling.js";
 import { faceToward } from "../../sceneSubjects/Hyperspace.js";
 import { boxOf } from "../../utils/shipBox.js";
 import { hasHyperdrive } from "../../data/shipStats.js";
+import { MOTHERSHIPS, LAUNCH_DROP } from "../../ai/dockHome.js";
 
 // Ships that join a mission part way through, as the original's flight groups
 // do: a ship config's `arrival` is a trigger (missionTriggers.js), and the
@@ -20,8 +21,7 @@ const STAGGER = 0.35;   // seconds between the ships of one trigger
 // side (dockRank), else the nearest Star Destroyer (ISD or VSD), frigate or
 // escort carrier of its side; with
 // none there it jumps in after all.
-const MOTHERSHIPS = ['ISD', 'VSD', 'FRIGATE', 'ESCORT_CARRIER'];
-const LAUNCH_DROP = 18;  // this far below the hull's box
+// (the hangar, LAUNCH_DROP below the hull's box, is where they dock again: ai/dockHome.js)
 const LAUNCH_GAP = 14;   // between craft launched together
 
 export default ({ ships, configs, triggers, hyperspace, scene }) => {
@@ -69,7 +69,10 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
             const away = ship.position.clone().sub(centre).setLength(near.distance || 400);
             ship.position.copy(centre).add(away);
         }
-        const mother = !config.arrival.near && !hasHyperdrive(ship.name) && mothershipFor(ship);
+        // (arrival.from: launched from that carrier, while it is in the battle)
+        const named = config.arrival.from && scene && scene.children.find(other => other.designation === config.arrival.from
+            && other.faction === ship.faction && other.hull > 0 && other.arrived !== false && !other.jumping);
+        const mother = named || (!config.arrival.near && !hasHyperdrive(ship.name) && mothershipFor(ship));
         if (mother) {
             const box = boxOf(mother);
             const centre = box.getCenter(new THREE.Vector3());

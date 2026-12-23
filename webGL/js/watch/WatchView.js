@@ -40,10 +40,10 @@ export const isWatching = () => !!current;
 // (EventBus has no unsubscribe: subscribed once, for whichever view is open)
 const pretty = designation => String(designation || '').replace(/_/g, ' ');
 EventBus.subscribe(events.SHIP_ARRIVED, ({ designation } = {}) => current && current.note(`${pretty(designation)} arrived`, designation));
-EventBus.subscribe(events.SHIP_DEPARTED, ({ designation } = {}) => current && current.note(`${pretty(designation)} left the battle`, designation));
+EventBus.subscribe(events.SHIP_DEPARTED, ({ designation, docked } = {}) => current && current.note(`${pretty(designation)} ${docked ? `docked with ${pretty(docked)}` : 'left the battle'}`, designation));
 EventBus.subscribe(events.SHIP_DISABLED, ({ designation } = {}) => current && current.note(`${pretty(designation)} disabled`, designation));
 EventBus.subscribe(events.SHIP_CAPTURED, ({ designation } = {}) => current && current.note(`${pretty(designation)} captured`, designation));
-EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, killedBy } = {}) => current && current.destroyed(designation, killedBy));
+EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, killedBy, killer, crashed } = {}) => current && current.destroyed(designation, killedBy, killer, crashed));
 EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => current && current.outcome('PRIMARY OBJECTIVES MET', 'met'));
 EventBus.subscribe(events.MISSION_FAILED, ({ reason } = {}) => current && current.outcome(`MISSION FAILED: ${reason || ''}`, 'failed'));
 onLogMessage(message => current && current.comms(message));
@@ -505,14 +505,18 @@ export default function WatchView({ camera, scene, ships, config }) {
         note(text, designation) {
             if (designation === undefined || !ships.some(ship => ship.designation === designation && ship.observer)) line(esc(text).replace(esc(pretty(designation)), named(designation)));
         },
-        destroyed(designation, killedBy) {
+        destroyed(designation, killedBy, killerName, crashed) {
             const ship = ships.find(each => each.designation === designation);
             if (!ship || ship.observer) return;
             const killer = killedBy && ships.find(each => each.userId === killedBy || each.designation === killedBy);
-            line(`${named(designation)} destroyed${killer ? ` by ${named(killer.designation)}` : ''}`, 'loss');
+            const by = killer ? named(killer.designation) : killerName ? named(killerName) : null;
+            line(`${named(designation)} destroyed${by ? ` by ${by}` : crashed ? ' in a collision' : ''}`, 'loss');
             if (picked === ship) renderInfo();
         },
-        comms(message) { line(esc(message), 'comms'); },
+        comms(message) {
+            if (/ SHIP DESTROYED — /.test(message)) return;   // (destroyed() has it, by whom)
+            line(esc(message), 'comms');
+        },
         outcome(text, kind) {
             if (ending && ending.kind === 'failed') return;   // (the first failure stands)
             ending = { text, kind };

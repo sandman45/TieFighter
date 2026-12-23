@@ -1,4 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import ThreatWarning from "../../HUD/threatWarning.js";
 
 import Floor from "../../sceneSubjects/Floor.js";
 import { mapSize } from "../../utils/mapBounds.js";
@@ -18,6 +19,7 @@ import ModelLoader, { Model } from "../../utils/ModelLoader.js";
 import FlyControls from "../../controls/FlyControls.js";
 import MissionObjectives from "./MissionObjectives.js";
 import MissionGoals from "./MissionGoals.js";
+import MissionStats from "./MissionStats.js";
 import DockingManager from "../../controls/DockingManager.js";
 import MissionFailureManager from "../../controls/MissionFailureManager.js";
 import TransportArrivalManager from "../../controls/TransportArrivalManager.js";
@@ -179,6 +181,8 @@ export default (canvas, canvas2, models, campaignConfiguration, { watch = false 
         }));
         // secondary and bonus goals, and the player's shooting (the service record)
         sceneSubjects.push(MissionGoals({ config: campaignConfiguration.objectives, playerUserId: playerShip.mesh.userId }));
+        // every craft's kills, hits and fate, for the debrief
+        sceneSubjects.push(MissionStats({ ships: hudShips, player: watch ? null : playerShip.mesh }));
 
         const dockTarget = ships.find(ship => ship.mesh.designation === campaignConfiguration.objectives.dockDesignation);
         // a second dock ship, for when the first is lost (objectives.fallbackDock)
@@ -231,18 +235,22 @@ export default (canvas, canvas2, models, campaignConfiguration, { watch = false 
     // ships that join later and the radio, on the original's triggers
     const allConfigs = [...(campaignConfiguration.imperials || []), ...(campaignConfiguration.rebels || [])];
     const truces = campaignConfiguration.truces || [];
-    if(allConfigs.some(config => config.arrival || config.withdraw) || campaignConfiguration.messages || truces.length) {
+    if(allConfigs.some(config => config.arrival || config.withdraw || config.recall) || campaignConfiguration.messages || truces.length) {
         const triggers = MissionTriggers({
+            scene,
             present: ships.filter(ship => ship.mesh.arrived !== false).map(ship => ship.mesh.designation),
         });
         const arrivals = MissionArrivals({ ships: hudShips, configs: allConfigs, triggers, hyperspace, scene });
         sceneSubjects.push(triggers, arrivals,
-            MissionWithdrawals({ ships: hudShips, configs: allConfigs, triggers, arrivals }),
+            MissionWithdrawals({ ships: hudShips, configs: allConfigs, triggers, arrivals, hyperspace }),
             MissionMessages({ messages: campaignConfiguration.messages, triggers }),
             MissionTruces({ truces, triggers }));
     } else {
         MissionTruces({ truces: [] });   // (no mission keeps the last one's truces)
     }
+
+    // who is after the player: missile locks, warheads, guns on them (not while watching)
+    if(!watch) sceneSubjects.push(ThreatWarning({ scene, player: playerShip.mesh, warheads, camera }));
 
     // a training mission: the instructor's script, and its courses' rings
     const training = !watch && campaignConfiguration.training;

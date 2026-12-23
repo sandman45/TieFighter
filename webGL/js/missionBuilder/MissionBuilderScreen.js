@@ -25,7 +25,7 @@ import BuilderMap, { HeightStrip } from './builderMap.js';
 import BuilderPreview from './builderPreview.js';
 import { shipForm, planetForm, pathField } from './inspector.js';
 import {
-    esc, bind, text, area, number, bool, select as selectField, multi, button, section, trigger, color, set as setPath,
+    esc, bind, text, area, number, bool, select as selectField, multi, button, section, trigger, color, spin, set as setPath,
 } from './forms.js';
 
 const WORKING = 'missionBuilderDraft';
@@ -163,6 +163,25 @@ function renderTab() {
         OBJECTIVES: objectivesTab, EVENTS: eventsTab, BRIEFING: briefingTab,
     }[tab]();
     panel.innerHTML = `<div data-root="mission">${body}</div>`;
+    keepSections(panel);
+}
+
+// a section opened or closed stays so when its form is drawn again (every
+// change that alters the form redraws it), by its panel and title
+const sectionsOpen = new Map();
+function keepSections(box) {
+    const keyOf = details => `${box.id}:${details.querySelector('summary') ? details.querySelector('summary').textContent : ''}`;
+    if (!box.dataset.keepsSections) {
+        box.dataset.keepsSections = '1';
+        // (toggle doesn't bubble: caught on the way down)
+        box.addEventListener('toggle', event => {
+            if (event.target.tagName === 'DETAILS') sectionsOpen.set(keyOf(event.target), event.target.open);
+        }, true);
+    }
+    box.querySelectorAll('details').forEach(details => {
+        const key = keyOf(details);
+        if (sectionsOpen.has(key)) details.open = sectionsOpen.get(key);
+    });
 }
 
 function renderInspector() {
@@ -170,7 +189,8 @@ function renderInspector() {
     const box = $('mbInspector');
     if (ship) box.innerHTML = `<div data-root="ship">${shipForm(ship, draft)}</div>`;
     else if (planet) box.innerHTML = `<div data-root="planet">${planetForm(planet, selection.index)}</div>`;
-    else box.innerHTML = '<div class="mb-note">PICK A CRAFT OR PLANET ON THE MAP, OR IN THE CRAFT TAB.<br><br>DRAG THE MAP TO PAN · WHEEL TO ZOOM<br>DRAG A CRAFT TO MOVE IT · THE BAR BESIDE THE MAP SETS ITS HEIGHT<br>SHIFT-CLICK: ADD A WAYPOINT · DEL: DELETE · CTRL+Z: UNDO</div>';
+    else box.innerHTML = '<div class="mb-note">PICK A CRAFT OR PLANET ON THE MAP, OR IN THE CRAFT TAB.<br><br>DRAG THE MAP TO PAN · WHEEL TO ZOOM<br>DRAG A CRAFT TO MOVE IT · THE BAR BESIDE THE MAP SETS ITS HEIGHT<br>SHIFT-CLICK: ADD A WAYPOINT (ON A NAV BUOY: FLY TO IT) · DEL: DELETE · CTRL+Z: UNDO</div>';
+    keepSections(box);
 }
 
 function missionTab() {
@@ -183,7 +203,7 @@ function missionTab() {
         text('TAGLINE', 'tagline', draft),
         area('PRELUDE (BEFORE THE BRIEFING)', 'prelude', draft, 3),
         area('AFTERMATH (THE DEBRIEF, ON SUCCESS)', 'aftermath', draft, 3),
-        `<label class="mb-row"><span class="mb-label">MAP SIZE</span><input type="number" step="500" min="3000" max="16000" data-mapsize value="${size}"><span class="mb-hint">across, each way</span></label>`,
+        `<label class="mb-row"><span class="mb-label">MAP SIZE</span>${spin(`<input type="number" step="500" min="3000" max="16000" data-mapsize value="${size}">`)}<span class="mb-hint">across, each way</span></label>`,
         section('ENDING', [
             selectField('DOCK WITH', 'objectives.dockDesignation', draft, ships, { blank: 'NONE' }),
             o.dockDesignation ? text('DOCK NAME (HUD)', 'objectives.dockName', draft) : '',
@@ -205,6 +225,7 @@ function environmentTab() {
             color('COLOUR', 'backdrop.sun.color', draft),
             `<label class="mb-row"><span class="mb-label">BEARING</span><input type="range" min="-180" max="180" data-sun="azimuth" value="${azimuth}"><span class="mb-hint">${azimuth}°</span></label>`,
             `<label class="mb-row"><span class="mb-label">ELEVATION</span><input type="range" min="-80" max="85" data-sun="elevation" value="${elevation}"><span class="mb-hint">${elevation}°</span></label>`,
+            '<div class="mb-note">BEARING: 0° NORTH (THE MAP\'S TOP), 90° EAST. OR DRAG THE ☀ ROUND THE MAP\'S RIM. ELEVATION: ABOVE (+) OR BELOW (−) THE BATTLE.</div>',
         ].join('')),
         section('PLANETS', [
             planets.length ? planets.map((planet, index) => `<div class="mb-list-row${selection && selection.kind === 'planet' && selection.index === index ? ' active' : ''}" data-pick-planet="${index}">
@@ -223,7 +244,7 @@ function craftTab() {
             `<label class="mb-row"><span class="mb-label">CRAFT</span><select id="mbAddType">${CRAFT.map(name => `<option value="${name}">${esc(CRAFT_NAMES[name] || name)}</option>`).join('')}</select></label>`,
             `<label class="mb-row"><span class="mb-label">SIDE</span><select id="mbAddSide">${SIDES.map(side => `<option>${side}</option>`).join('')}</select></label>`,
             `<label class="mb-row"><span class="mb-label">FLIGHT GROUP</span><input type="text" id="mbAddGroup" placeholder="e.g. RED"></label>`,
-            `<label class="mb-row"><span class="mb-label">HOW MANY</span><input type="number" id="mbAddCount" min="1" max="12" value="3"></label>`,
+            `<label class="mb-row"><span class="mb-label">HOW MANY</span>${spin('<input type="number" id="mbAddCount" min="1" max="12" value="3">')}</label>`,
             `<div class="mb-row">${button('ADD TO THE MIDDLE OF THE MAP', 'add-craft')}${button('ADD A NAV BUOY', 'add-buoy')}</div>`,
         ].join('')),
         ...bySide.map(({ side, ships: list }) => section(`${side} · ${list.length}`, list.map(ship => `<div class="mb-list-row${selectedShip() === ship ? ' active' : ''}" data-pick="${esc(ship.designation)}">
@@ -329,9 +350,10 @@ function status(message) {
 }
 
 // ── actions ──────────────────────────────────────────────────────────────
-function addCraft(name, side, group, count) {
+// (setup(craft, i): anything more for each; at: where, else the map's middle)
+function addCraft(name, side, group, count, { setup, at: where, keepSelection } = {}) {
     const ships = shipsOf(draft);
-    const at = map ? map.centre() : { x: 0, z: 0 };
+    const at = where || (map ? map.centre() : { x: 0, z: 0 });
     const big = CAPITAL.has(name);
     const added = [];
     for (let i = 0; i < count; i++) {
@@ -340,10 +362,11 @@ function addCraft(name, side, group, count) {
             position: { x: at.x + Math.round((i - (count - 1) / 2) * (big ? 400 : 30)), y: HEIGHT, z: at.z } });
         if (FIGHTERS.has(name)) craft.dogfight = true;
         if (big) craft.turrets = { targets: 'fighters', interval: 0.6 };
+        if (setup) setup(craft, i);
         added.push(craft);
     }
     setShips([...ships, ...added]);
-    selection = { kind: 'ship', designation: added[0].designation };
+    if (!keepSelection) selection = { kind: 'ship', designation: added[0].designation };
     changed({ rerender: true });
 }
 
@@ -357,6 +380,17 @@ function onAction(action, target) {
     }
     case 'add-buoy':
         return addCraft('NAV_BUOY', 'NEUTRAL', 'NAV', 1);
+    // a flight that launches from the picked carrier once it is there
+    case 'deploy-flight': {
+        const box = $('mbInspector');
+        const type = box.querySelector('[data-deploy-type]').value;
+        const count = Math.max(1, Math.min(12, Number(box.querySelector('[data-deploy-count]').value) || 1));
+        return addCraft(type, ship.faction, '', count, {
+            at: { x: ship.position.x, z: ship.position.z + 150 },
+            keepSelection: true,
+            setup: craft => { craft.arrival = { when: { arrived: [ship.designation], delay: 5 }, from: ship.designation }; },
+        });
+    }
     case 'make-player':
         shipsOf(draft).forEach(each => { delete each.playerName; });
         ship.playerName = 'PLAYER1';
@@ -384,6 +418,14 @@ function onAction(action, target) {
     case 'clear-path':
         delete ship[pathField(ship)];
         return changed({ rerender: true });
+    // a nav point (or any craft) as the route's next point: flown to wherever it is
+    case 'fly-to': {
+        const name = $('mbInspector').querySelector('[data-fly-to]').value;
+        if (!name) return;
+        const field = pathField(ship);
+        ship[field] = [...(ship[field] || []), name];
+        return changed({ rerender: true });
+    }
     case 'rekey':
         draft.key = keyFor(draft.title);
         return changed({ rerender: true });
@@ -543,12 +585,15 @@ export function buildScreen() {
             </div>
             <div class="mb-body">
                 <div class="panel mb-left"><div class="mb-tabs" id="mbTabs"></div><div class="mb-tab-body" id="mbTabBody"></div></div>
+                <div class="mb-split mb-split-x" data-split="left" title="drag to resize · double-click: as it was"></div>
                 <div class="mb-centre">
                     <canvas id="mbMap"></canvas>
                     <canvas id="mbHeight"></canvas>
                 </div>
+                <div class="mb-split mb-split-x" data-split="right" title="drag to resize · double-click: as it was"></div>
                 <div class="mb-right">
                     <div class="panel mb-inspector" id="mbInspector"></div>
+                    <div class="mb-split mb-split-y" data-split="preview" title="drag to resize · double-click: as it was"></div>
                     <div class="mb-preview"><canvas id="mbPreview"></canvas><div class="mb-preview-hint">3D PREVIEW · DRAG · WHEEL</div></div>
                 </div>
             </div>
@@ -563,16 +608,38 @@ export function buildScreen() {
         pathField,
         moveShip(ship, x, z, { live }) { ship.position.x = x; ship.position.z = z; changed({ live }); if (!live) renderInspector(); },
         moveHeight(ship, y, { live }) { ship.position.y = y; changed({ live }); },
-        addWaypoint(ship, x, z) {
+        // a point, or (named) a nav buoy to fly to wherever it is
+        addWaypoint(ship, x, z, named) {
             const field = pathField(ship);
-            ship[field] = [...(ship[field] || []), [x, ship.position.y, z]];
+            ship[field] = [...(ship[field] || []), named || [x, ship.position.y, z]];
             changed({ rerender: true });
         },
-        moveWaypoint(ship, index, x, z, { live }) { ship[pathField(ship)][index][0] = x; ship[pathField(ship)][index][2] = z; changed({ live }); },
+        moveWaypoint(ship, index, x, z, { live }) {
+            const points = ship[pathField(ship)];
+            // (a nav point dragged off its buoy becomes a plain point)
+            if (!Array.isArray(points[index])) {
+                const craft = shipsOf(draft).find(each => each.designation === points[index]);
+                points[index] = [x, craft ? craft.position.y : ship.position.y, z];
+            }
+            points[index][0] = x; points[index][2] = z;
+            changed({ live });
+        },
         removeWaypoint(ship, index) { ship[pathField(ship)].splice(index, 1); changed({ rerender: true }); },
+        // the sun dragged round the map's rim: its bearing, the elevation kept
+        moveSun(azimuth, { live }) {
+            draft.backdrop = draft.backdrop || {};
+            const sun = draft.backdrop.sun = { color: 0xfff2dc, direction: [0.7, 0.45, -0.55], ...(draft.backdrop.sun || {}) };
+            const [dx, dy, dz] = sun.direction;
+            const elevation = Math.atan2(dy, Math.hypot(dx, dz));
+            sun.direction = [Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation)]
+                .map(value => Math.round(value * 1000) / 1000);
+            changed({ live });
+            if (!live && tab === 'ENVIRONMENT') renderTab();
+        },
         changed: ({ live }) => { changed({ live }); if (!live) renderInspector(); },
     };
     map = BuilderMap($('mbMap'), hooks);
+    splitters();
     strip = HeightStrip($('mbHeight'), { ...hooks, changed: ({ live }) => { changed({ live }); if (!live) renderInspector(); } });
 
     // forms: write into the mission, the picked craft or the picked planet
@@ -727,7 +794,67 @@ export function open() {
     window.addEventListener('keydown', keys);
 }
 
+// ── the panels' sizes: the edges between them dragged, kept for next time ──
+const LAYOUT_KEY = 'missionBuilderLayout';
+const LAYOUT = { left: 330, right: 320, preview: 230 };
+let layout = { ...LAYOUT };
+try { layout = { ...LAYOUT, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') }; } catch (error) { /* as it was */ }
+
+const screen = () => $('mission-builder-screen');
+
+function applyLayout() {
+    const container = screen();
+    const body = container.querySelector('.mb-body'), right = container.querySelector('.mb-right');
+    if (!body || !right) return;
+    const width = body.clientWidth || window.innerWidth;
+    const MAP = 300, SPLITS = 20;
+    layout.left = Math.round(Math.max(220, Math.min(layout.left, width - layout.right - MAP - SPLITS)));
+    layout.right = Math.round(Math.max(240, Math.min(layout.right, width - layout.left - MAP - SPLITS)));
+    const height = right.clientHeight || window.innerHeight * 0.8;
+    layout.preview = Math.round(Math.max(120, Math.min(layout.preview, height - 120)));
+    container.querySelector('.mb-left').style.flexBasis = `${layout.left}px`;
+    right.style.flexBasis = `${layout.right}px`;
+    container.querySelector('.mb-preview').style.flexBasis = `${layout.preview}px`;
+}
+
+function splitters() {
+    applyLayout();
+    let drag = null;
+    screen().querySelectorAll('[data-split]').forEach(split => {
+        split.addEventListener('pointerdown', event => {
+            event.preventDefault();
+            split.setPointerCapture(event.pointerId);
+            drag = { which: split.dataset.split, x: event.clientX, y: event.clientY, start: { ...layout } };
+            split.classList.add('dragging');
+        });
+        split.addEventListener('pointermove', event => {
+            if (!drag) return;
+            const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+            if (drag.which === 'left') layout.left = drag.start.left + dx;
+            else if (drag.which === 'right') layout.right = drag.start.right - dx;
+            else layout.preview = drag.start.preview - dy;
+            applyLayout();
+            onResize();
+        });
+        const end = () => {
+            if (!drag) return;
+            drag = null;
+            split.classList.remove('dragging');
+            localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+        };
+        split.addEventListener('pointerup', end);
+        split.addEventListener('pointercancel', end);
+        split.addEventListener('dblclick', () => {
+            layout[split.dataset.split] = LAYOUT[split.dataset.split];
+            applyLayout();
+            onResize();
+            localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+        });
+    });
+}
+
 function onResize() {
+    applyLayout();
     map.resize();
     strip.resize();
     if (preview) preview.resize();

@@ -36,10 +36,12 @@ const row = (label, control, hint = '') => `<label class="mb-row"><span class="m
 
 export const text = (label, path, root, hint) => row(label, `<input type="text" data-path="${path}" data-type="text" value="${esc(get(root, path))}">`, hint);
 export const area = (label, path, root, rows = 3) => `<div class="mb-row mb-col"><span class="mb-label">${label}</span><textarea rows="${rows}" data-path="${path}" data-type="text">${esc(get(root, path))}</textarea></div>`;
+// a number field with the game's own ▲ ▼ in place of the browser's (bind steps them)
+export const spin = input => `<span class="mb-num">${input}<span class="mb-spin"><button type="button" data-step="1" tabindex="-1" aria-label="up">▲</button><button type="button" data-step="-1" tabindex="-1" aria-label="down">▼</button></span></span>`;
 export const number = (label, path, root, { step = 1, min, max, hint } = {}) => row(label,
-    `<input type="number" step="${step}"${min !== undefined ? ` min="${min}"` : ''}${max !== undefined ? ` max="${max}"` : ''} data-path="${path}" data-type="number" value="${esc(get(root, path))}">`, hint);
+    spin(`<input type="number" step="${step}"${min !== undefined ? ` min="${min}"` : ''}${max !== undefined ? ` max="${max}"` : ''} data-path="${path}" data-type="number" value="${esc(get(root, path))}">`), hint);
 export const degrees = (label, path, root) => row(label,
-    `<input type="number" step="5" data-path="${path}" data-type="degrees" value="${get(root, path) === undefined ? '' : Math.round(get(root, path) * 180 / Math.PI)}">`, '°');
+    spin(`<input type="number" step="5" data-path="${path}" data-type="degrees" value="${get(root, path) === undefined ? '' : Math.round(get(root, path) * 180 / Math.PI)}">`), '°');
 export const bool = (label, path, root, hint) => row(label, `<input type="checkbox" data-path="${path}" data-type="bool"${get(root, path) ? ' checked' : ''}>`, hint);
 export const color = (label, path, root) => row(label, `<input type="color" data-path="${path}" data-type="color" value="${hex(get(root, path))}">`);
 export function select(label, path, root, options, { blank = '', type = 'select' } = {}) {
@@ -62,7 +64,9 @@ export const section = (title, body, open = true) => `<details class="mb-section
 // how many of them, and a delay; anything more (any/all/not) as JSON
 export function triggerKind(trigger) {
     if (!trigger) return '';
-    const keys = Object.keys(trigger).filter(key => key !== 'delay' && key !== 'count');
+    // (a reached trigger's nav point and range belong to it)
+    const own = trigger.reached ? ['delay', 'count', 'nav', 'range'] : ['delay', 'count'];
+    const keys = Object.keys(trigger).filter(key => !own.includes(key));
     if (keys.length === 1 && keys[0] === 'at') return 'at';
     if (keys.length === 1 && keys[0] === 'objectivesMet') return 'objectivesMet';
     if (keys.length === 1 && TRIGGER_KINDS.includes(keys[0])) return keys[0];
@@ -71,7 +75,7 @@ export function triggerKind(trigger) {
 const KIND_LABELS = {
     at: 'AT A TIME', arrived: 'ARRIVED', destroyed: 'DESTROYED (OR FLED)', attacked: 'ATTACKED', inspected: 'INSPECTED',
     disabled: 'DISABLED', captured: 'CAPTURED', outOfWarheads: 'OUT OF WARHEADS', boarding: 'BOARDING', boarded: 'BOARDED',
-    droppedOff: 'DROPPED OFF', badlyDamaged: 'HALF HULL GONE', objectivesMet: 'PRIMARY GOALS MET', advanced: 'ADVANCED (JSON)',
+    droppedOff: 'DROPPED OFF', badlyDamaged: 'HALF HULL GONE', reached: 'REACHED A NAV POINT', objectivesMet: 'PRIMARY GOALS MET', advanced: 'ADVANCED (JSON)',
 };
 export function trigger(label, path, root, designations, { none = 'NONE' } = {}) {
     const value = get(root, path);
@@ -82,6 +86,12 @@ export function trigger(label, path, root, designations, { none = 'NONE' } = {})
     else if (TRIGGER_KINDS.includes(kind)) {
         body = multi('CRAFT', `${path}.${kind}`, root, designations)
             + number('AT LEAST', `${path}.count`, root, { min: 1, hint: 'of them (blank: all)' });
+        // where they must get to: a nav buoy (or any craft), within a range; none: their route's end
+        if (kind === 'reached') {
+            const navs = designations.filter(name => /^NAV_/.test(name));
+            body += select('NAV POINT', `${path}.nav`, root, [...navs, ...designations.filter(name => !navs.includes(name))], { blank: 'END OF ITS ROUTE' })
+                + (get(root, `${path}.nav`) ? number('WITHIN', `${path}.range`, root, { min: 0, step: 25, hint: 'of its hull (blank: 250)' }) : '');
+        }
     } else if (kind === 'advanced') body = json('TRIGGER', path, root, 4);
     if (kind) body += number('DELAY', `${path}.delay`, root, { min: 0, hint: 's after' });
     return `<div class="mb-trigger"><label class="mb-row"><span class="mb-label">${label}</span><select data-trigger="${path}">
@@ -110,6 +120,17 @@ function read(input) {
 }
 
 export function bind(container, rootOf, changed) {
+    // ▲ ▼ beside a number field: a step, as the browser's own arrows do
+    container.addEventListener('click', event => {
+        const button = event.target.closest('[data-step]');
+        const input = button && button.closest('.mb-num') && button.closest('.mb-num').querySelector('input');
+        if (!input) return;
+        event.preventDefault();
+        if (input.value === '') input.value = input.min !== '' ? input.min : 0;
+        else if (button.dataset.step === '1') input.stepUp(); else input.stepDown();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     container.addEventListener('change', event => {
         const input = event.target;
         const root = rootOf(input);

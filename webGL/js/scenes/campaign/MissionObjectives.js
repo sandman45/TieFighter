@@ -17,6 +17,32 @@ function toDisplayName(designation) {
 // or MISSION_OBJECTIVES_MET posts.
 let latestRunId = 0;
 let missionScore = 0;
+let latestStatus = null;
+
+// the latest mission's primary objectives as they stand, for the pause menu:
+// { lines: [{ text, done, failed }], met, ending, scripted }
+export function objectiveStatus() {
+    return latestStatus ? latestStatus() : null;
+}
+
+// a flight group's name from a designation: RED_2 -> Red
+const groupOf = designation => toDisplayName(String(designation).replace(/_\d+$/, ''));
+
+// a list of designations by flight group, with how many of each are dealt
+// with: "Red 2/3, Gold 0/2"
+function byGroup(list, done) {
+    const groups = new Map();
+    list.forEach(designation => {
+        const name = groupOf(designation);
+        const group = groups.get(name) || { all: 0, done: 0 };
+        group.all++;
+        if (done(designation)) group.done++;
+        groups.set(name, group);
+    });
+    // (one group: its name alone, the count follows)
+    if(groups.size === 1) return [...groups.keys()][0];
+    return [...groups.entries()].map(([name, { all, done: count }]) => (all > 1 ? `${name} ${count}/${all}` : name + (count ? ' ✓' : ''))).join(', ');
+}
 
 export function getMissionScore() {
     return missionScore;
@@ -61,6 +87,37 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // what failed the mission, if anything did: the player still has to fly
     // home and dock, and the ship they dock at can still be lost meanwhile
     let failedBy = null;
+    let clock = 0;
+    const lostShips = new Set();   // protected ships destroyed
+
+    // what the pause menu lists
+    function status() {
+        const o = config;
+        const lines = [];
+        const destroy = o.destroyDesignations || [];
+        if(destroy.length) {
+            const gone = destroy.length - remainingEnemies.size;
+            const needed = destroy.length - allBut;
+            lines.push({ text: `${allBut ? `Drive off: all but ${allBut} of` : 'Destroy'} ${byGroup(destroy, d => !remainingEnemies.has(d))} (${Math.min(gone, needed)} of ${needed})`,
+                done: remainingEnemies.size <= allBut });
+        }
+        const list = (verb, all, remaining) => all && all.length
+            && lines.push({ text: `${verb} ${byGroup(all, d => !remaining.has(d))}${all.length > 1 ? ` (${all.length - remaining.size} of ${all.length})` : ''}`, done: remaining.size === 0 });
+        list('Inspect', o.inspectDesignations, remainingInspections);
+        list('See captured:', o.captureDesignations, remainingCaptures);
+        list('Escort home:', o.escortDesignations, remainingEscorts);
+        list('Hold until they arrive:', o.arriveDesignations, remainingArrivals);
+        keep.forEach(group => lines.push({ text: `Keep at least ${group.atLeast} of ${group.name || byGroup(group.designations, () => false)} (${group.alive.size} left)`,
+            done: false, failed: group.alive.size < group.atLeast }));
+        (o.noEscape || []).length && lines.push({ text: `Let none escape: ${byGroup(o.noEscape, () => false)}`, done: false, failed: noEscape.has(failedBy) });
+        if(surviveSeconds) {
+            const left = Math.max(0, Math.ceil(surviveSeconds - (startedAt === null ? 0 : clock - startedAt)));
+            lines.push({ text: survived ? `Hold out for ${Math.round(surviveSeconds)} s` : `Hold out: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} to go`, done: survived });
+        }
+        (o.protectDesignations || []).forEach(designation => lines.push({ text: `Protect ${toDisplayName(designation)}`, done: false, failed: lostShips.has(designation) }));
+        return { lines, met: objectivesMet, scripted: !!o.scripted, failed: !!failedBy };
+    }
+    latestStatus = () => (runId === latestRunId ? status() : null);
 
     function checkComplete() {
         // a training mission's script says when it is done (TrainingScript)
@@ -111,7 +168,7 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
 
     // an enemy that retreats (jumps to hyperspace) is out of the fight: it no
     // longer has to be destroyed, but it earns no kill score either
-    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation }) => {
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation, docked }) => {
         if(runId !== latestRunId || missionEnded || !designation) return;
         // unless the mission is to stop it (Counter-Attack's cargo ferries,
         // which "must not escape with their contraband")
@@ -123,12 +180,12 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         }
         if(remainingEnemies.has(designation)) {
             remainingEnemies.delete(designation);
-            logMessage(`ENEMY RETREATED — ${toDisplayName(designation).toUpperCase()} JUMPED TO HYPERSPACE`);
+            logMessage(`ENEMY RETREATED — ${toDisplayName(designation).toUpperCase()} ${docked ? `DOCKED WITH ${toDisplayName(docked).toUpperCase()}` : 'JUMPED TO HYPERSPACE'}`);
             checkComplete();
         }
     });
 
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, faction, killedBy }) => {
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, faction, killedBy, killer }) => {
         if(runId !== latestRunId || !designation) return;
 
         // as the original tells the player (STRINGS.DAT 478)
@@ -149,12 +206,16 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
             return;
         }
 
+        if(protectedDesignations.has(designation)) lostShips.add(designation);
         if(designation === playerDesignation || protectedDesignations.has(designation)) {
             missionEnded = true;
             failedBy = designation;
+            // (and by whom: "...destroyed by Red 2.")
+            const by = killer && killer !== designation
+                ? ` by ${killer === playerDesignation ? 'you' : toDisplayName(killer)}` : '';
             const reason = designation === playerDesignation
-                ? "Your TIE Fighter was destroyed."
-                : `${toDisplayName(designation)} was destroyed.`;
+                ? `Your TIE Fighter was destroyed${by}.`
+                : `${toDisplayName(designation)} was destroyed${by}.`;
             EventBus.post(events.MISSION_FAILED, { reason, designation });
             return;
         }
@@ -182,6 +243,7 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     return {
         name: 'MISSION_OBJECTIVES',
         update(time) {
+            clock = time;
             if(runId !== latestRunId || missionEnded || survived) return;
             if(startedAt === null) startedAt = time;
             if(time - startedAt >= surviveSeconds) {

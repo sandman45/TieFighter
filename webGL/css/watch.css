@@ -20,9 +20,7 @@
     font-size: 11px;
     letter-spacing: 1px;
 }
-.watch-panel::-webkit-scrollbar { width: 6px; }
-.watch-panel::-webkit-scrollbar-thumb { background: var(--border-bright); }
-.watch-panel { scrollbar-width: thin; scrollbar-color: var(--border-bright) transparent; }
+/* (its scrollbars: the game's thin green one, missionBuilder.css) */
 #watch-overlay button {
     font-family: var(--font-mono);
     font-size: 11px;

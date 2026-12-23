@@ -197,7 +197,17 @@ From the original's weapon tables (`warheadStats.js`).
 
 A computer pilot on a warhead run flies at 75% throttle and launches a pair each pass, locking again each time.
 
+**Threat warnings:**
+- **LOCK** (amber, blinking, a slow beep): an enemy is locking a warhead on you. The original says "An enemy craft is attempting missile lock" (STRINGS.DAT 320). As computer pilots launch only at size class 3 and up, in a fighter you see it from mines, and when you fly something bigger.
+- **MISSILE** (red, a fast beep): a warhead is homing on you. "Missile Warning!" (STRINGS.DAT 321): I targets it.
+- **IN SIGHTS** (red, ours): an enemy fighter within its gun range (115) with its nose within 10° of you.
+- **ON TAIL** (amber, ours): an enemy fighter within 290, within 45° of straight behind you, chasing you or with its nose within 30° of you.
+- Each is marked on screen (a ring; a diamond for a warhead), or by an arrow at the edge. Code: `HUD/threatWarning.js`.
+
 ## Ending a mission
+
+**The debrief's statistics.** As the original's debrief gave "Ships destroyed (by player)", "Ships lost" and "Ships captured" (TIETEXT 166–168), ours counts, for the mission: enemy craft destroyed (and by you), escaped (jumped out, or docked with their carrier), captured and disabled; friendly craft lost, by name; neutral craft destroyed; and per craft its kills (the craft that dealt the destroying hit, or ram; a collision with nothing to blame counts for no one), its hits landed (lasers and warheads) and its fate. Craft that never arrived aren't counted. Code: `scenes/campaign/MissionStats.js`, `missionBriefing/missionStatsView.js`.
+
 
 - A mission's primary goals may include holding out: survive for a set time (the mission builder's SURVIVE, `objectives.surviveSeconds`), counted on the mission clock, with "YOU HAVE HELD OUT" once it is up; the other primary goals must still be met.
 - Missions made in the mission builder (CUSTOM MISSIONS) play by these same rules, but count toward neither the campaign nor your record: no completed mission, award, kill score or flight stats.
@@ -248,6 +258,42 @@ How sharply a computer pilot turns: the share of the computer's turn, climb and 
 | TOP_ACE | 90% | 102°/s | 134°/s | |
 
 Your TIE Fighter turns at 80°/s.
+
+**How each rank fights (ours).** Skill changes more than turning (`pilotSkill.js#COMBAT`; a pilot between ranks, as the F8 tuner's enemy skill can make one, fights in proportion between them). VETERAN, every pilot's default, fights as the computer pilots always have; the ranks scale down from it and up from it.
+
+| Skill | Turn share | Shots a burst | Pause between bursts | Fires when | Accuracy (volley thrown off within) | Hits before breaking off a run | Jinks |
+|---|---|---|---|---|---|---|---|
+| NOVICE | 40% | 2 | × 1.5 (Imperial 1.5-3 s, others 3-6 s) | its bolts would strike | 1.5° | its craft's − 1 (at least 1) | no |
+| OFFICER | 50% | 3 | × 1.25 | its bolts would strike | 0.8° | its craft's | no |
+| VETERAN | 60% | 3 | × 1 (Imperial 1-2 s, others 2-4 s) | its bolts would strike | dead on | its craft's (a TIE 2, an X-wing 4, a gunboat 5) | no |
+| ACE | 75% | 5 | × 0.4 | its bolts would strike | dead on | its craft's + 2 | yes, 60% |
+| TOP_ACE | 90% | 8 | × 0.2 | the lead point is within 1.25 × the target's size | dead on | its craft's + 4 | yes, fully |
+
+A pilot jinks (`ai/evasion.js`) while an enemy fighter within 200 has its nose within 20° of it: it weaves off its course, side to side and up and down, so that pilot's sure shot stops being sure. Computer pilots fire only on a strike, so a fighter flying straight with an enemy on its tail is hit with nearly every bolt. A wingman's own pause (0.4-0.8 s) and a ship's `weapons.burstPause` are scaled the same way. Turrets aren't pilots: they keep their own aim.
+
+**The campaign gets harder battle by battle (ours).** Every enemy pilot without a rank of its own gets its battle's (`campaignMenu/enemyRanks.js`), and a flight's leader (designation ending `_1`) the leaders' rank. Ranks set in a mission always win: the academy's exam (NOVICE rebels, Captain Skerris an OFFICER) and Battle 1 (NOVICE Rebels and Mugaari, one OFFICER flight leader a mission). Your own side's pilots fly at the default, VETERAN. Custom missions take their ranks from the builder.
+
+| Battle | Enemy pilots | Flight leaders |
+|---|---|---|
+| Prologue: Skystrike Academy | NOVICE | OFFICER |
+| 1 The Aftermath of Hoth | NOVICE | OFFICER |
+| 2 The Sepan Civil War | OFFICER | VETERAN |
+| 3 Battle on the Frontier | OFFICER | VETERAN |
+| 4 Conflict at Mylok IV | VETERAN | VETERAN |
+| 5 Battle for Honor | VETERAN | ACE |
+| 6 Arms Race | VETERAN | ACE |
+| 7 Treachery at Ottega | VETERAN | ACE |
+| 8 Strategic Warfare | ACE | ACE |
+| 9 T/D Technology | ACE | TOP_ACE |
+| 10 New Threats | ACE | TOP_ACE |
+| 11 Hunt for Zaarin | ACE | TOP_ACE |
+| 12 Prelude to Endor | TOP_ACE | TOP_ACE |
+| 13 The Emperor's Will | TOP_ACE | TOP_ACE |
+
+
+**Going home to dock (ours, after the original's go-home order for craft with no hyperdrive).** A fighter that withdraws (a mission's withdraw trigger) and has no hyperdrive (the TIE/ln, Interceptor and Bomber), or is ordered to dock (`dockHome`), flies to the hangar under its carrier, 18 below its hull, and goes aboard: the carrier it is ordered to (`dockAt`), else the one it launched from, else the nearest Star Destroyer, frigate or escort carrier of its side. It slows as it comes in (full speed, 60% within 200, 30% within 60). If its carrier is destroyed on the way it makes for the nearest other; with none left it jumps out as before. Docked, it has left the battle, like a craft that jumped out: it no longer has to be destroyed, and earns no kill.
+
+**Carriers launching and recalling their fighters (ours).** A fighter can be set to launch from a named carrier (`arrival.from`), from under its hull, when its arrival trigger is met (the builder's default: 5 s after the carrier arrives). A carrier with a recall (`recall`, a trigger) calls every fighter it launched home when it is met: each withdraws and, if it has no hyperdrive (or is set to dock), docks with it; any not yet launched stay aboard. With `jumpWhenAboard` the carrier then jumps out, once every one of them is aboard or destroyed. A capital ship with no orders that is told to withdraw jumps out where it is.
 
 **With nothing left to attack (ours):**
 - Fighters on your side fly to your dock ship and hold station beside it, each in its own place in a ring.

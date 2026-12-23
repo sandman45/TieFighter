@@ -70,7 +70,7 @@ const primaryNames = o => new Set([...(o.destroyDesignations || []), ...(o.inspe
 // the map's frame: around every craft's start and route, square, with a margin
 function frame(mission) {
     const points = shipsOf(mission).flatMap(ship => [[ship.position.x, ship.position.z],
-        ...(ship.route || []).map(([x, , z]) => [x, z]), ...(ship.patrol || []).map(([x, , z]) => [x, z])]);
+        ...[...(ship.route || []), ...(ship.patrol || [])].filter(Array.isArray).map(([x, , z]) => [x, z])]);
     if (!points.length) {
         const size = mapSize({ x: 5000, y: 5000, z: 3000 }, mission);
         return { cx: 0, cz: 0, span: size.x };
