@@ -1,0 +1,105 @@
+/* ── WATCH (the mission builder's): the battle from above, nobody flying ── */
+#watch-overlay {
+    display: none;
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    z-index: 3002;   /* over the floating pilot badge (menu.css); the toasts show through */
+    font-family: var(--font-mono);
+    color: var(--text);
+    user-select: none;
+    touch-action: none;
+}
+#watchMarks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.watch-panel {
+    position: absolute;
+    background: rgba(1, 8, 3, 0.82);
+    border: 1px solid var(--border-bright);
+    box-sizing: border-box;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+.watch-panel::-webkit-scrollbar { width: 6px; }
+.watch-panel::-webkit-scrollbar-thumb { background: var(--border-bright); }
+.watch-panel { scrollbar-width: thin; scrollbar-color: var(--border-bright) transparent; }
+#watch-overlay button {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--green);
+    background: rgba(0, 30, 10, 0.8);
+    border: 1px solid var(--border-bright);
+    padding: 3px 9px;
+    cursor: pointer;
+}
+#watch-overlay button:hover, #watch-overlay button.active { background: var(--green); color: #000; }
+
+/* the bar along the top */
+.watch-top {
+    left: 12px; right: 12px; top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 10px;
+}
+.watch-name { font-family: var(--font-title); letter-spacing: 4px; color: var(--green); white-space: nowrap; }
+.watch-name b { margin-left: 10px; font-family: var(--font-mono); letter-spacing: 1px; color: var(--text); font-weight: normal; }
+.watch-clock { font-size: 15px; color: var(--green); min-width: 80px; }
+.watch-speeds { display: flex; gap: 3px; }
+.watch-goals { flex: 1; text-align: center; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch-goals.met { color: var(--green); text-shadow: 0 0 8px var(--green); }
+.watch-goals.failed { color: #ff5544; }
+#watch-overlay .watch-exit { color: var(--amber, #ffb020); border-color: var(--amber, #ffb020); }
+
+/* every craft, by side */
+.watch-roster {
+    left: 12px; top: 56px; bottom: 210px;
+    width: 200px;
+    overflow-y: auto;
+    padding: 6px;
+}
+.watch-side { margin: 6px 0 3px; letter-spacing: 2px; display: flex; justify-content: space-between; }
+.watch-side:first-child { margin-top: 0; }
+.watch-row { position: relative; padding: 2px 4px 4px; cursor: pointer; color: var(--text); }
+.watch-row:hover, .watch-row.picked { background: rgba(0, 255, 100, 0.12); }
+.watch-row i { position: absolute; left: 4px; bottom: 1px; height: 2px; max-width: calc(100% - 8px); opacity: 0.8; }
+.watch-row.gone { opacity: 0.35; text-decoration: line-through; }
+.watch-row.away { opacity: 0.5; font-style: italic; }
+
+/* the picked craft */
+.watch-info {
+    right: 12px; top: 56px;
+    width: 230px;
+    padding: 8px 10px;
+}
+.watch-info-name { font-size: 14px; letter-spacing: 2px; margin-bottom: 4px; }
+.watch-note { color: var(--amber, #ffb020); margin-bottom: 4px; }
+.watch-info-row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+.watch-info-row span { color: var(--text-dim, #6a8); }
+.watch-info-row b { font-weight: normal; text-align: right; }
+.watch-info button { margin-top: 8px; width: 100%; }
+
+/* what happened */
+.watch-log {
+    left: 12px; bottom: 34px;
+    width: min(560px, 45vw); height: 168px;
+    overflow-y: auto;
+    padding: 6px 8px;
+}
+.watch-line { padding: 1px 0; }
+.watch-time { color: var(--text-dim, #6a8); }
+.watch-line.comms { color: #9fe8b0; }
+.watch-line.loss { color: var(--text); }
+.watch-line.met { color: var(--green); }
+.watch-line.failed { color: #ff5544; }
+
+.watch-help {
+    position: absolute;
+    left: 12px; right: 12px; bottom: 10px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text-dim, #6a8);
+    text-align: center;
+    pointer-events: none;
+}

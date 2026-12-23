@@ -52,7 +52,12 @@ export function setHyperspaceHome(on) { homeByHyperspace = !!on; }
 export const returnOrder = () => (homeByHyperspace ? 'HYPERSPACE HOME' : `RETURN TO ${dockShip} AND DOCK`);
 const MAX_LOG_ENTRIES = 20;
 
+// others that keep the comms log too (the watch view's)
+const logListeners = [];
+export function onLogMessage(listener) { logListeners.push(listener); }
+
 export function logMessage(message) {
+    logListeners.forEach(listener => listener(message));
     const entriesEl = document.getElementById('message-log-entries');
     if(!entriesEl) return;
 

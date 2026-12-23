@@ -372,3 +372,52 @@ test('the model viewer: every craft by kind, the arrows and the list pick one, a
     await expect(page.locator('#menu')).toBeVisible();
     await expect(page.locator('#model-viewer-screen')).toBeHidden();
 });
+
+test('the mission builder: open it from DEVELOPER, add craft, save, and find it under CUSTOM MISSIONS with its AUTO briefing', async ({ page }) => {
+    await openMainMenu(page);
+    await openDeveloperPanel(page);
+    await page.locator('#missionBuilderBtn').click();
+    await expect(page.locator('#mission-builder-screen')).toBeVisible();
+    await expect(page.locator('#settings-screen')).toBeHidden();
+    await expect(page.locator('#mbStatus')).toContainText('READY TO FLY');
+    // (WATCH and TEST FLY launch the mission: not here, as e2e covers the menus only)
+    await expect(page.locator('#mbWatchBtn')).toBeVisible();
+    await expect(page.locator('#mbTestFlyBtn')).toBeVisible();
+
+    // a new mission: its title, two Y-wings and a nav buoy
+    await page.locator('[data-action="new"]').click();
+    await page.locator('#mbTabBody input[data-path="title"]').fill('Builder Test');
+    await page.locator('#mbTabBody input[data-path="title"]').press('Tab');
+    await page.locator('[data-tab="CRAFT"]').click();
+    await page.locator('#mbAddType').selectOption('Y_WING');
+    await page.locator('#mbAddSide').selectOption('REBELLION');
+    await page.locator('#mbAddGroup').fill('GOLD');
+    await page.locator('#mbAddCount').fill('2');
+    await page.locator('[data-action="add-craft"]').click();
+    await expect(page.locator('#mbTabBody [data-pick="GOLD_2"]')).toBeVisible();
+    await page.locator('[data-action="add-buoy"]').click();
+    await expect(page.locator('#mbTabBody [data-pick="NAV_2"]')).toBeVisible();
+
+    // saved in the browser only: this server has no MISSION_FILES
+    await page.locator('[data-action="save"]').click();
+    await expect(page.locator('#mbStatus')).toContainText('SAVED IN THIS BROWSER ONLY');
+    await clickById(page, 'mbBackBtn');
+    await expect(page.locator('#mission-builder-screen')).toBeHidden();
+    await expect(page.locator('#settings-screen')).toBeVisible();
+    await clickById(page, 'settingsBackBtn');
+
+    await page.locator('.menu-item[name="campaign"]').click();
+    await expect(page.locator('#campaignCustomBtn')).toBeVisible();
+    await clickById(page, 'campaignCustomBtn');
+    // (among any the repo ships, webGL/missions)
+    const row = page.locator('.campaign-mission-row', { hasText: 'Builder Test' });
+    await expect(row).toHaveCount(1);
+    await row.click();
+    await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionCustom_new_mission');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    // the AUTO briefing names what was built
+    await expect(page.locator('#mission-briefing')).toContainText('Builder Test');
+    await page.locator('#mission-briefing .question-btn[data-topic="threats"]').click();
+    await expect(page.locator('#mission-briefing')).toContainText('Y-W GOLD');
+});

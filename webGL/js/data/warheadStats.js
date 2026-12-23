@@ -104,6 +104,10 @@ export const LOCK_RANGE_LARGE = Math.round(244332 * TIE_LENGTH_RATIO);
 // outside their turrets' reach (the original's small-craft range, 356, made
 // every run a close one)
 export const LOCK_RANGE_MEDIUM = 600;
+// ours: the player's missiles lock on fighters and shuttles from 500, where
+// the original's 356 left too little time to hold a dogfighting craft in the
+// sights for a lock; computer pilots keep the original's
+export const PLAYER_LOCK_RANGE_SMALL = 500;
 
 export function lockRange(targetName) {
     if (sizeClassDivisor(targetName) > 1) return LOCK_RANGE_LARGE;

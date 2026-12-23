@@ -7,8 +7,10 @@ import { hostile } from "../data/sides.js";
 
 // The player's own ship. Every ship has a userId (NPCs fall back to their
 // designation), so only playerName, set on the player's mesh alone, tells it apart.
+// (watching a mission, watch/watchMission.js: the computer-flown craft that
+// stands in for the player, not the observer, who is never there)
 export function findPlayer(scene) {
-    return scene.children.find(child => child.playerName) || null;
+    return scene.children.find(child => child.standIn) || scene.children.find(child => child.playerName) || null;
 }
 
 // Is other an enemy of this side? Anyone on another side, but not neutrals.

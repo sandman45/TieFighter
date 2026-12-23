@@ -28,10 +28,11 @@ const LASERS = [
 
 // The original's map coordinates (x, y, and its altitude, z), each mission
 // centred on its battle: our x is the original's x, our z its y, and its
-// altitude (a third of it: the map's height is less than its width) is
-// added to the height the battle is fought at.
+// altitude added to the height the battle is fought at, all spread WIDE as
+// Battle 1's later missions are (battle1.js).
+const WIDE = 1.76;
 const placer = (cx, cy) => {
-    const at = (x, y, z = 0) => ({ x: Math.round(x - cx), y: HEIGHT + Math.round(z * 0.3), z: Math.round(y - cy) });
+    const at = (x, y, z = 0) => ({ x: Math.round((x - cx) * WIDE), y: HEIGHT + Math.round(z * WIDE), z: Math.round((y - cy) * WIDE) });
     const point = (x, y, z = 0) => { const p = at(x, y, z); return [p.x, p.y, p.z]; };
     // the briefing map, 4000 units across, centred on the battle
     const map = (x, y) => ({ x: Math.round((0.5 + (x - cx) / 4000) * 1000) / 1000, y: Math.round((0.5 + (y - cy) / 4000) * 1000) / 1000 });

@@ -24,7 +24,9 @@ export function getMissionScore() {
 
 export const OWN_SIDE_MESSAGE = 'YOU HAVE DESTROYED A CRAFT ON YOUR OWN SIDE';
 
-export default ({ config, playerDesignation, playerUserId = playerDesignation, playerFaction = 'IMPERIAL' }) => {
+// scoreless: a custom mission's (the mission builder's) kills count for the
+// debrief's score, not the pilot's
+export default ({ config, playerDesignation, playerUserId = playerDesignation, playerFaction = 'IMPERIAL', scoreless = false }) => {
     const runId = ++latestRunId;
     missionScore = 0;
     const remainingEnemies = new Set(config.destroyDesignations);
@@ -49,6 +51,11 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // groups of which at least so many must come through (keep: [{
     // designations, atLeast = 1, name }]: "at least one Asbo survives")
     const keep = (config.keep || []).map(group => ({ atLeast: 1, ...group, alive: new Set(group.designations) }));
+    // a time to hold out for, in seconds of the mission clock (the mission
+    // builder's survive objective; update() runs the clock)
+    const surviveSeconds = config.surviveSeconds || 0;
+    let survived = !surviveSeconds;
+    let startedAt = null;
     let missionEnded = false;
     let objectivesMet = false;   // (posted once: "all but n" goes on counting after)
     // what failed the mission, if anything did: the player still has to fly
@@ -59,7 +66,7 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         // a training mission's script says when it is done (TrainingScript)
         if(config.scripted) return;
         if(remainingEnemies.size <= allBut && remainingInspections.size === 0 && remainingEscorts.size === 0
-            && remainingArrivals.size === 0 && remainingCaptures.size === 0 && !objectivesMet) {
+            && remainingArrivals.size === 0 && remainingCaptures.size === 0 && survived && !objectivesMet) {
             objectivesMet = true;
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }
@@ -165,9 +172,23 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
             // a wingman's kill is its own: it still counts for the objective
             if(!killedBy || killedBy === playerUserId) {
                 missionScore += PilotStore.SCORE_VALUES.KILL;
-                PilotStore.awardKillScore();
+                if(!scoreless) PilotStore.awardKillScore();
             }
             checkComplete();
         }
     });
+
+    // a scene subject, for the clock
+    return {
+        name: 'MISSION_OBJECTIVES',
+        update(time) {
+            if(runId !== latestRunId || missionEnded || survived) return;
+            if(startedAt === null) startedAt = time;
+            if(time - startedAt >= surviveSeconds) {
+                survived = true;
+                showToast('YOU HAVE HELD OUT: OBJECTIVE COMPLETE');
+                checkComplete();
+            }
+        },
+    };
 };

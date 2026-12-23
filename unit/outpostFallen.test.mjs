@@ -16,7 +16,7 @@ import Warheads from '../webGL/js/sceneSubjects/weapons/Warheads.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import CraftFSM from '../webGL/js/ai/CraftFSM.js';
 import { createTurrets, GUN_RANGE } from '../webGL/js/ai/turrets.js';
-import { createPointDefence } from '../webGL/js/ai/pointDefence.js';
+import { createPointDefence, defendsAgainstWarheads } from '../webGL/js/ai/pointDefence.js';
 import MissionObjectives from '../webGL/js/scenes/campaign/MissionObjectives.js';
 import MissionGoals from '../webGL/js/scenes/campaign/MissionGoals.js';
 import { shipStats, sizeClass, hasHyperdrive } from '../webGL/js/data/shipStats.js';
@@ -285,6 +285,18 @@ test('point defence: a computer-flown craft with missiles fires one at a warhead
     assert.equal(tie.warheads, 11, 'one missile, not one a step');
     assert.equal(bomber.warheads, 4, 'torpedoes are not used so');
     assert.equal(system.active.filter(w => w.target && w.target.isWarhead).length, 1);
+});
+
+test('as in the original, fighters never shoot warheads down: only craft on a flight plan', () => {
+    const defends = config => defendsAgainstWarheads(pilotFor(config), config.name);
+    assert.equal(defends({ name: 'A_WING', faction: 'REBELLION', dogfight: true, warhead: 'ADV_MISSILE' }), false);
+    assert.equal(defends({ name: 'GUN_BOAT', faction: 'IMPERIAL', disableTarget: 'X', warhead: 'MISSILE' }), false);
+    assert.equal(defends({ name: 'Y_WING', faction: 'REBELLION', attackTarget: ['FOGGER'] }), false);
+    // B-wings: dogfighting (Counter-Attack's Gold, the Lulsla's screen), on an attack run, or even on a route
+    assert.equal(defends({ name: 'B_WING', faction: 'REBELLION', dogfight: true, warhead: 'MISSILE' }), false);
+    assert.equal(defends({ name: 'B_WING', faction: 'REBELLION', attackTarget: ['FOGGER'], warhead: 'MISSILE' }), false);
+    assert.equal(defends({ name: 'B_WING', faction: 'REBELLION', route: [[0, 0, 0]], warhead: 'MISSILE' }), false);
+    assert.equal(defends({ name: 'TRANSPORT', faction: 'REBELLION', route: [[0, 0, 0]] }), true);
 });
 
 test('the battle menu row opens the mission', () => {

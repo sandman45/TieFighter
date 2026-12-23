@@ -7,7 +7,7 @@ import createWingmanFSM from "../ai/WingmanFSM.js";
 import createDroneFSM from "../ai/DroneFSM.js";
 import createCraftFSM from "../ai/CraftFSM.js";
 import { createTurrets } from "../ai/turrets.js";
-import { createPointDefence } from "../ai/pointDefence.js";
+import { createPointDefence, defendsAgainstWarheads } from "../ai/pointDefence.js";
 import { createRetaliation } from "../ai/retaliate.js";
 import { createAiPower } from "../ai/aiPower.js";
 import { skillShare } from "../data/pilotSkill.js";
@@ -171,6 +171,10 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     // every ship gets a truthy userId (falling back to its designation), so
     // faction/userId checks alone can't distinguish the player from NPCs
     group.playerName = modelConfiguration.playerName;
+    // watching a mission (watch/watchMission.js): the player's craft, flown
+    // by a computer, and the observer in its place
+    group.standIn = !!modelConfiguration.standIn;
+    group.observer = !!modelConfiguration.observer;
     group.speed = modelConfiguration.speed;
     // ships with a spawnTrigger (see InterceptorFSM) start hidden and off the
     // targeting scope entirely — they "arrive" (become visible/targetable)
@@ -213,9 +217,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     group.skill = skillShare(modelConfiguration.skill);
     const fighterTurrets = pilot && pilot !== 'craft' && modelConfiguration.turrets
         ? createTurrets({ scene, modelGroup: group, config: modelConfiguration, laser }) : null;
-    // missiles at warheads homing on it (the original's AI point defence)
-    // (not a mine's: its one missile is for whoever shoots at it)
-    const pointDefence = pilot && pilot !== 'drone' && warheads && !modelConfiguration.retaliate ? createPointDefence({ modelGroup: group, warheads }) : null;
+    // missiles at warheads homing on it (the original's AI point defence):
+    // never a fighter's, and not a mine's (its one missile is for whoever shoots at it)
+    const pointDefence = defendsAgainstWarheads(pilot, modelConfiguration.name) && warheads && !modelConfiguration.retaliate ? createPointDefence({ modelGroup: group, warheads }) : null;
     // a warhead back at whoever hits it (a Type C mine: ai/retaliate.js)
     const retaliation = pilot && warheads && modelConfiguration.retaliate
         ? createRetaliation({ scene, modelGroup: group, warheads }) : null;
@@ -328,6 +332,7 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
             if(group.withdraw && fsm.states && fsm.states.withdraw && group.arrived !== false
                 && !['withdraw', 'jumping', 'departed', 'arrive'].includes(fsm.state)) fsm.transition('withdraw');
             fsm.update();
+            group.aiState = fsm.state;   // (what the watch view shows of it)
         }
         // an X-wing or B-wing on an attack run (FighterFSM, which has no wings
         // of its own) opens its S-foils once it is in the fight

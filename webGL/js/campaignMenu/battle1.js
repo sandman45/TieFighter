@@ -21,6 +21,17 @@ const HEIGHT = 40;
 const at = (x, y, z = 0) => ({ x: Math.round(x * SPREAD), y: HEIGHT + z, z: Math.round(y * SPREAD) });
 const point = (x, y, z = 0) => { const p = at(x, y, z); return [p.x, p.y, p.z]; };
 
+// (ours) the missions after Red Alert are spread further, WIDE times the
+// original's map: our craft fly about 3.5 times as fast as the original's for
+// their size, so at Red Alert's scale every run was over in a third of the
+// original's time. Centred (cx, cy) on the mission, to stay inside the map.
+const WIDE = 1.76;
+const spreadAt = (cx = 0, cy = 0) => {
+    const at = (x, y, z = 0) => ({ x: Math.round((x - cx) * WIDE), y: HEIGHT + z, z: Math.round((y - cy) * WIDE) });
+    const point = (x, y, z = 0) => { const p = at(x, y, z); return [p.x, p.y, p.z]; };
+    return { at, point };
+};
+
 const facing = { y: 3.15, x: 0, z: 0 };   // the models' noses turned to -Z
 
 // a flight group of n craft: designations NAME_1..n, side by side
@@ -35,6 +46,12 @@ function flight(prefix, count, name, origin, extra = {}, spacing = 24) {
         ...extra,
     }));
 }
+// Battle 1's computer pilots (data/pilotSkill.js): the Rebels' and the
+// Mugaari's fighters are NOVICEs, with one OFFICER a mission, a flight's
+// leader (ours: the original's ranks per flight group aren't read yet)
+const REBEL_PILOT = { skill: 'NOVICE' };
+const MUGAARI_PILOT = { skill: 'NOVICE' };
+const officerLead = ships => ships.map((ship, i) => (i === 0 ? { ...ship, skill: 'OFFICER' } : ship));
 const names = (prefix, count) => Array.from({ length: count }, (_, i) => `${prefix}_${i + 1}`);
 
 // A flight group of several waves, as the original's (flight-group byte
@@ -315,29 +332,29 @@ const missionRedAlert = {
     rebels: [
         // the Mugaari (the original's green flight groups): old Y-wings without warheads, then X-wings
         ...flight('PETDUR', 3, 'Y_WING', at(989, -661), {
-            faction: 'REBELLION', attackTarget: toStation, warhead: 'NONE',
+            faction: 'REBELLION', ...MUGAARI_PILOT, attackTarget: toStation, warhead: 'NONE',
             arrival: { when: { at: 5 }, toward: toStation },
         }),
         ...flight('LAIRE', 3, 'Y_WING', at(856, -632), {
-            faction: 'REBELLION', attackTarget: toStation, warhead: 'NONE',
+            faction: 'REBELLION', ...MUGAARI_PILOT, attackTarget: toStation, warhead: 'NONE',
             arrival: { when: { destroyed: PETDUR, delay: 30 }, toward: toStation },
         }),
         ...flight('DERK', 3, 'X_WING', at(1126, -698), {
-            faction: 'REBELLION', dogfight: true, warhead: 'NONE',
+            faction: 'REBELLION', ...MUGAARI_PILOT, dogfight: true, warhead: 'NONE',
             arrival: { when: { destroyed: LAIRE, delay: 30 }, toward: toStation },
         }),
         // the Rebels: torpedo runs from Gold, then Blue's X-wings, then Red
         ...flight('GOLD', 5, 'Y_WING', fromAfar(955, -815), {
-            faction: 'REBELLION', attackTarget: toStation, warhead: 'TORPEDO',
+            faction: 'REBELLION', ...REBEL_PILOT, attackTarget: toStation, warhead: 'TORPEDO',
             // (the original has them at 0:15, hard on Petdur's heels: spaced out here)
             arrival: { when: { at: 50 }, toward: toStation },
         }),
-        ...flight('BLUE', 3, 'X_WING', at(1048, -888), {
-            faction: 'REBELLION', dogfight: true,
+        ...officerLead(flight('BLUE', 3, 'X_WING', at(1048, -888), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true,
             arrival: { when: { at: 245 }, toward: toStation },
-        }),
+        })),
         ...flight('RED', 2, 'Y_WING', fromAfar(1144, -936), {
-            faction: 'REBELLION', attackTarget: toStation, warhead: 'TORPEDO',
+            faction: 'REBELLION', ...REBEL_PILOT, attackTarget: toStation, warhead: 'TORPEDO',
             arrival: { when: { at: 430 }, toward: toStation },
         }),
         // the stolen shuttle with the Rebel officers: in past the station, a wait, then away
@@ -380,6 +397,7 @@ const missionRedAlert = {
 // 4.72 s: the cargo ferries load for that long, then fly for their
 // hyperspace point (waypoint 13) and jump; the transports and shuttles, after
 // theirs, fly their waypoints and fight with their laser batteries.
+const CA = spreadAt(-700, -100);   // Counter-Attack's placing (WIDE)
 const WAIT = 4.72;
 const FERRIES = ['GALLON', 'ROMOLD', 'KANN', 'WESS'];
 const CA_TRANSPORTS = ['PRINCE', 'DAWN', 'DESTION'];
@@ -396,14 +414,14 @@ const MUGAARI = ['GALLON', 'ROMOLD', 'PRINCE', 'DESTION', 'XESRE', 'DUNNS', ...Y
 const ferry = (designation, start, legs, waits, cargo) => ({
     designation,
     name: 'CARGO_FERRY',
-    position: at(...start),
+    position: CA.at(...start),
     rotation: { ...facing },
     autoForward: false,
     faction: 'REBELLION',
     cargo,
     turnRate: 0.006,
     waitFirst: Math.round(waits * WAIT),
-    route: legs.map(leg => point(...leg)),
+    route: legs.map(leg => CA.point(...leg)),
     then: 'depart',
     weapons: { firing: false },
 });
@@ -414,7 +432,7 @@ const SLOW_TRANSPORT = { throttle: 0.3, turnRate: 0.004 };
 const armedCraft = (designation, name, start, legs, waits, cargo, extra = {}) => ({
     designation,
     name,
-    position: at(...start),
+    position: CA.at(...start),
     rotation: { ...facing },
     autoForward: false,
     faction: 'REBELLION',
@@ -422,7 +440,7 @@ const armedCraft = (designation, name, start, legs, waits, cargo, extra = {}) =>
     throttle: 0.6,
     turnRate: 0.01,
     waitFirst: Math.round(waits * WAIT),
-    route: [point(...legs[0]), ...legs.slice(1).map(leg => point(...leg)), point(...start)],
+    route: [CA.point(...legs[0]), ...legs.slice(1).map(leg => CA.point(...leg)), CA.point(...start)],
     then: 'loop',
     // the briefing's "laser batteries": the original's gun range (turrets.js), rate tuned
     turrets: { interval: 0.9 },
@@ -433,21 +451,22 @@ const armedCraft = (designation, name, start, legs, waits, cargo, extra = {}) =>
 const guard = (designation, start, patrol) => ({
     designation,
     name: 'Y_WING',
-    position: at(...start),
+    position: CA.at(...start),
     rotation: { ...facing },
     autoForward: false,
     faction: 'REBELLION',
+    ...MUGAARI_PILOT,
     dogfight: true,
     engageRange: 900,
     warhead: 'TORPEDO',
-    patrol: [point(...start), ...patrol.map(p => point(...p))],
+    patrol: [CA.point(...start), ...patrol.map(p => CA.point(...p))],
     weapons: { firing: false },
 });
 
-const ALPHA_START = at(-1824, 128, 48);
+const ALPHA_START = CA.at(-1824, 128, 48);
 // Alpha starts facing the cargo area ("Enemy targets dead ahead"): a craft
 // flies along its own -Z, so a heading h points it along (-sin h, 0, -cos h)
-const SITE = at(-250, -900);
+const SITE = CA.at(-250, -900);
 const TO_SITE = Math.atan2(-(SITE.x - ALPHA_START.x), -(SITE.z - ALPHA_START.z));
 
 const missionCounterAttack = {
@@ -620,12 +639,12 @@ const missionCounterAttack = {
         // Mugaari's are Alpha's
         // the original's orders: attack, then any Rebel craft (Gold's B-wings and
         // Red's X-wings, once they come), then hold; no hyperdrive to leave by
-        ...flight('BETA', 2, 'TIE_BOMBER', at(-1798, 104, 45), { faction: 'IMPERIAL', attackTarget: BOMBER_TARGETS, warhead: 'TORPEDO', present: true }),
-        ...flight('THETA', 2, 'TIE_BOMBER', at(-2352, 320, 45), { faction: 'IMPERIAL', attackTarget: BOMBER_TARGETS, warhead: 'TORPEDO', present: true }),
+        ...flight('BETA', 2, 'TIE_BOMBER', CA.at(-1798, 104, 45), { faction: 'IMPERIAL', attackTarget: BOMBER_TARGETS, warhead: 'TORPEDO', present: true }),
+        ...flight('THETA', 2, 'TIE_BOMBER', CA.at(-2352, 320, 45), { faction: 'IMPERIAL', attackTarget: BOMBER_TARGETS, warhead: 'TORPEDO', present: true }),
         // Gamma's Interceptors go for the Y-wings; Delta's come when Gamma is
         // lost or Fogger is attacked
-        ...flight('GAMMA', 2, 'TIE_INTERCEPTOR', at(-1799, 107, 42), { faction: 'IMPERIAL', dogfight: true }),
-        ...flight('DELTA', 2, 'TIE_INTERCEPTOR', at(-2179, 1018), {
+        ...flight('GAMMA', 2, 'TIE_INTERCEPTOR', CA.at(-1799, 107, 42), { faction: 'IMPERIAL', dogfight: true }),
+        ...flight('DELTA', 2, 'TIE_INTERCEPTOR', CA.at(-2179, 1018), {
             faction: 'IMPERIAL', dogfight: true,
             arrival: { when: { any: [{ destroyed: CA_GAMMA }, { attacked: ['FOGGER'] }] }, toward: 'FOGGER' },
         }),
@@ -633,13 +652,13 @@ const missionCounterAttack = {
         {
             designation: 'FOGGER',
             name: 'FRIGATE',
-            position: at(-2207, 299, 51),
+            position: CA.at(-2207, 299, 51),
             rotation: { ...facing },
             autoForward: false,
             faction: 'IMPERIAL',
             throttle: 0.3,
             turnRate: 0.002,
-            route: [point(-63, -413), point(-15, -93), point(-2079, 467)],
+            route: [CA.point(-63, -413), CA.point(-15, -93), CA.point(-2079, 467)],
             then: 'loop',
             turrets: { interval: 0.4 },
             weapons: { firing: false },
@@ -648,7 +667,7 @@ const missionCounterAttack = {
         {
             designation: 'THOR',
             name: 'TRANSPORT',
-            position: at(-2240, 16),
+            position: CA.at(-2240, 16),
             rotation: { ...facing },
             autoForward: false,
             faction: 'IMPERIAL',
@@ -659,14 +678,14 @@ const missionCounterAttack = {
             arrival: { when: { outOfWarheads: ['ALPHA_1'], delay: 5 }, toward: 'ALPHA_1', throttle: 0.5, near: { target: 'ALPHA_1', distance: 400 } },
             rearm: { target: 'ALPHA_1', seconds: 10 },
             // then back the way it came, and out
-            route: [point(-2240, 16)],
+            route: [CA.point(-2240, 16)],
             then: 'depart',
             weapons: { firing: false },
         },
         {
             designation: 'HAMMER',
             name: 'ISD',
-            position: at(-1898, 729),
+            position: CA.at(-1898, 729),
             rotation: { y: 0, x: 0, z: 0 },
             scale: 40,
             speed: 0.002,
@@ -677,7 +696,7 @@ const missionCounterAttack = {
             turrets: { targets: 'fighters', interval: 0.5 },
             weapons: { firing: false },
         },
-        ...flight('ETA', 1, 'TIE_BOMBER', at(-1834, 793), {
+        ...flight('ETA', 1, 'TIE_BOMBER', CA.at(-1834, 793), {
             faction: 'IMPERIAL', dogfight: true,
             arrival: { when: { attacked: ['HAMMER'] }, toward: 'HAMMER' },
         }),
@@ -703,14 +722,14 @@ const missionCounterAttack = {
         // the Rebels' reinforcements: Gold's B-wings once the Y-wings are
         // gone, Red's X-wings once the B-wings are (the original's triggers on
         // craft types 1 and 3, the Y-wing and B-wing), with missiles
-        ...flight('GOLD', 3, 'B_WING', at(865, -541), {
-            faction: 'REBELLION', dogfight: true, warhead: 'MISSILE',
+        ...flight('GOLD', 3, 'B_WING', CA.at(865, -541), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true, warhead: 'MISSILE',
             arrival: { when: { destroyed: YWINGS, delay: 10 }, toward: 'ALPHA_1' },
         }),
-        ...flight('RED_X', 3, 'X_WING', at(929, -477), {
-            faction: 'REBELLION', dogfight: true, warhead: 'MISSILE',
+        ...officerLead(flight('RED_X', 3, 'X_WING', CA.at(929, -477), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true, warhead: 'MISSILE',
             arrival: { when: { destroyed: CA_GOLD, delay: 30 }, toward: 'ALPHA_1' },
-        }),
+        })),
     ],
 };
 
@@ -1029,11 +1048,11 @@ const missionOutpostFallen = {
         // the escort shuttles: Post's on patrol by the outpost from the start,
         // the Mugaari's Claf out from it at 50 s
         ...rebelFighter('POST', 2, 'ESCORT_SHUTTLE', ofAt(272, 0, 48), {
-            cargo: 'Equipment', dogfight: true, engageRange: 700, turrets: REAR_TURRET,
+            cargo: 'Equipment', ...REBEL_PILOT, dogfight: true, engageRange: 700, turrets: REAR_TURRET,
             patrol: [ofPoint(272, 0, 48), ofPoint(416, 0), ofPoint(337, 11)],
         }),
         ...rebelFighter('CLAF', 3, 'ESCORT_SHUTTLE', ofAt(-9, -47, 48), {
-            cargo: 'Equipment', dogfight: true, turrets: REAR_TURRET,
+            cargo: 'Equipment', ...MUGAARI_PILOT, dogfight: true, turrets: REAR_TURRET,
             arrival: { when: { at: 50 }, toward: 'FOGGER' },
         }),
         // Ginger's transports, at 10 s, round the outpost, guns firing
@@ -1048,15 +1067,15 @@ const missionOutpostFallen = {
         // A-wings after Alpha 1 with advanced missiles, Gold's dogfighting;
         // the X-wings and Y-wings make torpedo runs on the Fogger
         // (Red's A-wings: the original's "attack Alpha", then whoever is left)
-        ...rebelFighter('RED_A', 2, 'A_WING', ofAt(1246, 634, -80), { dogfight: true, hunt: ['ALPHA_1'], warhead: 'ADV_MISSILE', arrival: { when: { at: 30 }, toward: 'ALPHA_1' } }),
-        ...rebelFighter('GOLD_A', 2, 'A_WING', ofAt(1201, 513, -80), { dogfight: true, arrival: { when: { at: 35 }, toward: 'FOGGER' } }),
+        ...officerLead(rebelFighter('RED_A', 2, 'A_WING', ofAt(1246, 634, -80), { ...REBEL_PILOT, dogfight: true, hunt: ['ALPHA_1'], warhead: 'ADV_MISSILE', arrival: { when: { at: 30 }, toward: 'ALPHA_1' } })),
+        ...rebelFighter('GOLD_A', 2, 'A_WING', ofAt(1201, 513, -80), { ...REBEL_PILOT, dogfight: true, arrival: { when: { at: 35 }, toward: 'FOGGER' } }),
         // (ours: the torpedo groups come apart, at 60, 80 and 100 s, where the
         // original brings all three in at 40-45 s)
-        ...rebelFighter('RED_Y', 2, 'Y_WING', ofAt(1283, 431, -80), { warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 60 }, toward: 'FOGGER' } }),
-        ...rebelFighter('BLUE_X', 2, 'X_WING', ofAt(1365, 348, -80), { warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 80 }, toward: 'FOGGER' } }),
-        ...rebelFighter('RED_X', 2, 'X_WING', ofAt(1518, 426, -80), { warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 100 }, toward: 'FOGGER' } }),
+        ...rebelFighter('RED_Y', 2, 'Y_WING', ofAt(1283, 431, -80), { ...REBEL_PILOT, warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 60 }, toward: 'FOGGER' } }),
+        ...rebelFighter('BLUE_X', 2, 'X_WING', ofAt(1365, 348, -80), { ...REBEL_PILOT, warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 80 }, toward: 'FOGGER' } }),
+        ...rebelFighter('RED_X', 2, 'X_WING', ofAt(1518, 426, -80), { ...REBEL_PILOT, warhead: 'TORPEDO', attackTarget: ['FOGGER'], arrival: { when: { at: 100 }, toward: 'FOGGER' } }),
         ...rebelFighter('GOLD_Y', 2, 'Y_WING', ofAt(1447, 534, -80), {
-            warhead: 'TORPEDO', attackTarget: ['FOGGER'],
+            ...REBEL_PILOT, warhead: 'TORPEDO', attackTarget: ['FOGGER'],
             arrival: { when: { any: [{ destroyed: RED_X }, { destroyed: BLUE_X }], delay: 35 }, toward: 'FOGGER' },
         }),
     ],
@@ -1069,6 +1088,7 @@ const missionOutpostFallen = {
 // triggers are the original's (its coordinates through at/point, as Red
 // Alert's); the groups it brings only on a call for reinforcements come on a
 // timer instead, as in Mission 4.
+const LS = spreadAt(500, 800);     // Missions 5 and 6's placing (WIDE)
 const BRUANII = { sun: { color: 0xfff2dc, direction: [0.7, 0.45, -0.55] } };
 const LASERS = [
     { name: 'laser', color: 'green', speed: 2.2, position: { x: 0.5, y: 0.5 } },
@@ -1109,8 +1129,8 @@ function clearOf(centre, room) {
 // The first wave, three flights of gunboats, strips the Lulsla of her
 // starfighter screen; the second wave (Psi and Epsilon escorting Sigma's
 // torpedo transports) comes in at the original's +300 s.
-const AC_TAU = at(406, -81, -32);
-const AC_LULSLA = at(684, 711);
+const AC_TAU = LS.at(406, -81, -32);
+const AC_LULSLA = LS.at(684, 711);
 const AC_SECOND_WAVE = 300;       // the original's +300 s
 const AC_REINFORCE = 120;         // ours: Rho and Pi, in place of a call for reinforcements
 const AC_RED_X = names('RED_X', 3), AC_GOLD = names('GOLD_B', 6);
@@ -1267,15 +1287,15 @@ const missionAttackCruiser = {
             weapons: { firing: false },
         },
         // the rest of the first wave: Nu for the A-wings, Mu for the X-wings
-        ...flight('NU', 2, 'GUN_BOAT', at(400, 0, -32), imperialGun({ hunt: [...AC_BLUE_A, ...AC_RED_A] }), 28),
-        ...flight('MU', 2, 'GUN_BOAT', at(448, -32, -32), imperialGun({ hunt: AC_RED_X }), 28),
+        ...flight('NU', 2, 'GUN_BOAT', LS.at(400, 0, -32), imperialGun({ hunt: [...AC_BLUE_A, ...AC_RED_A] }), 28),
+        ...flight('MU', 2, 'GUN_BOAT', LS.at(448, -32, -32), imperialGun({ hunt: AC_RED_X }), 28),
         // the original's reinforcements, on a timer
-        ...flight('RHO', 2, 'GUN_BOAT', at(749, -75, -32), imperialGun({ arrival: { when: { at: AC_REINFORCE }, toward: 'LULSLA' } }), 28),
-        ...flight('PI', 3, 'GUN_BOAT', at(935, -92, -32), imperialGun({ arrival: { when: { at: AC_REINFORCE, delay: 5 }, toward: 'LULSLA' } }), 28),
+        ...flight('RHO', 2, 'GUN_BOAT', LS.at(749, -75, -32), imperialGun({ arrival: { when: { at: AC_REINFORCE }, toward: 'LULSLA' } }), 28),
+        ...flight('PI', 3, 'GUN_BOAT', LS.at(935, -92, -32), imperialGun({ arrival: { when: { at: AC_REINFORCE, delay: 5 }, toward: 'LULSLA' } }), 28),
         // the second wave: Psi and Epsilon's gunboats escort Sigma's torpedo transports
-        ...flight('PSI', 2, 'GUN_BOAT', at(402, -225, -32), imperialGun({ arrival: { when: { at: AC_SECOND_WAVE }, toward: 'LULSLA' } }), 28),
-        ...flight('EPSILON', 2, 'GUN_BOAT', at(-52, -225, -32), imperialGun({ arrival: { when: { at: AC_SECOND_WAVE }, toward: 'LULSLA' } }), 28),
-        ...flight('SIGMA', 3, 'TRANSPORT', at(173, -221, -32), {
+        ...flight('PSI', 2, 'GUN_BOAT', LS.at(402, -225, -32), imperialGun({ arrival: { when: { at: AC_SECOND_WAVE }, toward: 'LULSLA' } }), 28),
+        ...flight('EPSILON', 2, 'GUN_BOAT', LS.at(-52, -225, -32), imperialGun({ arrival: { when: { at: AC_SECOND_WAVE }, toward: 'LULSLA' } }), 28),
+        ...flight('SIGMA', 3, 'TRANSPORT', LS.at(173, -221, -32), {
             faction: 'IMPERIAL', scale: 0.4, cargo: 'Torpedoes',
             attackTarget: ['LULSLA'], warhead: 'TORPEDO', launchers: { launchers: 2, perLauncher: 4 },
             turrets: { interval: 0.8 },
@@ -1297,54 +1317,54 @@ const missionAttackCruiser = {
             weapons: { firing: false },
         },
         // her starfighter screen, out at the start (the primary goal)
-        ...rebelCraft('RED_X', 3, 'X_WING', at(960, 752), { dogfight: true }),
-        ...rebelCraft('GOLD_B', 2, 'B_WING', at(528, 988), { dogfight: true }),
-        ...rebelCraft('GOLD_B', 4, 'B_WING', at(592, 1052), { dogfight: true })
+        ...rebelCraft('RED_X', 3, 'X_WING', LS.at(960, 752), { ...REBEL_PILOT, dogfight: true }),
+        ...rebelCraft('GOLD_B', 2, 'B_WING', LS.at(528, 988), { ...REBEL_PILOT, dogfight: true }),
+        ...rebelCraft('GOLD_B', 4, 'B_WING', LS.at(592, 1052), { ...REBEL_PILOT, dogfight: true })
             .map((ship, i) => ({ ...ship, designation: `GOLD_B_${i + 3}` })),
-        ...rebelCraft('BLUE_A', 2, 'A_WING', at(560, 464), { dogfight: true }),
-        ...rebelCraft('RED_A', 3, 'A_WING', at(679, 460), { dogfight: true }),
+        ...rebelCraft('BLUE_A', 2, 'A_WING', LS.at(560, 464), { ...REBEL_PILOT, dogfight: true }),
+        ...officerLead(rebelCraft('RED_A', 3, 'A_WING', LS.at(679, 460), { ...REBEL_PILOT, dogfight: true })),
         // Blue's X-wings, once the screen is down (the original's condition 13,
         // the primary goals met), in four waves of five
-        ...waves('BLUE_X', 5, 4, 'X_WING', at(1102, 1524), {
-            faction: 'REBELLION', dogfight: true, when: { objectivesMet: true, delay: 20 }, toward: 'LULSLA',
+        ...waves('BLUE_X', 5, 4, 'X_WING', LS.at(1102, 1524), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true, when: { objectivesMet: true, delay: 20 }, toward: 'LULSLA',
         }),
         // the cruiser's reserve, once she is attacked
-        ...rebelCraft('RED_XR', 3, 'X_WING', at(1213, 1522), { dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 30 }, toward: 'LULSLA' } }),
-        ...waves('GOLD_A', 5, 3, 'A_WING', at(1166, 1588), {
-            faction: 'REBELLION', dogfight: true, when: { attacked: ['LULSLA'], delay: 10 }, toward: 'LULSLA',
+        ...rebelCraft('RED_XR', 3, 'X_WING', LS.at(1213, 1522), { ...REBEL_PILOT, dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 30 }, toward: 'LULSLA' } }),
+        ...waves('GOLD_A', 5, 3, 'A_WING', LS.at(1166, 1588), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true, when: { attacked: ['LULSLA'], delay: 10 }, toward: 'LULSLA',
         }),
-        ...waves('YELLOW_A', 3, 3, 'A_WING', at(1271, 1579), {
-            faction: 'REBELLION', dogfight: true, when: { attacked: ['LULSLA'], delay: 60 }, toward: 'LULSLA',
+        ...waves('YELLOW_A', 3, 3, 'A_WING', LS.at(1271, 1579), {
+            faction: 'REBELLION', ...REBEL_PILOT, dogfight: true, when: { attacked: ['LULSLA'], delay: 60 }, toward: 'LULSLA',
         }),
         // the supply containers (Container C): missiles, and the Imperial probes
         // the Emperor's goal is after
-        ...rebelCraft('C440', 3, 'CONTAINER', at(528, 720), { rotation: { x: 0, y: 0.4, z: 0 }, cargo: 'Imperial Probes' }, 30),
+        ...rebelCraft('C440', 3, 'CONTAINER', LS.at(528, 720), { rotation: { x: 0, y: 0.4, z: 0 }, cargo: 'Imperial Probes' }, 30),
         // the supply transports: in at +15 s and +20 s, round the cruiser,
         // laying mines at the end of the run (the original's order 18), and away
         {
-            designation: 'MODD', name: 'TRANSPORT', position: at(725, 649), rotation: { ...facing }, autoForward: false,
+            designation: 'MODD', name: 'TRANSPORT', position: LS.at(725, 649), rotation: { ...facing }, autoForward: false,
             faction: 'REBELLION', scale: 0.4, cargo: 'Mines', throttle: 0.5, turnRate: 0.01,
-            arrival: { when: { at: 15 }, toward: point(828, 696) },
-            route: [point(828, 696), point(843, 546), point(541, 546), point(406, 696)],
+            arrival: { when: { at: 15 }, toward: LS.point(828, 696) },
+            route: [LS.point(828, 696), LS.point(843, 546), LS.point(541, 546), LS.point(406, 696)],
             dropOff: true, then: 'depart', turrets: { interval: 0.9 },
             weapons: { firing: false },
         },
         {
-            designation: 'LEVEN', name: 'TRANSPORT', position: at(637, 653), rotation: { ...facing }, autoForward: false,
+            designation: 'LEVEN', name: 'TRANSPORT', position: LS.at(637, 653), rotation: { ...facing }, autoForward: false,
             faction: 'REBELLION', scale: 0.4, cargo: 'Mines', throttle: 0.5, turnRate: 0.01,
-            arrival: { when: { at: 20 }, toward: point(782, 711) },
-            route: [point(782, 711), point(782, 847), point(541, 847), point(431, 718)],
+            arrival: { when: { at: 20 }, toward: LS.point(782, 711) },
+            route: [LS.point(782, 711), LS.point(782, 847), LS.point(541, 847), LS.point(431, 718)],
             dropOff: true, then: 'depart', turrets: { interval: 0.9 },
             weapons: { firing: false },
         },
         // the mines they lay, by the cruiser: Type A from Modd, Type C from Leven
-        ...mines('MINE_A', at(680, 712, -36), false, { arrival: { when: { droppedOff: ['MODD'] }, appear: true } }).map(m => ({ ...m, position: acClear(m.position) })),
-        ...mines('MINE_C', at(680, 712, 36), true, { arrival: { when: { droppedOff: ['LEVEN'] }, appear: true } }).map(m => ({ ...m, position: acClear(m.position) })),
+        ...mines('MINE_A', LS.at(680, 712, -36), false, { arrival: { when: { droppedOff: ['MODD'] }, appear: true } }).map(m => ({ ...m, position: acClear(m.position) })),
+        ...mines('MINE_C', LS.at(680, 712, 36), true, { arrival: { when: { droppedOff: ['LEVEN'] }, appear: true } }).map(m => ({ ...m, position: acClear(m.position) })),
         // the cruiser's staff abandoning her, should she be crippled
-        ...rebelCraft('ESCAPE', 2, 'SHUTTLE', at(791, 810), {
+        ...rebelCraft('ESCAPE', 2, 'SHUTTLE', LS.at(791, 810), {
             cargo: 'Staff', throttle: 1, turnRate: 0.02,
             arrival: { when: { badlyDamaged: ['LULSLA'], delay: 10 }, appear: true },
-            route: [point(791, 993), point(1011, 993), point(1047, 1158), point(1230, 1140)],
+            route: [LS.point(791, 993), LS.point(1011, 993), LS.point(1047, 1158), LS.point(1230, 1140)],
             then: 'depart',
         }, 30),
     ],
@@ -1356,8 +1376,8 @@ const missionAttackCruiser = {
 // it. As she breaks up, her crew abandon ship: the commander's shuttle is to be
 // disabled and boarded, everything else destroyed. After her wait (the
 // original's 55 units) she gets under way, and jumps out at the end of her run.
-const DL_TAU = at(342, -43, -32);
-const DL_LULSLA = at(762, 711);
+const DL_TAU = LS.at(342, -43, -32);
+const DL_LULSLA = LS.at(762, 711);
 const DL_REINFORCE = 240;         // ours: Charity's assault transports, in place of a call
 const DL_LULSLA_WAIT = Math.round(55 * WAIT);
 const dlClear = clearOf(DL_LULSLA, 120);
@@ -1529,28 +1549,28 @@ const missionDestroyLulsla = {
         },
         // Mu escorts from the start; Nu replaces it once it is gone, with
         // heavy rockets of its own (the original's warhead setting)
-        ...flight('MU', 2, 'GUN_BOAT', at(260, -194, -32), imperialGun({ engageRange: 900 }), 28),
-        ...flight('NU', 2, 'GUN_BOAT', at(35, -345, -32), {
+        ...flight('MU', 2, 'GUN_BOAT', LS.at(260, -194, -32), imperialGun({ engageRange: 900 }), 28),
+        ...flight('NU', 2, 'GUN_BOAT', LS.at(35, -345, -32), {
             faction: 'IMPERIAL', attackTarget: ['LULSLA'], warhead: 'HEAVY_ROCKET',
             arrival: { when: { destroyed: DL_MU }, toward: 'LULSLA' },
         }, 28),
         // the rocket transports, three of each, one at a time
-        ...rocketWaves('SIGMA', at(108, -138, -32)),
-        ...rocketWaves('OMEGA', at(195, 13, -32)),
+        ...rocketWaves('SIGMA', LS.at(108, -138, -32)),
+        ...rocketWaves('OMEGA', LS.at(195, 13, -32)),
         // Charity's assault transports, sent against the mines (the original's
         // order: attack craft type 75), round the field
-        ...flight('CHARITY', 3, 'ASSAULT_TRANSPORT', at(-208, 112, -64), {
+        ...flight('CHARITY', 3, 'ASSAULT_TRANSPORT', LS.at(-208, 112, -64), {
             faction: 'IMPERIAL', throttle: 0.5, turnRate: 0.008,
-            arrival: { when: { at: DL_REINFORCE }, toward: point(523, 600) },
-            route: [point(523, 600), point(779, 582), point(814, 804, -48), point(643, 856)],
+            arrival: { when: { at: DL_REINFORCE }, toward: LS.point(523, 600) },
+            route: [LS.point(523, 600), LS.point(779, 582), LS.point(814, 804, -48), LS.point(643, 856)],
             then: 'loop',
             turrets: [{ targets: DL_MINES, interval: 0.4, spread: 0.006 }, { interval: 0.6 }],
         }, 40),
         // sent to board the commander's shuttle once it is disabled
-        ...waves('ZACK', 1, 3, 'TRANSPORT', at(-464, -183, -32), {
+        ...waves('ZACK', 1, 3, 'TRANSPORT', LS.at(-464, -183, -32), {
             faction: 'IMPERIAL', scale: 0.4, cargo: 'Troopers', turnRate: 0.015,
             when: { disabled: ['DERRIS_2'] }, until: { captured: ['DERRIS_2'] }, toward: 'DERRIS_2',
-            board: { target: 'DERRIS_2' }, route: [point(-464, -183, -32)], then: 'depart',
+            board: { target: 'DERRIS_2' }, route: [LS.point(-464, -183, -32)], then: 'depart',
         }).map(ship => ({ ...ship, arrival: { ...ship.arrival, near: { target: 'DERRIS_2', distance: 450 } } })),
     ],
     rebels: [
@@ -1568,44 +1588,44 @@ const missionDestroyLulsla = {
             waitFirst: DL_LULSLA_WAIT,
             throttle: 0.3,
             turnRate: 0.002,
-            route: [point(674, 572), point(682, 530), point(723, 505), point(872, 497)],
+            route: [LS.point(674, 572), LS.point(682, 530), LS.point(723, 505), LS.point(872, 497)],
             then: 'depart',
             turrets: CRUISER_GUNS,
             weapons: { firing: false },
         },
         // the minefield
-        ...DL_FIELD.flatMap(([prefix, x, y, z, typeC]) => mines(prefix, at(x, y, z), typeC)
+        ...DL_FIELD.flatMap(([prefix, x, y, z, typeC]) => mines(prefix, LS.at(x, y, z), typeC)
             .map(m => ({ ...m, position: dlClear(m.position) }))),
         // her last fighters, once she is attacked
-        ...rebelCraft('RED_X', 2, 'X_WING', at(903, 2022), { dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 5 }, toward: 'LULSLA' } }),
-        ...rebelCraft('RED_X', 3, 'X_WING', at(967, 2086), { dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 5 }, toward: 'LULSLA' } })
+        ...rebelCraft('RED_X', 2, 'X_WING', LS.at(903, 2022), { ...REBEL_PILOT, dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 5 }, toward: 'LULSLA' } }),
+        ...rebelCraft('RED_X', 3, 'X_WING', LS.at(967, 2086), { ...REBEL_PILOT, dogfight: true, arrival: { when: { attacked: ['LULSLA'], delay: 5 }, toward: 'LULSLA' } })
             .map((ship, i) => ({ ...ship, designation: `RED_X_${i + 3}` })),
-        ...rebelCraft('GOLD_Y', 4, 'Y_WING', at(679, 2073), {
-            dogfight: true, hunt: [...names('SIGMA', 3), ...names('OMEGA', 3)], warhead: 'TORPEDO',
+        ...rebelCraft('GOLD_Y', 4, 'Y_WING', LS.at(679, 2073), {
+            ...REBEL_PILOT, dogfight: true, hunt: [...names('SIGMA', 3), ...names('OMEGA', 3)], warhead: 'TORPEDO',
             arrival: { when: { attacked: ['LULSLA'], delay: 10 }, toward: 'LULSLA' },
         }),
-        ...rebelCraft('BLUE_A', 4, 'A_WING', at(442, 2073), { dogfight: true, arrival: { when: { attacked: ['LULSLA'] }, toward: 'LULSLA' } }),
-        ...rebelCraft('BLUE_X', 4, 'X_WING', at(1524, 2030), { dogfight: true, arrival: { when: { destroyed: DL_RED, delay: 30 }, toward: 'LULSLA' } }),
+        ...officerLead(rebelCraft('BLUE_A', 4, 'A_WING', LS.at(442, 2073), { ...REBEL_PILOT, dogfight: true, arrival: { when: { attacked: ['LULSLA'] }, toward: 'LULSLA' } })),
+        ...rebelCraft('BLUE_X', 4, 'X_WING', LS.at(1524, 2030), { ...REBEL_PILOT, dogfight: true, arrival: { when: { destroyed: DL_RED, delay: 30 }, toward: 'LULSLA' } }),
         // the supply containers
-        ...rebelCraft('C440', 3, 'CONTAINER', at(568, 720), { rotation: { x: 0, y: 0.4, z: 0 }, cargo: 'Missiles' }, 30)
+        ...rebelCraft('C440', 3, 'CONTAINER', LS.at(568, 720), { rotation: { x: 0, y: 0.4, z: 0 }, cargo: 'Missiles' }, 30)
             .map(c => ({ ...c, position: dlClear(c.position) })),
         // abandoning ship once she is crippled: out from beside her, away to
         // the north and into hyperspace
-        ...rebelCraft('STARWAY', 2, 'TRANSPORT', at(828, 696), {
+        ...rebelCraft('STARWAY', 2, 'TRANSPORT', LS.at(828, 696), {
             scale: 0.4, cargo: 'Crew', turnRate: 0.01,
             arrival: { when: { badlyDamaged: ['LULSLA'] }, appear: true },
-            route: [point(541, 1200), point(-413, 2005)], then: 'depart',
+            route: [LS.point(541, 1200), LS.point(-413, 2005)], then: 'depart',
         }, 34).map(s => ({ ...s, position: dlClear(s.position) })),
-        ...rebelCraft('GARGON', 2, 'TRANSPORT', at(782, 760), {
+        ...rebelCraft('GARGON', 2, 'TRANSPORT', LS.at(782, 760), {
             scale: 0.4, cargo: 'Officers', turnRate: 0.01,
             arrival: { when: { badlyDamaged: ['LULSLA'], delay: 15 }, appear: true },
-            route: [point(300, 1400), point(-215, 1819), point(-212, 2005)], then: 'depart',
+            route: [LS.point(300, 1400), LS.point(-215, 1819), LS.point(-212, 2005)], then: 'depart',
         }, 34).map(s => ({ ...s, position: dlClear(s.position) })),
         // the shuttles: the second carries the commander
-        ...rebelCraft('DERRIS', 2, 'SHUTTLE', at(793, 875), {
+        ...rebelCraft('DERRIS', 2, 'SHUTTLE', LS.at(793, 875), {
             cargo: 'Crew', turnRate: 0.02,
             arrival: { when: { badlyDamaged: ['LULSLA'], delay: 10 }, appear: true },
-            route: [point(633, 907), point(-200, 1700), point(-1072, 2320)], then: 'depart',
+            route: [LS.point(633, 907), LS.point(-200, 1700), LS.point(-1072, 2320)], then: 'depart',
         }, 30).map(s => ({ ...s, position: dlClear(s.position), ...(s.designation === 'DERRIS_2' ? { cargo: 'Commander' } : {}) })),
     ],
 };

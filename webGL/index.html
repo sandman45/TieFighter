@@ -12,6 +12,8 @@
 		<link rel="stylesheet" href="./css/pilot.css">
 		<link rel="stylesheet" href="./css/settings.css">
 		<link rel="stylesheet" href="./css/modelViewer.css">
+		<link rel="stylesheet" href="./css/missionBuilder.css">
+		<link rel="stylesheet" href="./css/watch.css">
 		<script src="/socket.io/socket.io.js"></script>
 		<!-- Visitor analytics: CloudWatch RUM (infra/analytics.tf). No cookies; page views and JavaScript
 		     errors only. Loads on the live site alone, so local testing and e2e runs aren't counted. -->
@@ -329,6 +331,7 @@
 						<div class="campaign-page-indicator" id="campaignPageIndicator">1 / 13</div>
 						<button class="ship-arrow-btn" id="campaignNextBtn">►</button>
 					</div>
+					<button class="nav-btn" id="campaignCustomBtn" style="display:none;">CUSTOM MISSIONS</button>
 					<button class="nav-btn launch" id="campaignEnterBtn">ENTER BATTLE ►</button>
 					<button class="nav-btn launch sub-menu-item" id="campaignJoinBtn" name="missionOne" style="display:none;">BRIEFING ►</button>
 				</div>
@@ -337,6 +340,7 @@
 		<div id="pilot-screen"></div>
 		<div id="settings-screen"></div>
 		<div id="model-viewer-screen"></div>
+		<div id="mission-builder-screen"></div>
 		<div id="sub-menu" class="sub-menu-items">
 				<button id="back" class="sub-menu-item" name="back">
 					MAIN MENU

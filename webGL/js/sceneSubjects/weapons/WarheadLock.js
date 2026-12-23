@@ -1,5 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { LOCK_SECONDS, LOCK_RANGE_LARGE, MEDIUM_LOCK_CONE, lockQuality, lockRange, lockCone, minLaunchRange } from '../../data/warheadStats.js';
+import { LOCK_SECONDS, LOCK_RANGE_LARGE, LOCK_RANGE_SMALL, PLAYER_LOCK_RANGE_SMALL, MEDIUM_LOCK_CONE, lockQuality, lockRange, lockCone, minLaunchRange } from '../../data/warheadStats.js';
 import { boxOf } from "../../utils/shipBox.js";
 
 const TORPEDOES = ['TORPEDO', 'ADV_TORPEDO'];
@@ -22,7 +22,11 @@ export function inSights(shooter, target) {
     // range, within the transports' wider cone (the original's lock goes by
     // the target alone; computer pilots keep it)
     const longLock = !!shooter.playerName && TORPEDOES.includes(shooter.warheadType);
-    const range = longLock ? LOCK_RANGE_LARGE : lockRange(target.name);
+    // and the player's other warheads lock on small craft from further out
+    // than the original's (PLAYER_LOCK_RANGE_SMALL)
+    const original = lockRange(target.name);
+    const range = longLock ? LOCK_RANGE_LARGE
+        : shooter.playerName && original === LOCK_RANGE_SMALL ? PLAYER_LOCK_RANGE_SMALL : original;
     if (distance === 0 || distance > range) return false;
 
     const matrix = new THREE.Matrix4().makeRotationFromEuler(shooter.rotation);

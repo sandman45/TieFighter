@@ -9,6 +9,7 @@ How the game's craft, weapons, power and computer pilots work, and where each ru
 | Length | a TIE Fighter is 1.98 units long (566 of the original's units) |
 | Durability | the original's hull and shield numbers ÷ 10 (TIE hull 1000 → 100) |
 | Speed | the original's speed × 0.6 / 225 per step; the game runs 90 steps a second (60 × pace 1.5), so a TIE at top speed does 54 units/s. MGLT = original speed ÷ 2.25 |
+| Distance | one unit of the original's mission map (its waypoints) is 256 of its world units, 0.9 here at true scale. Red Alert is laid out at 1.1 of the original's map units (×1.23 true scale); every mission after it, in Battle 1 and Battle 2, at 1.76 (×1.97) **(ours)**: craft here fly about 3.5 times as fast as the original's for their size (a TIE does 27 of its lengths a second, the original's 7.7), so at true scale every run took a third of the original's time. Spread out, they take about half |
 | Time | the original's "second" is 236 ticks of its 250 Hz clock, 0.944 real seconds; every time here is converted to real seconds |
 | Map | 5000 across and 3000 high (2500 out each way from the middle, 1500 up and down) unless a mission sets its own: Battle 1's missions after the first are 7000 across. Over a planet (the academy flies over Montross) the height limit stops 100 short of it, so nobody can fly into it: 1700 high there. Ships start, and fly their routes, at least 500 from any edge **(ours)** |
 
@@ -174,7 +175,8 @@ From the original's weapon tables (`warheadStats.js`).
 
 | Target | Range |
 |---|---|
-| Fighters and shuttles | 356 |
+| Fighters and shuttles | 356 (computer pilots) |
+| **(ours)** Your missiles, fighters and shuttles | 500 |
 | Transports, container transports, cargo ferries | 600 **(ours)** |
 | Capital ships | 855 |
 | **(ours)** Your torpedoes, any target | 855 |
@@ -187,7 +189,7 @@ From the original's weapon tables (`warheadStats.js`).
 - Every warhead in flight can be shot down with one laser hit, or by a warhead launched at it.
 - **(ours)** Turbolasers (capital ships' heavy guns) never hit a warhead: they are for ships. Otherwise a cruiser firing on the transports coming at it shot down every rocket they launched.
 - **I** targets the nearest warhead homing on you, or else the nearest enemy warhead. This is the original's "Missile Warning! Key to Target?" (STRINGS.DAT 321).
-- **Point defence:** a computer-flown craft carrying concussion or advanced missiles fires one at each warhead homing on it, between 40 and 400 units out, if no missile is already after it. It waits a third of a second between launches. Torpedoes are never used this way. This is the original's AI condition c08.
+- **Point defence:** a computer-flown craft on a flight plan (transports, shuttles and the like, never a starfighter: B-wings included, whatever their orders) carrying concussion or advanced missiles fires one at each warhead homing on it, between 40 and 400 units out, if no missile is already after it. It waits a third of a second between launches. Torpedoes are never used this way. This is the original's AI condition c08, which it runs only for the starship and wait orders, never a fighter's attack or dogfight orders: fighters don't shoot your warheads down.
 
 **Who launches at what** (the original's AI, condition c30): computer pilots launch warheads only at **size class 3 and up** (corvettes, frigates, Star Destroyers, platforms). Everything else gets lasers. The exceptions:
 - point defence, above;
@@ -196,6 +198,9 @@ From the original's weapon tables (`warheadStats.js`).
 A computer pilot on a warhead run flies at 75% throttle and launches a pair each pass, locking again each time.
 
 ## Ending a mission
+
+- A mission's primary goals may include holding out: survive for a set time (the mission builder's SURVIVE, `objectives.surviveSeconds`), counted on the mission clock, with "YOU HAVE HELD OUT" once it is up; the other primary goals must still be met.
+- Missions made in the mission builder (CUSTOM MISSIONS) play by these same rules, but count toward neither the campaign nor your record: no completed mission, award, kill score or flight stats.
 
 - Once the primary goals are met, or the mission has failed, you end it by docking with your mothership: slow to docking speed (0.15) beside it and press **G**.
 - A mission with no mothership (Battle 1's gunboat missions, as in the original: "remain and help … or hyperspace home") ends with a jump home instead: **G** at any speed, once the goals are met or the mission has failed.
@@ -236,8 +241,8 @@ How sharply a computer pilot turns: the share of the computer's turn, climb and 
 
 | Skill | Share | X-wing turn | TIE Interceptor turn | Who |
 |---|---|---|---|---|
-| NOVICE | 40% | 45°/s | 60°/s | the combat exam's X-wings and Y-wings |
-| OFFICER | 50% | 57°/s | 75°/s | Captain Skerris in the exam |
+| NOVICE | 40% | 45°/s | 60°/s | the combat exam's X-wings and Y-wings; Battle 1's Rebel and Mugaari fighters |
+| OFFICER | 50% | 57°/s | 75°/s | Captain Skerris in the exam; one Rebel flight leader in each of Battle 1's missions (Red Leader, Blue 1, Red X 1, Red A 1, Blue A 1) |
 | VETERAN | 60% | 68°/s | 90°/s | everyone else (the default) |
 | ACE | 75% | 85°/s | 112°/s | |
 | TOP_ACE | 90% | 102°/s | 134°/s | |

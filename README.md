@@ -45,6 +45,11 @@ Create a `.env` file in `server/src/` (gitignored, not committed):
 WEB_SERVER=3000
 ```
 
+Add `MISSION_FILES=1` to it as well if you want the mission builder (below)
+to write the missions you save into the repo (`webGL/missions/`). Leave it
+out anywhere else: the live site never has it, so there a save stays in the
+browser.
+
 ### Launch the server
 
 From the repo root:
@@ -79,8 +84,56 @@ battles, each from the original's own mission files: Battle 1, *The Aftermath
 of Hoth*, is built; Battle 2, *The Sepan Civil War*, has its first two
 missions (*Respond to S.O.S.* and *Intercept Attack*), where two Sepan peoples,
 the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
-a side at peace with you can turn on you mid-mission. See [RULES.md](RULES.md)
-for how sides, withdrawals and the rest work.
+a side at peace with you can turn on you mid-mission. The missions after Red
+Alert are laid out at about twice the original's distances, as craft here fly
+faster for their size. See [RULES.md](RULES.md) for how sides, withdrawals,
+distances and the rest work.
+
+### Mission builder
+
+Settings → DEVELOPER (click the SETTINGS title five times quickly to show it)
+→ **MISSION BUILDER** lays out a mission of your own:
+
+- **the map**: a top-down view of the battle area with every craft, which you
+  can drag to move. The bar beside the map sets the height. Shift-click adds a
+  waypoint to the picked craft's route or patrol, and alt-click removes one.
+  The 3D preview shows it all as it will look.
+- **the tabs**:
+  - MISSION: title, ending (the ship to dock with, or a jump home), map size.
+  - ENVIRONMENT: the sun's colour and direction; planets, near or far in the
+    distance.
+  - CRAFT: add a flight group or a nav buoy, and give each craft its side,
+    skill, warheads, orders (patrol, dogfight, hunt, attack, disable, board,
+    rearm, fly with a leader), when it arrives and when it withdraws.
+  - OBJECTIVES: the primary goals (destroy, protect, inspect, capture, escort,
+    arrive, keep, survive for a time), and the secondary and bonus ones.
+  - EVENTS: truces and the radio.
+  - BRIEFING: the officer, and the briefing's pages.
+- **AUTO**: on by default for the briefing and the radio, which are then
+  written from what you built (the map, the plan, the pages, arrivals,
+  losses, "Primary objectives complete"). Switch it off to write your own.
+- **CLONE** starts from any mission in the game. **EXPORT** / **IMPORT** move
+  one between browsers as a .json file. The line at the bottom says what
+  would keep it from flying.
+- **TEST FLY** saves it and goes to its briefing. After the mission you come
+  back to the builder.
+- **WATCH** saves it and runs it with nobody flying, seen from above like a
+  strategy game. Your craft is flown by the computer (★ in the list). You can:
+  - **move the camera**: drag or WASD to move over the map, right-drag or Q/E
+    to turn and tilt, and the wheel or Z/X to zoom toward the pointer;
+  - **follow a craft**: click a craft (or its row in the list) to see its hull,
+    shields, what it's doing and what it's after. F or a double-click follows
+    it, and N goes to the next;
+  - **set the pace**: SPACE holds the battle, and 1-4 run it at 1×, 2×, 4× or
+    8×. The bar shows the goals, and the log shows the radio, arrivals and
+    losses (who got whom).
+
+  Esc goes back to the builder.
+
+Saved missions are kept in the browser, and in `webGL/missions/` when the
+server has `MISSION_FILES=1` (commit them to ship them). They're listed under
+**CUSTOM MISSIONS** on the campaign's galaxy map, and they never count toward
+the campaign or your service record.
 
 ### Model viewer
 

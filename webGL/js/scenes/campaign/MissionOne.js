@@ -32,6 +32,8 @@ import TrainingPanel from "../../HUD/trainingPanel.js";
 import { buildPlanet } from "../../campaignMenu/battleScene.js";
 import { glowTexture } from "../../utils/glow.js";
 import { flickerEngines } from "../../campaignMenu/backdropModels.js";
+import { planetsOf } from "../../utils/mapBounds.js";
+import { isCustomKey } from "../../missionBuilder/missionDraft.js";
 
 import {parseConfiguration} from "../../utils/SceneConfigUtils.js";
 import globalConfiguration from "../../../sceneConfig.js";
@@ -40,6 +42,7 @@ import SkyBox from "../../sceneSubjects/SkyBox.js";
 import HUD, { initHUD, setDockName, setHyperspaceHome, returnOrder } from "../../HUD/hud.js";
 import HyperspaceHome from "../../controls/HyperspaceHome.js";
 import SettingsStore from "../../settings/SettingsStore.js";
+import WatchView from "../../watch/WatchView.js";
 
 // how far the cameras draw: past the biggest map's corner from its middle
 const FAR_PLANE = 6000;
@@ -49,7 +52,9 @@ const SUN_STRENGTH = 1.3;   // as the menus' battle scenes
 // its disc: how far off it is drawn (inside FAR_PLANE), and how big
 const SUN_DISTANCE = 4800, SUN_CORE = 260, SUN_GLOW = 1400;
 
-export default (canvas, canvas2, models, campaignConfiguration) => {
+// options.watch: nobody at the controls, the battle seen from above
+// (watch/watchMission.js made the config: the player is an observer)
+export default (canvas, canvas2, models, campaignConfiguration, { watch = false } = {}) => {
     let skyBox = null;
     console.log(`mission one width: ${canvas.width}, height: ${canvas.height}`);
     const sceneGlobalConstants = parseConfiguration(globalConfiguration);
@@ -65,15 +70,16 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     const backdrop = campaignConfiguration.backdrop || {};
     const sunLight = buildLight(scene, backdrop.sun);
     const sunDisc = buildSunDisc(scene, backdrop.sun);
-    const planet = backdrop.planet ? buildPlanet(backdrop.planet) : null;
-    if(planet) scene.add(planet);
+    // (backdrop.planet, or several in backdrop.planets: the mission builder's)
+    const planets = planetsOf(backdrop).map((spec, i) => ({ spec, group: buildPlanet(spec, 3 + i) }));
+    planets.forEach(({ group }) => scene.add(group));
     // a distant one (Battle 1's Hoth) is scenery, as the skybox is: kept where
     // it is from the camera, so it can't be reached, and only in the main view.
     // It writes depth as anything solid does (the skybox, drawn after it, would
     // paint over it otherwise), so a ship past it is hidden: none gets that far
-    const distant = planet && backdrop.planet.distant ? planet : null;
-    if(distant) distant.userData.backdrop = true;   // placed from the camera as drawn: not smoothed
-    if(distant) {
+    const distantOnes = planets.filter(({ spec }) => spec.distant);
+    distantOnes.forEach(({ group: distant }) => {
+        distant.userData.backdrop = true;   // placed from the camera as drawn: not smoothed
         // past the mission's lights' reach: its own daylight, from `sun`,
         // baked into its colours (lit side full, night side a fifth)
         const world = distant.getObjectByName('PLANET');
@@ -89,7 +95,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         distant.traverse(part => {
             part.layers.set(1);   // the main view only, as the skybox
         });
-    }
+    });
 
     // the map's bounds: a mission can make its own bigger (Red Alert's Y-wings
     // come from far out), and none reaches down into its planet (utils/mapBounds.js)
@@ -132,7 +138,15 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     initHUD(campaignConfiguration.player);
 
     let controls;
-    if(sceneGlobalConstants.controls.flightControls){
+    if(watch) {
+        // the observer is never there: not seen, hit, targeted or rammed
+        playerShip.mesh.arrived = false;
+        playerShip.mesh.visible = false;
+        // from high above, the far side of the map too
+        camera.far = FAR_PLANE * 4;
+        camera.updateProjectionMatrix();
+        controls = WatchView({ camera, scene, ships: hudShips, config: campaignConfiguration });
+    } else if(sceneGlobalConstants.controls.flightControls){
         controls = createFlightControls(playerShip.mesh, camera, renderer, collisionManager, laser, audio, campaignConfiguration.player);
     } else {
         controls = PlayerControls(playerShip.mesh, laser, camera, campaignConfiguration.player, collisionManager, audio);
@@ -156,12 +170,13 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     if(prompt) { prompt.dataset.mode = 'dock'; prompt.innerHTML = 'PRESS <span class="key">G</span> TO DOCK'; }
 
     if(campaignConfiguration.objectives) {
-        MissionObjectives({
+        sceneSubjects.push(MissionObjectives({
             config: campaignConfiguration.objectives,
             playerDesignation: campaignConfiguration.player.designation,
             playerUserId: playerShip.mesh.userId,
             playerFaction: campaignConfiguration.player.faction,
-        });
+            scoreless: isCustomKey(campaignConfiguration.key),
+        }));
         // secondary and bonus goals, and the player's shooting (the service record)
         sceneSubjects.push(MissionGoals({ config: campaignConfiguration.objectives, playerUserId: playerShip.mesh.userId }));
 
@@ -230,7 +245,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
     }
 
     // a training mission: the instructor's script, and its courses' rings
-    const training = campaignConfiguration.training;
+    const training = !watch && campaignConfiguration.training;
     if(training) {
         const gates = TrainingGates({ scene, sets: training.gates, player: playerShip.mesh, camera,
             marker: document.getElementById('gate-marker') });
@@ -265,7 +280,7 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         update() {},
         beforeDraw() {
             const eye = camera.getWorldPosition(new THREE.Vector3());
-            if(distant) distant.position.set(...backdrop.planet.at).add(eye);
+            distantOnes.forEach(({ spec, group }) => group.position.set(...spec.at).add(eye));
             sunDisc.position.copy(sunLight.position).multiplyScalar(SUN_DISTANCE).add(eye);
             // big ships' engines (ModelLoader#lightEngines) waver, their halos
             // showing only while the camera can see into the nozzles

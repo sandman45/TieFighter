@@ -6,6 +6,7 @@ const socketIO = require('socket.io')(http);
 const favicon = require('serve-favicon');
 const path = require('path');
 const events = require('./events.js');
+const { missionFiles } = require('./missionFiles.js');
 
 const sockets = {};
 let socketCount = -1;
@@ -41,6 +42,8 @@ function startHttpServer() {
     console.log(`staticPath: ${staticPath}`);
     console.log(`indexFile: ${indexFile}`);
     app.use(favicon(path.join(__dirname, '../../webGL/public', 'favicon.ico')));
+    // the mission builder's repo saves (off unless .env has MISSION_FILES=1)
+    app.use('/dev/missions', missionFiles(process.env.MISSION_DIR || path.join(staticPath, 'missions')));
     app.use(express.static(staticPath));
     app.get('/', (req, res) => res.sendFile(indexFile) );
     console.log(`Web server listening on port ${process.env.WEB_SERVER}`);

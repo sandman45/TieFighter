@@ -369,6 +369,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -386,6 +387,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -403,6 +405,7 @@ const campaign = {
                 rollSpeed: .009,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 target: "ISD",
                 weapons: {
                     firing: false
@@ -435,6 +438,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "OFFICER",   // the flight's leader (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {
@@ -452,6 +456,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {
@@ -469,6 +474,7 @@ const campaign = {
                 turnRate: 0.008,
                 autoForward: false,
                 faction: "REBELLION",
+                skill: "NOVICE",   // Battle 1's Rebel pilots (battle1.js)
                 spawnTrigger: "TRANSPORT_A",
                 escortTarget: "TYDERIAN",
                 weapons: {

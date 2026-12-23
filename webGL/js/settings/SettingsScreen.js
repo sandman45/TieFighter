@@ -2,6 +2,7 @@ import SettingsStore from "./SettingsStore.js";
 import { updateVolumes, playSound } from "../utils/Audio.js";
 import { useTuning } from "../HUD/flightTuner.js";
 import { setAllMissionsOpen } from "../campaignMenu/campaignProgress.js";
+import MissionBuilderScreen from "../missionBuilder/MissionBuilderScreen.js";
 
 // the DEVELOPER panel is hidden until the SETTINGS title is clicked this many
 // times, each within REVEAL_GAP of the last (and hidden again the same way)
@@ -67,6 +68,11 @@ export function buildScreen() {
                         <button id="briefingLayoutBtn" class="settings-toggle-btn"></button>
                     </div>
                     <div class="settings-row settings-hint">WIDE: ALL THE TEXT AT ONCE. CLASSIC: A BIGGER MAP</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">MISSION BUILDER</span>
+                        <button id="missionBuilderBtn" class="settings-toggle-btn">OPEN</button>
+                    </div>
+                    <div class="settings-row settings-hint">LAY OUT A MISSION AND SAVE IT AS A NEW ONE</div>
                 </div>
             </div>
 
@@ -107,6 +113,13 @@ export function buildScreen() {
         clicks = 0;
         SettingsStore.setDeveloper(!SettingsStore.getSettings().developer);
         renderSettings();
+    });
+    // the mission builder covers the settings; its BACK brings them back
+    document.getElementById('missionBuilderBtn').addEventListener('click', () => {
+        if (!MissionBuilderScreen.canOpen()) return;
+        document.getElementById('settings-screen').style.visibility = 'hidden';
+        MissionBuilderScreen.setHandlers({ back: () => { document.getElementById('settings-screen').style.visibility = 'visible'; } });
+        MissionBuilderScreen.open();
     });
     document.getElementById('briefingLayoutBtn').addEventListener('click', () => {
         SettingsStore.setBriefingLayout(SettingsStore.getSettings().briefingLayout === 'wide' ? 'classic' : 'wide');

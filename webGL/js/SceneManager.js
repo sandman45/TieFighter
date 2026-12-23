@@ -14,10 +14,14 @@ import { createStepper, createSmoothing } from './utils/fixedStep.js';
 import { stepSeconds } from './data/handling.js';
 import eventBus from './eventBus/EventBus.js';
 import eventBusEvents from './eventBus/events.js';
+import { watchConfig } from './watch/watchMission.js';
+import { watchClock } from './watch/watchClock.js';
 
 // options.showMenu: false keeps the main menu's buttons hidden once the menu's
 // scene has loaded (back from a debrief to the campaign screen)
-export default (views, screen, { showMenu = true } = {}) => {
+// options.watch: a mission run with nobody at the controls, seen from above
+// (the mission builder's WATCH: watch/WatchView.js)
+export default (views, screen, { showMenu = true, watch = false } = {}) => {
     const sceneConstants = parseConfiguration(sceneConfiguration);
     const clock = new THREE.Clock();
 
@@ -138,9 +142,10 @@ export default (views, screen, { showMenu = true } = {}) => {
         // TODO: dynamically create from object/json based on mission selection
         // show loading screen while assets load
         showLoading();
-        const campaignConfig = campaign[screen];
+        const campaignConfig = watch ? watchConfig(campaign[screen]) : campaign[screen];
+        watchClock.scale = 1;
         Manager(campaignConfig, (message, models) => {
-            const missionOne = MissionOne(views[0].canvas, views[1].canvas, models, campaignConfig);
+            const missionOne = MissionOne(views[0].canvas, views[1].canvas, models, campaignConfig, { watch });
             sceneSubjects = missionOne.sceneSubjects;
             controls = missionOne.controls;
             weaponsCollision = missionOne.weaponsCollision;
@@ -149,7 +154,8 @@ export default (views, screen, { showMenu = true } = {}) => {
             scene = missionOne.scene;
             views[0].renderer = missionOne.renderer;
             views[0].camera = missionOne.camera;
-            views[1].camera = missionOne.targetCamera;
+            // (watching: no target computer to draw)
+            views[1].camera = watch ? null : missionOne.targetCamera;
             views[1].renderer = missionOne.targetRenderer;
             sceneReady = true;
         });
@@ -198,7 +204,9 @@ export default (views, screen, { showMenu = true } = {}) => {
     // (see data/handling.js): as many whole steps as this frame's time calls for
     function runSteps(frameSeconds) {
         const seconds = stepSeconds();
-        for (let due = stepper.steps(Math.min(0.1, frameSeconds), seconds); due > 0; due--) {
+        // (watching, the battle may run faster, or be held: watchClock)
+        const scale = watch ? watchClock.scale : 1;
+        for (let due = stepper.steps(Math.min(0.1, frameSeconds) * scale, seconds, Math.ceil(10 * Math.max(1, scale))); due > 0; due--) {
             scene.updateMatrixWorld();   // collisions are tested against where things are now
             smoothing.remember(movers());
             gameTime += seconds;

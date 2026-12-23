@@ -420,7 +420,7 @@ test('the aim crosshair predicts hits, misses and friendlies, and leads moving t
     assert.deepEqual(predict(), ['SHIP0', true]);
 });
 
-test('the player\'s torpedoes lock on any craft from 855 within 6 degrees; missiles and computer pilots keep the original\'s lock', () => {
+test('the player\'s torpedoes lock on any craft from 855 within 6 degrees, missiles on fighters from 500; computer pilots keep the original\'s lock', () => {
     const scene = new THREE.Scene();
     const xwing = makeShip(scene, { name: 'X_WING', designation: 'RED_1', z: -800, x: 50 });   // 3.6 degrees off the nose
     const player = makeShip(scene, { name: 'TIE_BOMBER', designation: 'ALPHA_1', faction: 'IMPERIAL', playerName: 'PLAYER1', warheadType: 'TORPEDO' });
@@ -431,7 +431,14 @@ test('the player\'s torpedoes lock on any craft from 855 within 6 degrees; missi
     xwing.position.z = -800;
     scene.updateMatrixWorld(true);
     player.warheadType = 'MISSILE';
-    assert.equal(inSights(player, xwing), false, 'a missile: 356 for a fighter');
+    assert.equal(inSights(player, xwing), false, 'a missile: 500 for a fighter');
+    xwing.position.set(10, 0, -480);   // inside the 2-degree cone
+    scene.updateMatrixWorld(true);
+    assert.equal(inSights(player, xwing), true, 'the player\'s missile: from 500');
+    const gunboat = makeShip(scene, { name: 'ASSAULT_GUNBOAT', designation: 'GAMMA_2', faction: 'IMPERIAL', warheadType: 'MISSILE' });
+    assert.equal(inSights(gunboat, xwing), false, 'a computer pilot\'s missile: the original\'s 356');
+    xwing.position.set(50, 0, -800);
+    scene.updateMatrixWorld(true);
     const bomber = makeShip(scene, { name: 'TIE_BOMBER', designation: 'GAMMA_1', faction: 'IMPERIAL', warheadType: 'TORPEDO' });
     assert.equal(inSights(bomber, xwing), false, 'a computer pilot: the original\'s');
 });
