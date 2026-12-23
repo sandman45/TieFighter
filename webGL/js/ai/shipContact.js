@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { firstHit } from '../utils/meshRaycast.js';
 import { boxOf as fastBox } from "../utils/shipBox.js";
+import { hostile } from "../data/sides.js";
 
 // What the AI fighters need to know about the ships around them.
 
@@ -11,13 +12,14 @@ export function findPlayer(scene) {
 }
 
 // Is other an enemy of this side? Anyone on another side, but not neutrals.
-export const isEnemy = (side, other) => !!other && !!other.faction && other.faction !== 'NEUTRAL' && other.faction !== side;
+// (sides.js: different sides fight unless one is neutral or they are at peace)
+export const isEnemy = (side, other) => !!other && hostile(side, other.faction);
 
 // A ship worth a fighter's guns: in the battle, intact, and a fighter (not a
 // shuttle, which may be carrying people someone wants alive, nor a disabled
 // craft waiting to be boarded).
 export const fighterInFight = ship => !!ship && ship.hull > 0 && ship.visible !== false && ship.arrived !== false
-    && !ship.jumping && !ship.disabled && ship.name !== 'SHUTTLE';
+    && !ship.jumping && !ship.disabled && ship.name !== 'SHUTTLE' && ship.name !== 'MINE';
 
 // A ship this many times the fighter's size is tested against its hull, not
 // its box: a Star Destroyer's box is mostly empty space around a wedge

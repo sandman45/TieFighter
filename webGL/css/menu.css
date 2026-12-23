@@ -19,7 +19,8 @@
 #menu,
 #sub-menu,
 #pilot-screen,
-#settings-screen {
+#settings-screen,
+#model-viewer-screen {
     z-index: 999;
     position: absolute;
     left: 0; top: 0;
@@ -55,7 +56,8 @@
 #menu::before,
 #sub-menu::before,
 #pilot-screen::before,
-#settings-screen::before {
+#settings-screen::before,
+#model-viewer-screen::before {
     content: 'GALACTIC EMPIRE · IMPERIAL NAVY';
     font-family: var(--font-title);
     font-size: 13px;
@@ -70,7 +72,8 @@
 #menu::after,
 #sub-menu::after,
 #pilot-screen::after,
-#settings-screen::after {
+#settings-screen::after,
+#model-viewer-screen::after {
     content: '';
     position: absolute;
     top: 40px;

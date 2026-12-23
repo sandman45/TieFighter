@@ -29,6 +29,7 @@ const LOOKS = {
     ADV_MISSILE: { color: 0xffaa33, glow: 2.4, trail: 2.2 },
     TORPEDO:     { color: 0x66aaff, glow: 3.6, trail: 2.4 },
     ADV_TORPEDO: { color: 0x66aaff, glow: 3.6, trail: 2.4 },
+    HEAVY_ROCKET: { color: 0xff5522, glow: 4.4, trail: 3.0 },
 };
 const TRAIL_STEPS = 28;
 let glowMap = null;   // one texture for every warhead
@@ -56,7 +57,7 @@ function lookOf(type) {
 // on the effects layer, which the target computer does not show
 function makeMesh(type) {
     const look = lookOf(type);
-    const torpedo = type === 'TORPEDO' || type === 'ADV_TORPEDO';
+    const torpedo = type === 'TORPEDO' || type === 'ADV_TORPEDO' || type === 'HEAVY_ROCKET';
     const geometry = torpedo
         ? new THREE.SphereBufferGeometry(0.35, 12, 8)
         : new THREE.CylinderBufferGeometry(0.1, 0.1, 1.1, 6).rotateX(Math.PI / 2);
@@ -244,7 +245,7 @@ export default (scene, audio) => {
         mesh.warhead = warhead;
         active.push(warhead);
 
-        if (audio) audio.playSound(shooter.faction === 'REBELLION' ? 'REBEL_BLAST' : 'BLAST', mesh);
+        if (audio) audio.playSound(shooter.faction && shooter.faction !== 'IMPERIAL' && shooter.faction !== 'NEUTRAL' ? 'REBEL_BLAST' : 'BLAST', mesh);
         if (warhead.target && warhead.quality > 0) {
             eventBus.post(eventBusEvents.WARHEAD_INCOMING, {
                 targetUserId: warhead.target.userId,
@@ -274,7 +275,8 @@ export default (scene, audio) => {
                 axis.set(0, 1, 0);
             }
             warhead.direction.applyAxisAngle(axis.normalize(), maxTurn).normalize();
-            warhead.speed = Math.max(warheadMinSpeed(),
+            // (never below the floor, nor a slow warhead's own top speed: the heavy rocket)
+            warhead.speed = Math.max(Math.min(warheadMinSpeed(), warheadSpeed(warhead.type)),
                 warhead.speed - warheadSlowPerFrame(warhead.type, warhead.quality));
         }
     }

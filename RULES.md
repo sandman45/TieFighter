@@ -40,12 +40,25 @@ From the original's craft table (`shipStats.js`). Agility is the craft's turn ra
 | Star Destroyer | 1500 | 1500 | 11 | 6 | 0.11 | 25 | 4 | 1250 | — | yes | none |
 | XQ Platform | 1000 | 1000 | 0 | 0 | — | 25 | 5 | 600 | — | no | none |
 | Nav buoy | 50 | none | 0 | 0 | — | — | 0 | 100 | — | no | none |
+| Assault Transport | 1000 | 1000 | 67 | 36 | 0.56 | 20 | 1 | 800 | — | yes | none |
+| Lt Calamari Cruiser | 800 | 800 | 13 | 7 | 0.11 | 25 | 4 | 1200 | — | yes | none |
+| Container C | 50 | 50 | 0 | 0 | — | — | 1 | 40 | — | no | none |
+| Contact mine | 50 | none | 0 | 0 | — | 25 | 0 | 100 | — | no | none (Type C: 1 missile) |
+| Z-95 Headhunter | 150 | 100 | 100 | 54 | 0.66 | 25 | 0 | 50 | 4 | yes | none |
+| System Patrol Craft | 600 | 750 | 78 | 42 | 0.44 | 20 | 1 | 200 | — | yes | none |
+| Tug | 50 | none | 11 | 6 | 1.00 | 20 | 1 | 40 | — | no | none |
+| Modular Conveyor | 300 | 350 | 27 | 14 | 0.34 | 25 | 1 | 250 | — | yes | none |
+| Mod. Corvette | 500 | 500 | 22 | 12 | 0.32 | 25 | 3 | 400 | — | yes | none |
+| Escort Carrier | 900 | 900 | 13 | 7 | 0.13 | 20 | 3 | 800 | — | yes | none |
+| Victory Star Destroyer | 1000 | 1000 | 9 | 5 | 0.11 | 25 | 4 | 800 | — | yes | none |
 
 Notes:
+- Battle 2's civilian shuttles (Nazaar, Omlaut) are plain Shuttles, on the Ministry-class model. The Escort Carrier, like a Star Destroyer or frigate, launches its side's TIEs.
 - **Shields** are one pool here. The original has front and rear arcs, and this game gives each craft one arc's worth.
 - **Laser** is the damage of one bolt, before the size class. Rebel craft fire 25 and Imperial craft 20, with no fall-off over range.
-- **Warheads:** a mission can change a craft's load. Counter-Attack's TIE Bombers carry 12 torpedoes, Red Alert's TIE Fighters 4 missiles, and Outpost D-34's Interceptors 12 missiles.
-- **Hyperdrive:** in the original's table only platforms and buoys have none. **(ours)** The TIE/ln, Interceptor and Bomber have none either, as in the films, so they never jump out.
+- **Warheads:** a mission can change a craft's load. Counter-Attack's TIE Bombers carry 12 torpedoes, Red Alert's TIE Fighters 4 missiles, Outpost D-34's Interceptors 12 missiles, and the transports that attack the Lulsla 6 torpedoes (Mission 5) or 4 heavy rockets (Mission 6).
+- **Contact mines** (the original's types 75–79, past its craft table: STRINGS.DAT gives them a 5 RU hull, like the probes and buoys) hold where they were laid and fire one laser at any enemy in range, fighter or transport. A **Type C** mine also launches its one missile at whoever shoots it. Fighters don't chase mines: they are left to the player, and to craft sent against them (Mission 6's assault transports). The original's Mine Type B, with an ion cannon, isn't in any mission yet.
+- **Hyperdrive:** in the original's table only platforms and buoys have none. **(ours)** The TIE/ln, Interceptor and Bomber have none either, as in the films, so they never jump out, and they never jump in: a TIE group that joins a mission part way through launches from under its mothership (the player's dock ship, or else the nearest Star Destroyer or frigate of its side), and jumps in only if there is none.
 
 ## Power: lasers, shields and speed
 
@@ -113,6 +126,7 @@ Not yet: turrets (transports' batteries, capital ships' guns) don't spend charge
 | Proton torpedo | 1000 |
 | Advanced missile | 600 |
 | Advanced torpedo | 1500 |
+| Heavy rocket | 3500 |
 | Ramming | 4 × the other craft's collision size, ÷ 10: a TIE rammed by a TIE takes 130, by a transport 240, before speed |
 
 **Size class.** Every hit (lasers and warheads alike) is divided by the target's size class:
@@ -120,16 +134,16 @@ Not yet: turrets (transports' batteries, capital ships' guns) don't spend charge
 | Size class | Craft | Hits do |
 |---|---|---|
 | 0 | fighters, shuttles, buoys | full damage |
-| 1 | transports, container transports, cargo ferries | full damage |
-| 3 | corvettes, frigates, bulk freighters | ¼ |
-| 4 | Star Destroyers | 1/16 |
+| 1 | transports, assault transports, container transports, cargo ferries, containers, modular conveyors, patrol craft, tugs | full damage |
+| 3 | corvettes (modified ones too), frigates, escort carriers, bulk freighters | ¼ |
+| 4 | Star Destroyers (Imperial and Victory), cruisers (the Lt Calamari Cruiser) | 1/16 |
 | 5 | platforms, stations | 1/16 |
 
 So a torpedo does 1000 to a transport, 250 to a corvette and 62.5 to a Star Destroyer.
 
 **Order:** shields take damage first, then the hull. At hull 0 the craft is destroyed.
 
-**Ion cannons** (assault gunboats, Omega's transports) do no hull damage:
+**Ion cannons** (assault gunboats, Omega's transports) do no hull damage. Flying a gunboat (or a Y-wing or B-wing), **X** switches your own guns between lasers and ion cannons.
 - They drain shields first, then build system damage.
 - Any system damage stops shield recharge and the hyperdrive, and cuts the engines in proportion, down to a fifth.
 - At the craft's threshold (*Ion to disable* above) the craft is **disabled**: dead in space, ready to be boarded and captured.
@@ -148,11 +162,13 @@ From the original's weapon tables (`warheadStats.js`).
 | Proton torpedo | 1000 | 60 | 56.6 s | 6,144 |
 | Advanced missile | 600 | 144 | 23.6 s | 18,432 |
 | Advanced torpedo | 1500 | 72 | 47.2 s | 9,216 |
+| Heavy rocket | 3500 | 42 | 56.6 s **(ours)** | 6,144 **(ours)** |
 
 **Locking on:**
 - The lock builds while the target is in your sights and in range, and drains at the same rate when it isn't. A full lock takes **4.72 s** (5 of the original's seconds).
 - **Lock quality** is the whole seconds of lock, 0–6, and a full lock gives 5. It sets how hard the warhead can turn and how much speed it sheds when the target is outside that turn.
-- A warhead never slows below 200 of the original's speed units.
+- A warhead never slows below 200 of the original's speed units. The heavy rocket, at 175, never slows at all.
+- The heavy rocket's damage, speed and load (half a launcher's count) are the original's. Its burn time and steering aren't decoded, so it has the torpedo's **(ours)**.
 
 **Lock range:**
 
@@ -169,6 +185,7 @@ From the original's weapon tables (`warheadStats.js`).
 
 **Shooting warheads down:**
 - Every warhead in flight can be shot down with one laser hit, or by a warhead launched at it.
+- **(ours)** Turbolasers (capital ships' heavy guns) never hit a warhead: they are for ships. Otherwise a cruiser firing on the transports coming at it shot down every rocket they launched.
 - **I** targets the nearest warhead homing on you, or else the nearest enemy warhead. This is the original's "Missile Warning! Key to Target?" (STRINGS.DAT 321).
 - **Point defence:** a computer-flown craft carrying concussion or advanced missiles fires one at each warhead homing on it, between 40 and 400 units out, if no missile is already after it. It waits a third of a second between launches. Torpedoes are never used this way. This is the original's AI condition c08.
 
@@ -178,13 +195,31 @@ From the original's weapon tables (`warheadStats.js`).
 
 A computer pilot on a warhead run flies at 75% throttle and launches a pair each pass, locking again each time.
 
+## Ending a mission
+
+- Once the primary goals are met, or the mission has failed, you end it by docking with your mothership: slow to docking speed (0.15) beside it and press **G**.
+- A mission with no mothership (Battle 1's gunboat missions, as in the original: "remain and help … or hyperspace home") ends with a jump home instead: **G** at any speed, once the goals are met or the mission has failed.
+
+## Sides
+
+Battles are fought between sides, as the original's IFFs: the Empire, the Rebellion, and a battle's own sides. Battle 2's are the Dimok (blue in the CMD and on the target display, as the original's radio says: "coded blue in the CMD") and the Ripoblus (amber; the original's yellow, made warmer so it differs from neutral yellow).
+
+| Rule | Value | Source |
+|---|---|---|
+| Who fights whom | any two different sides, unless one is neutral | the original's IFFs |
+| Truces | a mission may start two sides at peace, until something happens: Battle 2 Mission 1's Ripoblus until their escort shuttles come, Mission 2's Dimok the same | the original's IFF names: a leading 1 marks a hostile side, and the escort shuttles' attack orders |
+| Orders over a truce | a battery ordered at a named craft fires on it even at peace (Epsilon's ion guns on the freighter Asbo) | the original's orders: disable, then board |
+| Lasers and sounds | the Empire's green; everyone else's red, with the Rebels' sounds | the Dimok and Ripoblus fly Rebel-built craft |
+| Withdrawing | a side's flight groups break off and jump out once it has lost enough (Battle 2's Dimok once 7 of their 14 raiders are gone, the Ripoblus once 4 of 8); those still to come never do, and count as fled | ours, for the original's withdraw orders |
+| "All but one" | a goal of driving a force off is met when all but one of it is destroyed or fled | the original's goal amount |
+
 ## Computer pilots
 
 | Rule | Value | Source |
 |---|---|---|
 | Fire range | 115 units, from the firing ship's hull | the original's fire-range table, middle difficulty (86 / 115 / 143) |
 | Break-off range | 18 units in a tail chase, 36 otherwise | the original's 0x1400 against small craft, doubled unless a tail chase |
-| Bursts | 3 shots, then a 2–4 s pause (wingmen 0.4–0.8 s) | ours |
+| Bursts | 3 shots, then a 2–4 s pause; Imperial craft 1–2 s, so allied TIEs pull their weight (wingmen 0.4–0.8 s) | ours |
 | Aiming | gunboats, dogfighters and wingmen fire only when the bolt would hit where the target will be; others fire inside a 37° cone | ours |
 | Turrets | 115 units for light batteries; turbolasers 1600 | ours |
 | Hold fire | wingmen and dogfighters hold fire with a friendly in the line of fire; AI bolts pass through their own side | ours |
@@ -192,6 +227,8 @@ A computer pilot on a warhead run flies at 75% throttle and launches a pair each
 | Turn, climb, roll | 140 / 120 / 170 degrees a second × skill × agility; skill is 0.6 unless the pilot has its own (see Pilot skill) | ours: the rates the missions were tuned with |
 | Speed up / brake | 4 s to top speed, 1 s to halve | ours |
 | Map edge | a move past the edge is refused, and the pilot turns back toward the middle for a second before taking up its goal again | ours |
+
+**(ours)** Turret gunners aim with a spread of a share of the range, and never less than a set miss: the Escort Shuttle's rear gun fires every 1.6 s and misses by up to 5 units, else a TIE close on its tail was hit by every bolt and died in seconds.
 
 ### Pilot skill
 
@@ -214,7 +251,7 @@ Your TIE Fighter turns at 80°/s.
 
 ## Your flight handling
 
-The default (`PRESETS.DEFAULT` in `handling.js`) is the original's handling at a quicker pace. Settings → FLIGHT TUNING turns on the F8 panel, with **DEFAULT** and **ORIGINAL** buttons.
+The default (`PRESETS.DEFAULT` in `handling.js`) is the original's handling at a quicker pace. Settings → DEVELOPER → FLIGHT TUNING (the hidden panel: click the SETTINGS title five times) turns on the F8 panel, with **DEFAULT** and **ORIGINAL** buttons.
 
 | | DEFAULT | ORIGINAL |
 |---|---|---|

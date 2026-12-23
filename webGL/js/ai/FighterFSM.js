@@ -12,10 +12,11 @@ import events from "../eventBus/events.js";
 import { firstHit } from '../utils/meshRaycast.js';
 import { GUN_RANGE } from "./turrets.js";
 import { findPlayer, shipContact } from "./shipContact.js";
-import { sizeClass, hitsToBreakOff, hasHyperdrive } from "../data/shipStats.js";
+import { sizeClass, hitsToBreakOff, hasHyperdrive, isStarDestroyer } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { spaced } from "./spacing.js";
 import { homeShip, stationBy } from "./home.js";
+import { hostile } from "../data/sides.js";
 
 // EventBus has no unsubscribe and this factory runs again on every mission
 // replay, so each subscription checks it belongs to the latest run for its
@@ -67,7 +68,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         }
         let isd = null;
         scene.children.forEach(child => {
-            if(child.name === 'ISD' && child.hull > 0) isd = child;
+            if(isStarDestroyer(child.name) && child.hull > 0) isd = child;
         });
         return isd;
     }
@@ -425,7 +426,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 if(handleShipCollision(getAttackWaypoint(isd, modelGroup.position))) return;
 
-                if(player && player.faction !== modelGroup.faction
+                if(player && hostile(player.faction, modelGroup.faction)
                     && distanceTo(modelGroup, player) < THREAT_RANGE && Date.now() > evadeCooldownUntil) {
                     logEvent('player threat detected — evading');
                     fsm.transition("evade");

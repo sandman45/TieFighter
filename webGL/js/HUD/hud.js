@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
+import { standing } from "../data/sides.js";
 
 const SEGMENT_COUNT = 10;
 // a fall smaller than this is power draining away, not a hit (the weakest hit,
@@ -44,6 +45,11 @@ let toastTimeout = null;
 let dockShip = 'ISD VICTORIOUS';
 export function setDockName(name) { dockShip = name || 'ISD VICTORIOUS'; }
 export const dockName = () => dockShip;
+// a mission that ends with a jump home rather than docking (objectives.hyperspaceHome)
+let homeByHyperspace = false;
+export function setHyperspaceHome(on) { homeByHyperspace = !!on; }
+// what the pilot is told to do to end the mission
+export const returnOrder = () => (homeByHyperspace ? 'HYPERSPACE HOME' : `RETURN TO ${dockShip} AND DOCK`);
 const MAX_LOG_ENTRIES = 20;
 
 export function logMessage(message) {
@@ -94,7 +100,7 @@ export function initHUD(playerConfig) {
 
     // (main.js also shows this over the view, until the player docks)
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
-        logMessage(`OBJECTIVES COMPLETE — RETURN TO ${dockShip} AND DOCK`);
+        logMessage(`OBJECTIVES COMPLETE — ${returnOrder()}`);
     });
 
     EventBus.subscribe(events.PLAYER_DAMAGED, ({ shields, maxShields, hull, maxHull }) => {
@@ -110,7 +116,7 @@ export function initHUD(playerConfig) {
     EventBus.subscribe(events.WARHEADS_CHANGED, ({ count, type } = {}) => {
         const el = document.getElementById('warhead-readout');
         if(!el) return;
-        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP' };
+        const short = { MISSILE: 'MSL', TORPEDO: 'TORP', ADV_MISSILE: 'ADV MSL', ADV_TORPEDO: 'ADV TORP', HEAVY_ROCKET: 'ROCKET' };
         el.textContent = type ? `${short[type] || type} ${count}` : 'NONE';
     });
 
@@ -122,9 +128,11 @@ export function initHUD(playerConfig) {
         showToast(text);
     });
 
+    // the player flies for the Empire: whoever is at war with it is the enemy
+    // (sides.js), anyone else neutral
     EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction }) => {
         const label = designation || name || userId || 'UNKNOWN CONTACT';
-        const side = faction === 'REBELLION' ? 'ENEMY' : 'FRIENDLY';
+        const side = { friendly: 'FRIENDLY', hostile: 'ENEMY', neutral: 'NEUTRAL' }[standing(faction)];
         logMessage(`${side} SHIP DESTROYED — ${label}`);
     });
 
@@ -135,14 +143,14 @@ export function initHUD(playerConfig) {
         const cargoEl = document.getElementById('target-cargo-readout');
         if(cargoEl) cargoEl.textContent = (cargo || 'None').toUpperCase();
 
-        nameEl.classList.remove('hostile', 'friendly', 'neutral');
-        if(faction === 'REBELLION') {
-            nameEl.classList.add('hostile');
-        } else if(faction === 'NEUTRAL') {
-            nameEl.classList.add('neutral');
-        } else {
-            nameEl.classList.add('friendly');
-        }
+        sideClass(nameEl, faction);
+    }
+
+    // hostile / friendly / neutral, and a battle's own sides in their CMD colour
+    function sideClass(nameEl, faction) {
+        nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
+        nameEl.classList.add(standing(faction));
+        if(faction === 'DIMOK' || faction === 'RIPOBLUS') nameEl.classList.add(`side-${faction.toLowerCase()}`);
     }
 
     // userId is now destructured from the event payload
@@ -156,7 +164,7 @@ export function initHUD(playerConfig) {
             if(label && identified) {
                 applyIdentification(nameEl, faction, cargo);
             } else {
-                nameEl.classList.remove('hostile', 'friendly', 'neutral');
+                nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
                 const cargoEl = document.getElementById('target-cargo-readout');
                 if(cargoEl) cargoEl.textContent = label ? 'UNKNOWN' : '--';
             }
@@ -188,8 +196,7 @@ export function initHUD(playerConfig) {
         logMessage(`${designation || 'CONTACT'} CAPTURED`);
         const nameEl = document.getElementById('target-name');
         if(nameEl && isCurrentTarget(designation, designation)) {
-            nameEl.classList.remove('hostile', 'friendly', 'neutral');
-            nameEl.classList.add(faction === 'REBELLION' ? 'hostile' : 'friendly');
+            sideClass(nameEl, faction);
         }
     });
 

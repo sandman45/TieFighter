@@ -39,6 +39,13 @@ export const WARHEADS = {
         turn: [0, 1024, 2048, 3072, 5120, 7168, 9216],
         slow: [0, 50, 100, 200, 300, 400, 500],
     },
+    // the heavy rocket (0x97): damage, speed and factor from the tables; its
+    // lifetime and homing are not decoded, so the torpedo's (ours)
+    HEAVY_ROCKET: {
+        label: 'HEAVY ROCKET', damage: 35000, speed: 175, life: 60, factor: 0.5,
+        turn: [0, 512, 1024, 2048, 3072, 4608, 6144],
+        slow: [0, 25, 50, 100, 150, 200, 250],
+    },
 };
 
 // a warhead never slows below this while turning (original speed units)

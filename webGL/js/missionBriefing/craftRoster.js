@@ -1,4 +1,4 @@
-import { shipStats, SPEED_SCALE } from '../data/shipStats.js';
+import { shipStats, mglt } from '../data/shipStats.js';
 
 // The craft a briefing shows (craftViewer.js): the pilot's own, then who is on
 // their side, then who they will meet. A mission lists them in briefing.craft:
@@ -13,7 +13,11 @@ export const CRAFT_NAMES = {
     TRANSPORT: 'GR-75 TRANSPORT', FREIGHTER: 'BULK FREIGHTER', LITE_FREIGHTER: 'LIGHT FREIGHTER',
     FRIGATE: 'NEBULON-B FRIGATE', CORVETTE: 'CR90 CORVETTE', PLATFORM: 'XQ6 PLATFORM',
     CARGO_FERRY: 'CARGO FERRY', ESCORT_SHUTTLE: 'ESCORT SHUTTLE', CONTAINER_TRANSPORT: 'CONTAINER TRANSPORT',
-    NAV_BUOY: 'NAV BUOY',
+    NAV_BUOY: 'NAV BUOY', LIGHT_CRUISER: 'LT CALAMARI CRUISER', ASSAULT_TRANSPORT: 'ASSAULT TRANSPORT',
+    CONTAINER: 'CONTAINER C', MINE: 'CONTACT MINE',
+    VSD: 'VICTORY STAR DESTROYER', Z_95: 'Z-95 HEADHUNTER', MOD_CORVETTE: 'MOD. CORVETTE',
+    MODULAR_CONVEYOR: 'MODULAR CONVEYOR', CIVILIAN_SHUTTLE: 'SHUTTLE', PATROL_CRAFT: 'SYSTEM PATROL CRAFT',
+    ESCORT_CARRIER: 'ESCORT CARRIER', TUG: 'TUG',
 };
 
 const SIDE_ORDER = { player: 0, friendly: 1, neutral: 2, enemy: 3 };
@@ -37,8 +41,24 @@ export function craftRoster(config) {
         });
         byType.forEach(entry => roster.push(entry));
     };
-    group(config.imperials || [], 'friendly', () => 'FRIENDLY');
-    group(config.rebels || [], 'enemy', ship => (ship.spawnTrigger ? 'POSSIBLE' : 'CONFIRMED'));
+    // a ship's side stands to the Empire as the mission starts (its truces):
+    // Battle 2's Ripoblus convoy, say, is neutral in Mission 1
+    const startTruces = (config.truces || []).map(({ sides }) => sides);
+    const sideOf = (ship, fallback) => {
+        if (!ship.faction) return fallback;
+        if (ship.faction === 'IMPERIAL') return 'friendly';
+        if (ship.faction === 'NEUTRAL' || startTruces.some(pair => pair.includes(ship.faction) && pair.includes('IMPERIAL'))) return 'neutral';
+        return 'enemy';
+    };
+    const bySide = (ships, fallback) => {
+        const sorted = { friendly: [], neutral: [], enemy: [] };
+        ships.forEach(ship => sorted[sideOf(ship, fallback)].push(ship));
+        return sorted;
+    };
+    const imperials = bySide(config.imperials || [], 'friendly');
+    const rebels = bySide(config.rebels || [], 'enemy');
+    const status = { friendly: () => 'FRIENDLY', neutral: () => 'NEUTRAL', enemy: ship => (ship.spawnTrigger ? 'POSSIBLE' : 'CONFIRMED') };
+    ['friendly', 'neutral', 'enemy'].forEach(side => group([...imperials[side], ...rebels[side]], side, status[side]));
     return roster.sort((a, b) => SIDE_ORDER[a.side] - SIDE_ORDER[b.side]);
 }
 
@@ -48,7 +68,7 @@ export function craftFacts(entry) {
     const stats = shipStats(entry.name);
     return {
         title: CRAFT_NAMES[entry.name] || words(entry.name),
-        speed: stats ? Math.round(stats.speed / SPEED_SCALE / 2.25) : null,
+        speed: stats ? mglt(entry.name) : null,
         hull: stats ? stats.hull : null,
         shields: stats ? stats.shields : null,
     };

@@ -8,16 +8,19 @@ import events from "./eventBus/events.js";
 import LocalStorage from "./localStorage/localStorage.js";
 import { initBriefing } from './missionBriefing/missionBriefing.js';
 import { initDebrief } from './missionBriefing/missionDebrief.js';
-import { showToast, dockName } from './HUD/hud.js';
+import { showToast, returnOrder } from './HUD/hud.js';
 import campaign from "./campaignMenu/campaign.js";
 import battles, { battleOfMission } from "./campaignMenu/battles.js";
 import PilotStore from "./pilot/PilotStore.js";
 import PilotScreen from "./pilot/PilotScreen.js";
 import SettingsScreen from "./settings/SettingsScreen.js";
+import ModelViewerScreen from "./modelViewer/ModelViewerScreen.js";
 import initFlightTuner from "./HUD/flightTuner.js";
 import { getMissionScore } from "./scenes/campaign/MissionObjectives.js";
 import { missionGoalResults } from "./scenes/campaign/MissionGoals.js";
 import { newAwards } from "./pilot/awards.js";
+import SettingsStore from "./settings/SettingsStore.js";
+import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
 
 initSocketIO(onKeyUp, onKeyDown);
 // initial state is menu
@@ -160,7 +163,7 @@ EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	// losing the ISD gets its own "no chance of rescue" toast from
 	// MissionFailureManager instead — there's nothing left to dock at
 	if (designation !== isdDesignation) {
-		showToast(`MISSION FAILED — ${reason} RETURN TO ${dockName()} AND DOCK.`);
+		showToast(`MISSION FAILED — ${reason} ${returnOrder()}.`);
 	}
 });
 
@@ -352,6 +355,13 @@ function onMenuItemClick(event) {
 		SettingsScreen.renderSettings();
 		bindEventListeners();
 		return;
+	} else if(menuItem === "models") {
+		// every craft on a turntable; a DOM overlay like the settings screen,
+		// so the menu's 3D background keeps running behind it
+		document.getElementById("menu").style.visibility = "hidden";
+		ModelViewerScreen.open();
+		bindEventListeners();
+		return;
 	} else {
 		// hide main menu
 		const menu = document.getElementById("menu");
@@ -361,6 +371,8 @@ function onMenuItemClick(event) {
 		hudElem.style.visibility = 'hidden';
 
 		// the galaxy map; the menu's scene stays loaded behind it, paused
+		// (Settings' DEVELOPER panel may have opened every mission)
+		setAllMissionsOpen(SettingsStore.getSettings().allMissionsOpen);
 		CampaignMenu.open();
 		bindEventListeners();
 		return;
@@ -506,6 +518,7 @@ function onSubMenuItemClick(event) {
 
 		document.getElementById("pilot-screen").style.visibility = "hidden";
 		document.getElementById("settings-screen").style.visibility = "hidden";
+		ModelViewerScreen.close();
 
 		const loadingElem = document.getElementById('loading');
 		loadingElem.style.visibility = 'visible';

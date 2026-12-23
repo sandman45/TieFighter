@@ -12,6 +12,8 @@ const LASER_TYPES = {
     // ion cannons (an Assault Gunboat disabling a craft): systems, not hull
     ION: 0x4fb8ff,
 };
+// the Rebels' sound for anyone but the Empire, an ion cannon or a neutral
+const rebelBuilt = type => !['IMPERIAL', 'ION', 'NEUTRAL'].includes(type);
 const BOLT_DRAWN_RADIUS = 0.2;
 const TURBOLASER_SCALE = 4;   // a starship's turbolaser bolt, drawn this much bigger
 
@@ -41,7 +43,8 @@ export default (scene, config, collisionManager, audio) => {
 
     function materialFor(laserType) {
         if(!materials[laserType]) {
-            materials[laserType] = new THREE.MeshPhongMaterial({ color: LASER_TYPES[laserType] });
+            // a battle's own sides (the Dimok, the Ripoblus) fly Rebel-built craft
+            materials[laserType] = new THREE.MeshPhongMaterial({ color: LASER_TYPES[laserType] || LASER_TYPES.REBELLION });
         }
         return materials[laserType];
     }
@@ -69,7 +72,7 @@ export default (scene, config, collisionManager, audio) => {
             fired.push(bolt(mesh, direction, sourceShipMesh, laserType));
         }
         bolts.push(...fired);
-        audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
     }
 
     function bolt(mesh, direction, sourceShipMesh, laserType, heavy = false) {
@@ -98,7 +101,7 @@ export default (scene, config, collisionManager, audio) => {
         if(heavy) mesh.scale.setScalar(TURBOLASER_SCALE);
         scene.add(mesh);
         bolts.push(bolt(mesh, direction.clone().normalize(), sourceShipMesh, laserType, heavy));
-        audio.playSound(laserType === "REBELLION" ? "REBEL_BLAST" : "BLAST", mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", mesh);
     }
 
     function update() {

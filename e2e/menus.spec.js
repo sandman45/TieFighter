@@ -62,14 +62,14 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await expect(page.locator('#galaxyBattleState')).toHaveText('LOCKED');
     await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
 
-    // once through the academy: Battle 1 open, Battle 2 still to come
+    // once through the academy: Battle 1 open, Battle 2 waiting for it
     await clickById(page, 'campaignMainMenuBtn');
     await graduate(page);
     await page.locator('.menu-item[name="campaign"]').click();
     await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
     await expect(page.locator('#galaxyBattleState')).toHaveText('AVAILABLE');
     await clickById(page, 'campaignNextBtn');
-    await expect(page.locator('#galaxyBattleState')).toHaveText('COMING SOON');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('LOCKED');
     await expect(page.locator('#campaignEnterBtn')).toBeDisabled();
     await clickById(page, 'campaignPrevBtn');
     await clickById(page, 'campaignEnterBtn');
@@ -80,7 +80,7 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     await expect(page.locator('.campaign-mission-row').first()).toHaveClass(/state-available/);
     await expect(page.locator('.campaign-mission-row').nth(1)).toHaveClass(/state-locked/);
     await expect(page.locator('.campaign-mission-row').nth(2)).toHaveClass(/state-locked/);
-    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-comingSoon/);
+    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-locked/);
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingHeader')).toHaveText('SITUATION REPORT');
@@ -136,11 +136,41 @@ test('sound settings are still there after a reload', async ({ page }) => {
     await expect(page.locator('#musicToggleBtn')).toHaveText(after);
 });
 
+// the DEVELOPER panel: hidden until the SETTINGS title is clicked five times
+async function openDeveloperPanel(page) {
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#developerSettingsPanel')).toBeHidden();
+    await page.locator('#settingsTitle').click({ clickCount: 5 });
+    await expect(page.locator('#developerSettingsPanel')).toBeVisible();
+}
+
+test('the hidden DEVELOPER panel opens every mission, in any order, until switched off', async ({ page }) => {
+    await openMainMenu(page);
+    await openDeveloperPanel(page);
+    await expect(page.locator('#allMissionsOpenToggleBtn')).toHaveText('OFF');
+    await page.locator('#allMissionsOpenToggleBtn').click();
+    await expect(page.locator('#allMissionsOpenToggleBtn')).toHaveText('ON');
+    await clickById(page, 'settingsBackBtn');
+    // a new pilot: Battle 1's Outpost D-34, after three others, open all the same
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignNextBtn');
+    await expect(page.locator('#galaxyBattleTitle')).toHaveText('AFTERMATH OF HOTH');
+    await expect(page.locator('#galaxyBattleState')).toHaveText('AVAILABLE');
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-available/);
+    await clickById(page, 'campaignMainMenuBtn');
+    // it stays shown, and stays on, after a reload
+    await openMainMenu(page);
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#developerSettingsPanel')).toBeVisible();
+    await expect(page.locator('#allMissionsOpenToggleBtn')).toHaveText('ON');
+});
+
 test('flight tuning is off until switched on in Settings, and F8 opens its sliders only then', async ({ page }) => {
     await openMainMenu(page);
     await page.keyboard.press('F8');
     await expect(page.locator('#flight-tuner')).toBeHidden();
-    await page.locator('.menu-item[name="settings"]').click();
+    await openDeveloperPanel(page);
     await expect(page.locator('#flightTuningToggleBtn')).toHaveText('OFF');
     await page.locator('#flightTuningToggleBtn').click();
     await expect(page.locator('#flightTuningToggleBtn')).toHaveText('ON');
@@ -163,7 +193,7 @@ test('the briefing is WIDE until Settings switches it to CLASSIC', async ({ page
 
     await page.goto('/');
     await clickById(page, 'pilotBackBtn');
-    await page.locator('.menu-item[name="settings"]').click();
+    await openDeveloperPanel(page);
     await expect(page.locator('#briefingLayoutBtn')).toHaveText('WIDE');
     await page.locator('#briefingLayoutBtn').click();
     await expect(page.locator('#briefingLayoutBtn')).toHaveText('CLASSIC');
@@ -233,18 +263,6 @@ test('Red Alert opens once Mission One is flown: the outpost to hold, and the st
     expect(errors).toEqual([]);
 });
 
-test('Outpost D-34 Has Fallen stays COMING SOON after Counter-Attack, until it has been flown and checked', async ({ page }) => {
-    await openMainMenu(page);
-    await page.evaluate(async keys => {
-        const store = await import('/js/pilot/PilotStore.js');
-        keys.forEach(key => store.default.completeMission(key));
-    }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
-    await page.locator('.menu-item[name="campaign"]').click();
-    await clickById(page, 'campaignEnterBtn');
-    await expect(page.locator('.campaign-mission-row').nth(3)).toContainText('Outpost D-34 Has Fallen');
-    await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-comingSoon/);
-});
-
 test('Counter-Attack opens once Red Alert is flown: the cargo craft to destroy, and only bonus goals', async ({ page }) => {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -267,8 +285,7 @@ test('Counter-Attack opens once Red Alert is flown: the cargo craft to destroy, 
     expect(errors).toEqual([]);
 });
 
-// (on once Outpost D-34 Has Fallen has its key in battles.js: COMING SOON until it has been flown)
-test.skip('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake the outpost, inspect the container transport', async ({ page }) => {
+test('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake the outpost, inspect the container transport', async ({ page }) => {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await openMainMenu(page);
@@ -278,7 +295,9 @@ test.skip('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake th
     }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack']);
     await page.locator('.menu-item[name="campaign"]').click();
     await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(3)).toContainText('Outpost D-34 Has Fallen');
     await expect(page.locator('.campaign-mission-row').nth(3)).toHaveClass(/state-available/);
+    await expect(page.locator('.campaign-mission-row').nth(4)).toHaveClass(/state-locked/);
     await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionOutpostFallen');
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
@@ -287,4 +306,69 @@ test.skip('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake th
     await expect(page.locator('#briefingText')).toContainText('GOPHER');
     await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');
     expect(errors).toEqual([]);
+});
+
+test('Attack Rebel Lt. Cruiser opens once Outpost D-34 Has Fallen is flown: the fighter screen, the containers to inspect', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await openMainMenu(page);
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen']);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(4)).toHaveClass(/state-available/);
+    await expect(page.locator('.campaign-mission-row').nth(5)).toHaveClass(/state-locked/);
+    await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionAttackCruiser');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await expect(page.locator('#briefingText')).toContainText('BRUANII SECTOR');
+    await page.locator('.question-btn[data-topic="secondary"]').click();
+    await expect(page.locator('#briefingText')).toContainText('C440');
+    await expect(page.locator('#briefingText')).toContainText('BLUE');
+    expect(errors).toEqual([]);
+});
+
+test('Destroy the Lulsla opens once the cruiser\'s screen is down: the minefield, and the commander to disable', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await openMainMenu(page);
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser']);
+    await page.locator('.menu-item[name="campaign"]').click();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('.campaign-mission-row').nth(5)).toHaveClass(/state-available/);
+    await expect(page.locator('#campaignJoinBtn')).toHaveAttribute('name', 'missionDestroyLulsla');
+    await clickById(page, 'campaignJoinBtn');
+    await expect(page.locator('#mission-briefing')).toBeVisible();
+    await expect(page.locator('#briefingText')).toContainText('LULSLA');
+    await page.locator('.question-btn[data-topic="secondary"]').click();
+    await expect(page.locator('#briefingText')).toContainText('DERRIS');
+    await expect(page.locator('#briefingText')).toContainText('mine');
+    expect(errors).toEqual([]);
+});
+
+test('the model viewer: every craft by kind, the arrows and the list pick one, and back to the menu', async ({ page }) => {
+    await openMainMenu(page);
+    await page.locator('.menu-item[name="models"]').click();
+    await expect(page.locator('#model-viewer-screen')).toBeVisible();
+    await expect(page.locator('#menu')).toBeHidden();
+    await expect(page.locator('#modelViewerName')).toHaveText('TIE/LN FIGHTER');
+    await expect(page.locator('#modelViewerList .model-viewer-item.active')).toHaveText('TIE/LN FIGHTER');
+    await expect(page.locator('#modelViewerStats')).toContainText('100 MGLT');
+
+    await page.locator('#modelViewerNextBtn').click();
+    await expect(page.locator('#modelViewerName')).toHaveText('TIE INTERCEPTOR');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#modelViewerName')).toHaveText('TIE/LN FIGHTER');
+    await page.locator('#modelViewerList .model-viewer-item[data-model="VSD"]').click();
+    await expect(page.locator('#modelViewerName')).toHaveText('VICTORY STAR DESTROYER');
+    await expect(page.locator('#modelViewerGroup')).toHaveText('CAPITAL SHIPS');
+
+    await clickById(page, 'modelViewerBackBtn');
+    await expect(page.locator('#menu')).toBeVisible();
+    await expect(page.locator('#model-viewer-screen')).toBeHidden();
 });

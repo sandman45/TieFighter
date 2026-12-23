@@ -160,7 +160,7 @@ export default (scene, audio, camera, { playerSpins = false } = {}) => {
             const source = new THREE.Object3D();
             source.position.copy(centre);
             source.updateMatrixWorld();
-            audio.playSound(faction === 'REBELLION' ? 'EXPLODE_REBEL' : 'EXPLODE_EMPIRE', source);
+            audio.playSound(faction && faction !== 'IMPERIAL' && faction !== 'NEUTRAL' ? 'EXPLODE_REBEL' : 'EXPLODE_EMPIRE', source);
         }
     }
 

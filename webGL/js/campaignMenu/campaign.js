@@ -1,6 +1,7 @@
 import { withShipStats, applyShipStats } from "../data/shipStats.js";
 import academy from "./academy.js";
 import battle1, { HOTH } from "./battle1.js";
+import battle2 from "./battle2.js";
 
 const campaign = {
     missionOne: {
@@ -482,6 +483,8 @@ const campaign = {
 Object.assign(campaign, academy);
 // the rest of Battle 1 (battle1.js)
 Object.assign(campaign, battle1);
+// Battle 2, the Sepan Civil War (battle2.js)
+Object.assign(campaign, battle2);
 
 // fill in each ship's hull, shields, top speed and agility from the per-craft
 // table wherever a mission entry leaves them out

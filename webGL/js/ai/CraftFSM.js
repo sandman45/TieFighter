@@ -28,6 +28,9 @@ import { createTurrets } from "./turrets.js";
 //           captured craft flying this FSM jumps out GO_HOME_DELAY later.
 //   route:  [[x, y, z], ...] waypoints, flown at `throttle` (default 1) of
 //           top speed, turning at `turnRate` radians a step
+//   dropOff: true: drops what it carries at the last waypoint
+//           (SHIP_DROPPED_OFF; the original's order 18 and condition 19:
+//           Mission 5's transports laying mines by the Lulsla)
 //   wait:   seconds to sit at the last waypoint
 //   then:   'depart' (hyperspace out), 'loop' (fly the route again) or
 //           'hold' (stay put; the default)
@@ -66,6 +69,20 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     const flightNumber = Number(((modelGroup.designation || '').match(/_(\d+)$/) || [])[1]) || 1;
     const boardSide = board && board.side ? Math.sign(board.side) : (flightNumber % 2 ? -1 : 1);
     const sideways = new THREE.Vector3();
+    // a third or fourth craft of a flight berths further fore or aft, beside
+    // the first two (Omega's three transports boarding Gopher)
+    const tier = Math.floor((flightNumber - 1) / 2);
+    const fore = tier === 0 ? 0 : (tier % 2 ? 1 : -1) * Math.ceil(tier / 2);
+    const along = new THREE.Vector3();
+    // where it waits for the target to be disabled (board.standoff): each
+    // craft of the flight on its own bearing round it, not in a line
+    const WAIT_BEARING = [0, 0.7, -0.7, 1.4, -1.4];
+    let waitFrom = null;
+    function berthBeside(target, reach) {
+        const berth = centreOf(target).addScaledVector(sideways.set(1, 0, 0).applyQuaternion(target.quaternion), boardSide * reach);
+        if(fore) berth.addScaledVector(along.set(0, 0, 1).applyQuaternion(target.quaternion), fore * radiusOf(modelGroup) * 1.6);
+        return berth;
+    }
     let leg = 0;
     let waited = 0;
     let boarded = 0;
@@ -130,15 +147,20 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
             // not yet dead in space: keep station a way off, or (board.standoff)
             // close to that range of it, for its ion batteries to disable it
             // (the original's disable order, 11, before board to capture)
-            if(board.standoff && centreOf(target).distanceTo(modelGroup.position) > board.standoff) {
-                flyToward(centreOf(target), throttle);
+            if(board.standoff) {
+                const centre = centreOf(target);
+                if(!waitFrom) waitFrom = modelGroup.position.clone().sub(centre).setY(0).normalize();
+                const bearing = WAIT_BEARING[(flightNumber - 1) % WAIT_BEARING.length];
+                const station = centre.clone().addScaledVector(waitFrom.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing), board.standoff * 0.9);
+                const range = station.distanceTo(modelGroup.position);
+                if(range > BERTH_RANGE * 2) flyToward(station, range < 60 ? throttle * 0.3 : throttle);
             }
             return;
         }
         // a berth on its own side of the target, so two boarding the same
         // craft (Epsilon's transports) don't end up in each other
         const reach = radiusOf(target) * 0.6 + radiusOf(modelGroup) * 0.6 + BOARD_GAP;
-        const berth = centreOf(target).addScaledVector(sideways.set(1, 0, 0).applyQuaternion(target.quaternion), boardSide * reach);
+        const berth = berthBeside(target, reach);
         const range = modelGroup.position.distanceTo(berth);
         if(range > BERTH_RANGE) {
             // slows as it comes alongside, as the shuttles do at a dock
@@ -194,7 +216,13 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         flyToward(point);
         if(modelGroup.position.distanceTo(point) < ARRIVE_RANGE + speed()) {
             leg++;
-            if(leg >= route.length) next('afterRoute');
+            if(leg >= route.length) {
+                if(config.dropOff && !modelGroup.droppedOff) {
+                    modelGroup.droppedOff = true;
+                    EventBus.post(events.SHIP_DROPPED_OFF, { designation: modelGroup.designation });
+                }
+                next('afterRoute');
+            }
         }
     }
 

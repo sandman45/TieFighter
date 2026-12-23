@@ -12,6 +12,10 @@ import { handling } from "../data/handling.js";
 import { easing, gainSpeed, steer, turn } from "./flight.js";
 import { boxOf } from "../utils/shipBox.js";
 
+// craft with ion cannons beside their lasers (the original's craft table: GUN,
+// Y-W, B-W), switched with X; ion bolts drain shields and knock out systems
+export const ION_CRAFT = ['GUN_BOAT', 'Y_WING', 'B_WING'];
+
 // shortest gap between two warhead launches (a design choice: the original's
 // launcher reload time is not established)
 const WARHEAD_RELOAD_MS = 500;
@@ -220,6 +224,14 @@ export default class FlyControls {
     };
 
     // a setting change keeps the same throttle percentage of the new top speed
+    // X: lasers or ion cannons, on a craft that has both
+    toggleIon = () => {
+        if(!ION_CRAFT.includes(this.object.name)) return;
+        this.object.ionCannons = !this.object.ionCannons;
+        logMessage(this.object.ionCannons ? 'ION CANNONS SELECTED' : 'LASER CANNONS SELECTED');
+        showToast(this.object.ionCannons ? 'ION CANNONS' : 'LASER CANNONS', 1500);
+    };
+
     changePower = (cycle, label) => {
         const before = this.topSpeed();
         const fraction = before > 0 ? this.throttle / before : 0;
@@ -304,6 +316,7 @@ export default class FlyControls {
             case 89: /*Y*/ this.acquireTarget(1); break;
             case 82: /*R*/ this.targetAhead(); break;
             case 73: /*I*/ this.targetIncoming(); break;
+            case 88: /*X*/ this.toggleIon(); break;
             case 71: /*G*/ if(this.dockingManager) this.dockingManager.attemptDock(); break;
             case 120: /*F9*/ this.changePower(this.power.cycleLaser, 'LASER'); break;
             case 121: /*F10*/ this.changePower(this.power.cycleShield, 'SHIELD'); break;

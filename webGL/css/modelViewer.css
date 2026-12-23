@@ -1,0 +1,126 @@
+/* ── MODEL VIEWER: every craft on the briefing's turntable ── */
+.model-viewer {
+    width: min(1300px, 94vw);
+}
+.model-viewer .menu-title {
+    margin-bottom: 12px;
+}
+
+.model-viewer-body {
+    display: flex;
+    gap: 16px;
+    width: 100%;
+    height: min(620px, 68vh);
+}
+
+/* the list of craft, by kind */
+.model-viewer-list {
+    flex: 0 0 240px;
+    overflow-y: auto;
+    clip-path: none;
+    padding: 10px 14px;
+    /* the same thin green scrollbar as the briefing text and the service record */
+    scrollbar-width: thin;
+    scrollbar-color: var(--green-dim) transparent;
+}
+.model-viewer-list::-webkit-scrollbar { width: 4px; }
+.model-viewer-list::-webkit-scrollbar-thumb { background: var(--green-dim); }
+.model-viewer-list .panel-title {
+    font-size: 12px;
+    margin: 12px 0 6px;
+    text-align: left;
+}
+.model-viewer-list .panel-title:first-child {
+    margin-top: 0;
+}
+.model-viewer-item {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    padding: 3px 8px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+}
+.model-viewer-item:hover {
+    color: var(--green);
+}
+.model-viewer-item.active {
+    color: var(--green);
+    border-left-color: var(--green);
+    background: #071408;
+    text-shadow: 0 0 6px var(--green);
+}
+
+/* the turntable */
+.model-viewer-stage {
+    flex: 1;
+    position: relative;
+    border: 1px solid var(--border);
+    background: radial-gradient(ellipse at center, rgba(0, 40, 12, 0.35) 0%, rgba(0, 6, 2, 0.6) 100%);
+}
+#modelViewerCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+}
+#modelViewerCanvas:active {
+    cursor: grabbing;
+}
+.model-viewer-hint {
+    position: absolute;
+    bottom: 8px;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    pointer-events: none;
+}
+
+/* the craft's numbers */
+.model-viewer-info {
+    flex: 0 0 260px;
+    clip-path: none;
+}
+.model-viewer-name {
+    font-family: var(--font-title);
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+    text-align: center;
+    margin: 6px 0 16px;
+}
+.model-viewer-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+}
+.model-viewer-row span:last-child {
+    color: var(--green);
+}
+
+.model-viewer-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 12px;
+}
+.model-viewer-arrows {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--font-mono);
+    color: var(--green);
+    letter-spacing: 2px;
+}

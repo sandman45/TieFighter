@@ -8,7 +8,7 @@ import { TIE_CRAFT } from '../utils/Audio.js';
 
 // A scene subject, used by the campaign. (Audio.js picks the recording.)
 
-const HEARD = ['X_WING', 'Y_WING', 'A_WING', 'B_WING', 'SHUTTLE', ...TIE_CRAFT];   // (the shuttle borrows the X-wing's)
+const HEARD = ['X_WING', 'Y_WING', 'A_WING', 'B_WING', 'Z_95', 'SHUTTLE', 'CIVILIAN_SHUTTLE', ...TIE_CRAFT];   // (the shuttle borrows the X-wing's)
 const NEAR = 70;           // heard from this close: about a second before two fighters meet head-on
 const AGAIN_AFTER = 5;     // seconds before the same ship is heard again
 const BETWEEN_SHIPS = 0.4; // seconds between two ships, so a formation doesn't sound as one

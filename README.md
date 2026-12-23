@@ -72,6 +72,25 @@ browser's `localStorage`, so it's local to that browser/device (no accounts,
 nothing sent to the server) — you can keep multiple pilots and cycle between
 them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 
+### The campaign
+
+The prologue (flight training at Skystrike Academy) and the original's 13
+battles, each from the original's own mission files: Battle 1, *The Aftermath
+of Hoth*, is built; Battle 2, *The Sepan Civil War*, has its first two
+missions (*Respond to S.O.S.* and *Intercept Attack*), where two Sepan peoples,
+the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
+a side at peace with you can turn on you mid-mission. See [RULES.md](RULES.md)
+for how sides, withdrawals and the rest work.
+
+### Model viewer
+
+**MODEL VIEWER** on the main menu shows every craft in the game on a
+turntable, grouped by kind (starfighters, shuttles and transports, freighters
+and cargo, capital ships, stations and mines), with its numbers: hull,
+shields, speed, agility, size class, hyperdrive and warheads. Drag to turn
+and tilt it, use the wheel to zoom, and step through the craft with ◄ ► (or
+the arrow keys) or the list.
+
 ### Controls
 
 - **Mouse** — move to steer (no need to hold a button), left click to fire
@@ -86,8 +105,13 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 - **I** — target the nearest warhead homing on you (else the nearest enemy one)
 - **F9 / F10** — laser / shield power (0–4, as in the original: above 2
   recharges, below drains, and each step costs or gives speed)
-- **G** — dock (when near a friendly ship that accepts docking)
-- **F8** — the flight tuning panel, once Settings → FLIGHT TUNING is on
+- **G** — dock (when near a friendly ship that accepts docking), or hyperspace
+  home in a mission with no ship to dock with
+- **X** — lasers or ion cannons, in a craft that has both (the Assault Gunboat)
+- **F8** — the flight tuning panel, once Settings → DEVELOPER → FLIGHT TUNING is on
+  (the DEVELOPER panel is hidden: click the SETTINGS title five times quickly to
+  show it; it also has ALL MISSIONS OPEN, for playing any built mission in any
+  order, and the briefing's layout, WIDE or CLASSIC)
 - **Esc** — pause menu
 
 ### Testing
@@ -122,6 +146,22 @@ It boots its own server on a scratch port, so you don't need the dev server
 running. No automated test flies a mission: play one after changing how
 something looks, a model, or the code that puts a mission together.
 
+## Tools
+
+`tools/texture-from-isd.py` textures an untextured ship model (an STL
+converted to .glb, say) with the ISD model's own plating: deck panels on
+surfaces facing up or down, the trench's machinery and lit windows on the
+walls, baked into one set of colour, normal and emissive maps. The VSD and
+the escort carrier were made with it. It runs in Blender (4.2 or later),
+from the repo root:
+
+```
+blender -b --factory-startup --python tools/texture-from-isd.py -- IN.glb OUT.glb --tile 4 --preview preview
+```
+
+`--tile` sets the panels' size in the model's units; the script's own
+comments say how to choose it, and the other options.
+
 ## Model credits
 
 These models are used under CC BY 4.0:
@@ -134,8 +174,19 @@ These models are used under CC BY 4.0:
 - "[Star Wars: BFF-1 Bulk Freighter](https://sketchfab.com/3d-models/star-wars-bff-1-bulk-freighter-2131f750afff479588a46321d17ee25f)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/freighter/star_wars_bff-1_bulk_freighter.glb`)
 - "[Star Wars: YT-2400 Light Freighter](https://sketchfab.com/3d-models/star-wars-yt-2400-light-freighter-ccd2749df33641fba7a5326500abdbfb)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/lite-freighter/star_wars_yt-2400_light_freighter.glb`)
 - "[Arquitens-Class Light Cruiser](https://sketchfab.com/3d-models/arquitens-class-light-cruiser-802fa70fb8cd46f5b741cb6b99f66229)" by [A308 Digital](https://sketchfab.com/A308), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/light-cruiser/arquitens-class_light_cruiser.glb`; packed into one file with smaller textures)
+- "[Star Wars: Z-95 Headhunter](https://sketchfab.com/3d-models/star-wars-z-95-headhunter-d2a5c2dfccbd445e8ec9bbee3e216b33)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/z-95/z-95.glb`)
+- "[Star Wars: Corellian Gunship](https://sketchfab.com/3d-models/star-wars-corellian-gunship-b3a5c7c7d60c4bcfb74f54794c803645)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/mod-corvette/mod-corvette.glb`, standing in for the modified corvette; fewer triangles)
+- "[Star Wars: Heraklon-class Transport](https://sketchfab.com/3d-models/star-wars-heraklon-class-transport-c1d686a791194ab680524094813cde17)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/modular-conveyor/modular-conveyor.glb`, standing in for the modular conveyor; fewer triangles)
+- "[Star Wars: Ministry-class Shuttle](https://sketchfab.com/3d-models/star-wars-ministry-class-shuttle-07051f10a58e48c087e433d50e0e7d29)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/civilian-shuttle/civilian-shuttle.glb`, for civilian shuttles; fewer triangles)
+- "[SW Victory Cruiser/Star Destroyer](https://www.thingiverse.com/thing:3912665)" by [MoffKalast](https://www.thingiverse.com/moffkalast), from the [Star Wars: Interregnum](http://www.moddb.com/mods/star-wars-interregnum) mod team's model (GoaFan77, Ahobgoblin, ERock72, Evillejedi, Maxloef, Warb_Null, Jeroenimo, Suk Munky), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/) (`webGL/models/vsd/vsd.glb`; converted from STL and textured with plating from the ISD model's own maps)
+
+This model is used under CC BY-NC, so the game must stay non-commercial while it's in use:
+
+- "[Ton-Falk Class Escort Carrier](https://www.thingiverse.com/thing:4942714)" by [Lopiv2](https://www.thingiverse.com/lopiv2), licensed under [CC BY-NC](https://creativecommons.org/licenses/by-nc/4.0/) (`webGL/models/escort-carrier/escort-carrier.glb`; converted from STL and textured with plating from the ISD model's own maps)
 
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
+
+The contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`) and the tug (`webGL/models/tug`) were made for this game in Blender, after the original's.
 
 ## More docs
 

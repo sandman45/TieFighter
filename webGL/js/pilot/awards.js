@@ -22,7 +22,7 @@
 //   Simulator and Combat Chamber, here for missions completed in the craft.
 
 import battles from "../campaignMenu/battles.js";
-import { battleComplete, battleFinished } from "../campaignMenu/campaignProgress.js";
+import { battleComplete, battleFinished, playable } from "../campaignMenu/campaignProgress.js";
 
 export const RANKS = ['FLT. CADET', 'FLT. OFFICER', 'LIEUTENANT', 'CAPTAIN', 'COMMANDER', 'GENERAL'];
 
@@ -81,7 +81,6 @@ export const MEDALLIONS = [
 ];
 export const PATCH_MISSIONS = 1;
 
-const playable = mission => !!mission.key;
 const numberOf = battle => (battle.prologue ? 0 : battle.number);
 
 function rankFor(completed, list) {

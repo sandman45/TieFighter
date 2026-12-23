@@ -8,6 +8,8 @@
 //   destroy: [designations]         all destroyed (by anyone)
 //   inspect: [designations]         all identified
 //   captured: [designations]        all boarded and taken (SHIP_CAPTURED)
+//   disable: [designations]         all disabled (SHIP_DISABLED; a craft
+//                                   captured since counts)
 //   survive: [designations]         none destroyed
 //   killedByPlayer: [designations]  all destroyed by the player's own fire
 //   within: seconds                 the primary objectives met within this time
@@ -26,7 +28,7 @@ let latestRunId = 0;
 let latest = null;
 
 const all = (list, set) => (list || []).every(name => set.has(name));
-const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured'];   // can't come undone once met
+const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured', 'disable'];   // can't come undone once met
 
 export default ({ config = {}, playerUserId }) => {
     const runId = ++latestRunId;
@@ -37,6 +39,7 @@ export default ({ config = {}, playerUserId }) => {
     const destroyed = new Set();
     const identified = new Set();
     const captured = new Set();
+    const disabled = new Set();
     const playerKills = new Set();
     const stats = { laserShots: 0, laserHits: 0, warheadsFired: 0, warheadsHit: 0 };
     let damaged = false;
@@ -51,6 +54,7 @@ export default ({ config = {}, playerUserId }) => {
         if (!all(goal.destroy, destroyed)) return false;
         if (!all(goal.inspect, identified)) return false;
         if (!all(goal.captured, captured)) return false;
+        if (!(goal.disable || []).every(name => disabled.has(name) || captured.has(name))) return false;
         if (!all(goal.killedByPlayer, playerKills)) return false;
         if ((goal.survive || []).some(name => destroyed.has(name))) return false;
         if (goal.within !== undefined && !(metAfter !== null && metAfter <= goal.within)) return false;
@@ -98,6 +102,11 @@ export default ({ config = {}, playerUserId }) => {
     EventBus.subscribe(events.SHIP_CAPTURED, ({ designation } = {}) => {
         if (!mine() || !designation) return;
         captured.add(designation);
+        report(true);
+    });
+    EventBus.subscribe(events.SHIP_DISABLED, ({ designation } = {}) => {
+        if (!mine() || !designation) return;
+        disabled.add(designation);
         report(true);
     });
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {

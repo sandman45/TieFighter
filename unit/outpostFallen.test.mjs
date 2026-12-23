@@ -11,6 +11,7 @@ import battles from '../webGL/js/campaignMenu/battles.js';
 import CollisionManager from '../webGL/js/controls/CollisionManager.js';
 import WeaponsCollisionManager from '../webGL/js/controls/WeaponsCollisionManager.js';
 import Hyperspace from '../webGL/js/sceneSubjects/Hyperspace.js';
+import MissionArrivals from '../webGL/js/scenes/campaign/MissionArrivals.js';
 import Warheads from '../webGL/js/sceneSubjects/weapons/Warheads.js';
 import InterceptorFSM from '../webGL/js/ai/InterceptorFSM.js';
 import CraftFSM from '../webGL/js/ai/CraftFSM.js';
@@ -68,7 +69,7 @@ test('Outpost D-34 Has Fallen as the original has it: the flight groups, their l
     assert.deepEqual(config('OMEGA_1').arrival.when, { inspected: ['GOPHER'], delay: 10 });
     assert.equal(config('OMEGA_1').turrets.ion, true);
     // the rebels' times; Gold's Y-wings once Red's or Blue's X-wings are gone
-    assert.deepEqual(['RED_A_1', 'GOLD_A_1', 'RED_Y_1', 'BLUE_X_1', 'RED_X_1', 'GINGER_1', 'CLAF_1'].map(d => config(d).arrival.when.at), [30, 35, 40, 45, 45, 10, 50]);
+    assert.deepEqual(['RED_A_1', 'GOLD_A_1', 'RED_Y_1', 'BLUE_X_1', 'RED_X_1', 'GINGER_1', 'CLAF_1'].map(d => config(d).arrival.when.at), [30, 35, 60, 80, 100, 10, 50]);   // (ours: the torpedo groups apart; the original's 40, 45, 45)
     assert.deepEqual(config('GOLD_Y_1').arrival.when, { any: [{ destroyed: ['RED_X_1', 'RED_X_2'] }, { destroyed: ['BLUE_X_1', 'BLUE_X_2'] }], delay: 35 });
     assert.ok(['RED_Y_1', 'BLUE_X_2', 'RED_X_1', 'GOLD_Y_2'].every(d => config(d).warhead === 'TORPEDO' && config(d).attackTarget[0] === 'FOGGER'));
     assert.equal(config('RED_A_1').warhead, 'ADV_MISSILE');
@@ -155,7 +156,8 @@ test('Omega closes on Gopher with its ion cannons until it is dead in space, the
             turrets: { targets: ['GOPHER'], ion: true, interval: 0.4 }, route: [[0, 0, 900]], then: 'depart',
         },
     });
-    world.run(12, () => fsm.update());
+    // (it eases in to its waiting place, a little inside the standoff)
+    world.run(16, () => fsm.update());
     assert.ok(omega.position.z < 790, 'it closes in');
     assert.ok(omega.position.distanceTo(gopher.position) > 60, 'to its standoff, no nearer');
     assert.ok(shots.length > 0 && shots.every(type => type === 'ION'), `ion fire: ${shots}`);
@@ -285,8 +287,59 @@ test('point defence: a computer-flown craft with missiles fires one at a warhead
     assert.equal(system.active.filter(w => w.target && w.target.isWarhead).length, 1);
 });
 
-test('the battle menu row stays COMING SOON until it has been flown', () => {
+test('the battle menu row opens the mission', () => {
     const row = battles.find(battle => battle.id === 'B1').missions.find(m => m.title === 'Outpost D-34 Has Fallen');
-    assert.equal(row.key, undefined);
+    assert.equal(row.key, 'missionOutpostFallen');
+    assert.ok(!row.comingSoon);
     assert.equal(mission.active, true);
+});
+
+test('a flight boarding one craft waits spread round it, and berths apart: no two on top of each other', t => {
+    const world = space(t);
+    const gopher = makeShip(world.scene, { name: 'CONTAINER_TRANSPORT', designation: 'GOPHER', faction: 'REBELLION', size: 12, hull: 350 });
+    const omegas = [0, 1, 2].map(i => makeShip(world.scene, { name: 'TRANSPORT', designation: `OMEGA_${i + 1}`, faction: 'IMPERIAL', size: 6, x: (i - 1) * 30, z: 400 }));
+    const fsms = omegas.map(omega => CraftFSM({
+        scene: world.scene, modelGroup: omega, hyperspace: world.hyperspace, laser: {},
+        modelConfiguration: { speed: 1, turnRate: 0.05, board: { target: 'GOPHER', standoff: 90, seconds: 60 }, route: [[0, 0, 900]], then: 'hold' },
+    }));
+    const apart = () => Math.min(...omegas.flatMap((a, i) => omegas.slice(i + 1).map(b => a.position.distanceTo(b.position))));
+    world.run(14, () => fsms.forEach(fsm => fsm.update()));
+    assert.ok(apart() > 40, `waiting apart: ${apart().toFixed(1)}`);
+    gopher.disabled = true;
+    world.run(14, () => fsms.forEach(fsm => fsm.update()));
+    assert.ok(omegas.every(o => o.position.distanceTo(gopher.position) < 40), 'alongside');
+    assert.ok(apart() > 6, `berthed apart: ${apart().toFixed(1)}`);
+});
+
+test('TIEs have no hyperdrive: they launch from under their mothership, where a hyperdrive craft jumps in', t => {
+    controlClock(t);
+    const scene = new THREE.Scene();
+    const hyperspace = Hyperspace(scene, null);
+    const fogger = makeShip(scene, { name: 'FRIGATE', designation: 'FOGGER', faction: 'IMPERIAL', size: 60, x: 500 });
+    const tie = makeShip(scene, { name: 'TIE_INTERCEPTOR', designation: 'BETA_1', faction: 'IMPERIAL', x: -2000, z: 2000 });
+    const tie2 = makeShip(scene, { name: 'TIE_INTERCEPTOR', designation: 'BETA_2', faction: 'IMPERIAL', x: -2000, z: 2000 });
+    const xwing = makeShip(scene, { name: 'X_WING', designation: 'RED_1', faction: 'REBELLION', x: -2000, z: 2000 });
+    const when = { at: 0 };
+    const arrived = record('SHIP_ARRIVED');
+    const arrivals = MissionArrivals({
+        ships: [tie, tie2, xwing], scene, hyperspace,
+        configs: [{ designation: 'BETA_1', arrival: { when } }, { designation: 'BETA_2', arrival: { when } }, { designation: 'RED_1', arrival: { when } }],
+        triggers: { met: () => true },
+    });
+    arrivals.update();
+    scene.updateMatrixWorld(true);
+    for (const ship of [tie, tie2]) {
+        assert.equal(ship.arrived, true, 'out at once, no jump');
+        assert.equal(ship.launchedFrom, 'FOGGER');
+        assert.ok(ship.position.distanceTo(fogger.position) < 120, `by the frigate: ${ship.position.toArray()}`);
+    }
+    assert.ok(tie.position.distanceTo(tie2.position) > 10, 'side by side, not in one place');
+    assert.equal(xwing.launchedFrom, undefined, 'the X-wing jumps in');
+    assert.deepEqual(arrived.map(post => post.designation), ['BETA_1', 'BETA_2']);
+});
+
+test("the player's side fires its bursts twice as often as the Rebels (ours)", async () => {
+    const { burstPauseFor } = await import('../webGL/js/controls/NpcControls.js');
+    assert.deepEqual(burstPauseFor({ faction: 'IMPERIAL' }), [1000, 1000]);
+    assert.deepEqual(burstPauseFor({ faction: 'REBELLION' }), [2000, 2000]);
 });

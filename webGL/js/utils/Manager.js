@@ -62,6 +62,27 @@ export default (modelConfig, callback) => {
         NAV_BUOY: {
             url: "models/nav-buoy/nav-buoy.glb",
         },
+        LIGHT_CRUISER: {
+            url: "models/light-cruiser/arquitens-class_light_cruiser.glb",
+        },
+        ASSAULT_TRANSPORT: {
+            url: "models/transport/star_wars_gr-75_medium_transport.glb",
+        },
+        CONTAINER: {
+            url: "models/container/container.glb",
+        },
+        MINE: {
+            url: "models/mine/mine.glb",
+        },
+        // Battle 2's craft
+        VSD: { url: "models/vsd/vsd.glb" },
+        Z_95: { url: "models/z-95/z-95.glb" },
+        MOD_CORVETTE: { url: "models/mod-corvette/mod-corvette.glb" },
+        MODULAR_CONVEYOR: { url: "models/modular-conveyor/modular-conveyor.glb" },
+        CIVILIAN_SHUTTLE: { url: "models/civilian-shuttle/civilian-shuttle.glb" },
+        PATROL_CRAFT: { url: "models/patrol-craft/patrol-craft.glb" },
+        ESCORT_CARRIER: { url: "models/escort-carrier/escort-carrier.glb" },
+        TUG: { url: "models/tug/tug.glb" },
         CARGO_FERRY: {
             url: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
         },

@@ -73,6 +73,7 @@ test('warhead damage and steering', () => {
         for (let quality = 1; quality <= 6; quality++) {
             assert.ok(warheads.warheadTurnPerFrame(type, quality) > warheads.warheadTurnPerFrame(type, quality - 1));
         }
-        assert.ok(warheads.warheadSpeed(type) >= warheads.warheadMinSpeed());
+        // (the heavy rocket is slower than the floor: it never slows at all)
+        assert.ok(warheads.warheadSpeed(type) >= warheads.warheadMinSpeed() || type === 'HEAVY_ROCKET');
     }
 });

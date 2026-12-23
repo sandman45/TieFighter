@@ -42,7 +42,15 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     // ships that must be captured (Outpost D-34 Has Fallen: the outpost, taken
     // back by Sigma's troopers; SHIP_CAPTURED)
     const remainingCaptures = new Set(config.captureDesignations);
+    // the original's "all but n" amount (Battle 2's Dimok: drive them off,
+    // all but one destroyed or fled): destroyDesignations is met with this
+    // many of them left
+    const allBut = config.destroyAllBut || 0;
+    // groups of which at least so many must come through (keep: [{
+    // designations, atLeast = 1, name }]: "at least one Asbo survives")
+    const keep = (config.keep || []).map(group => ({ atLeast: 1, ...group, alive: new Set(group.designations) }));
     let missionEnded = false;
+    let objectivesMet = false;   // (posted once: "all but n" goes on counting after)
     // what failed the mission, if anything did: the player still has to fly
     // home and dock, and the ship they dock at can still be lost meanwhile
     let failedBy = null;
@@ -50,8 +58,9 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     function checkComplete() {
         // a training mission's script says when it is done (TrainingScript)
         if(config.scripted) return;
-        if(remainingEnemies.size === 0 && remainingInspections.size === 0 && remainingEscorts.size === 0
-            && remainingArrivals.size === 0 && remainingCaptures.size === 0) {
+        if(remainingEnemies.size <= allBut && remainingInspections.size === 0 && remainingEscorts.size === 0
+            && remainingArrivals.size === 0 && remainingCaptures.size === 0 && !objectivesMet) {
+            objectivesMet = true;
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }
     }
@@ -140,6 +149,14 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
                 ? "Your TIE Fighter was destroyed."
                 : `${toDisplayName(designation)} was destroyed.`;
             EventBus.post(events.MISSION_FAILED, { reason, designation });
+            return;
+        }
+
+        const lost = keep.find(group => group.alive.delete(designation) && group.alive.size < group.atLeast);
+        if(lost) {
+            missionEnded = true;
+            failedBy = designation;
+            EventBus.post(events.MISSION_FAILED, { reason: `${lost.name || toDisplayName(designation)} ${lost.atLeast > 1 ? 'were' : 'was'} destroyed.`, designation });
             return;
         }
 

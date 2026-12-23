@@ -25,6 +25,8 @@ import TrainingScript from "./TrainingScript.js";
 import MissionTriggers from "./missionTriggers.js";
 import MissionArrivals from "./MissionArrivals.js";
 import MissionMessages from "./MissionMessages.js";
+import MissionTruces from "./MissionTruces.js";
+import MissionWithdrawals from "./MissionWithdrawals.js";
 import TrainingGates from "../../sceneSubjects/TrainingGates.js";
 import TrainingPanel from "../../HUD/trainingPanel.js";
 import { buildPlanet } from "../../campaignMenu/battleScene.js";
@@ -35,7 +37,8 @@ import {parseConfiguration} from "../../utils/SceneConfigUtils.js";
 import globalConfiguration from "../../../sceneConfig.js";
 import GameAudio from "../../utils/Audio.js";
 import SkyBox from "../../sceneSubjects/SkyBox.js";
-import HUD, { initHUD, setDockName } from "../../HUD/hud.js";
+import HUD, { initHUD, setDockName, setHyperspaceHome, returnOrder } from "../../HUD/hud.js";
+import HyperspaceHome from "../../controls/HyperspaceHome.js";
 import SettingsStore from "../../settings/SettingsStore.js";
 
 // how far the cameras draw: past the biggest map's corner from its middle
@@ -145,8 +148,12 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
     const objectives = campaignConfiguration.objectives || {};
     setDockName(objectives.dockName);
+    // (no mothership: the mission ends with a jump home, objectives.hyperspaceHome)
+    setHyperspaceHome(objectives.hyperspaceHome);
     const banner = document.getElementById('mission-complete-banner');
-    if(banner) banner.textContent = `MISSION COMPLETE — PLEASE RETURN TO ${objectives.dockName || 'ISD VICTORIOUS'} AND DOCK`;
+    if(banner) banner.textContent = `MISSION COMPLETE — ${objectives.hyperspaceHome ? '' : 'PLEASE '}${returnOrder()}`;
+    const prompt = document.getElementById('dock-prompt');
+    if(prompt) { prompt.dataset.mode = 'dock'; prompt.innerHTML = 'PRESS <span class="key">G</span> TO DOCK'; }
 
     if(campaignConfiguration.objectives) {
         MissionObjectives({
@@ -165,7 +172,9 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
         // where the player's side goes with nothing left to attack (ai/home.js)
         if(dockTarget) dockTarget.mesh.dockRank = 0;
         if(fallbackShip) fallbackShip.mesh.dockRank = 1;
-        const dockingManager = DockingManager({
+        const dockingManager = objectives.hyperspaceHome
+            ? HyperspaceHome({ playerMesh: playerShip.mesh, flyControls: controls, hyperspace })
+            : DockingManager({
             fallback: fallbackShip ? {
                 mesh: fallbackShip.mesh,
                 designation: fallbackDock.designation,
@@ -206,13 +215,18 @@ export default (canvas, canvas2, models, campaignConfiguration) => {
 
     // ships that join later and the radio, on the original's triggers
     const allConfigs = [...(campaignConfiguration.imperials || []), ...(campaignConfiguration.rebels || [])];
-    if(allConfigs.some(config => config.arrival) || campaignConfiguration.messages) {
+    const truces = campaignConfiguration.truces || [];
+    if(allConfigs.some(config => config.arrival || config.withdraw) || campaignConfiguration.messages || truces.length) {
         const triggers = MissionTriggers({
             present: ships.filter(ship => ship.mesh.arrived !== false).map(ship => ship.mesh.designation),
         });
-        sceneSubjects.push(triggers,
-            MissionArrivals({ ships: hudShips, configs: allConfigs, triggers, hyperspace, scene }),
-            MissionMessages({ messages: campaignConfiguration.messages, triggers }));
+        const arrivals = MissionArrivals({ ships: hudShips, configs: allConfigs, triggers, hyperspace, scene });
+        sceneSubjects.push(triggers, arrivals,
+            MissionWithdrawals({ ships: hudShips, configs: allConfigs, triggers, arrivals }),
+            MissionMessages({ messages: campaignConfiguration.messages, triggers }),
+            MissionTruces({ truces, triggers }));
+    } else {
+        MissionTruces({ truces: [] });   // (no mission keeps the last one's truces)
     }
 
     // a training mission: the instructor's script, and its courses' rings

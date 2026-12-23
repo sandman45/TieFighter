@@ -16,6 +16,15 @@ import events from "../../eventBus/events.js";
 //                                            transport it boards / left it, done
 //   { outOfWarheads: [designations] }        all of them have launched their
 //                                            last warhead (a resupply's cue)
+//   { droppedOff: [designations] }           each has dropped what it carries
+//                                            (CraftFSM's dropOff: the original's
+//                                            condition 19, Mission 5's mines)
+//   { badlyDamaged: [designations] }         each down to half its hull (ours,
+//                                            for the original's unnamed
+//                                            conditions 21/22 on the Lulsla:
+//                                            its crew abandon ship)
+//   { objectivesMet: true }                  the primary goals are complete
+//                                            (the original's condition 13)
 //   with count: n                            at least n of each list, not all
 //                                            (the original's trigger amounts:
 //                                            "50% destroyed", "any attacked")
@@ -24,7 +33,8 @@ import events from "../../eventBus/events.js";
 // each with an optional delay: seconds after it is first met (the original's
 // arrival delay).
 
-const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded'];
+const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded',
+    'droppedOff', 'badlyDamaged'];
 
 // EventBus has no unsubscribe: only the latest mission's tracker listens
 let latestRunId = 0;
@@ -35,6 +45,7 @@ export function conditionMet(trigger, state) {
     if (trigger.any && !trigger.any.some(sub => isMet(sub, state))) return false;
     if (trigger.all && !trigger.all.every(sub => isMet(sub, state))) return false;
     if (trigger.not && conditionMet(trigger.not, state)) return false;
+    if (trigger.objectivesMet && !state.objectivesMet) return false;
     return KINDS.every(kind => {
         const list = trigger[kind];
         if (!list) return true;
@@ -65,7 +76,7 @@ export function namedIn(trigger) {
 }
 
 export function emptyState() {
-    const state = { time: 0, firstMet: new Map() };
+    const state = { time: 0, firstMet: new Map(), objectivesMet: false };
     KINDS.forEach(kind => { state[kind] = new Set(); });
     return state;
 }
@@ -93,6 +104,13 @@ export default function MissionTriggers({ present = [] } = {}) {
     EventBus.subscribe(events.SHUTTLE_BOARDING, mark('boarding'));
     EventBus.subscribe(events.SHUTTLE_LEFT_TRANSPORT, mark('boarded'));
     EventBus.subscribe(events.WARHEADS_EMPTY, mark('outOfWarheads'));
+    EventBus.subscribe(events.SHIP_DROPPED_OFF, mark('droppedOff'));
+    EventBus.subscribe(events.TARGET_DAMAGED, (hit = {}) => {
+        if (hit.maxHull > 0 && hit.hull <= hit.maxHull / 2) mark('badlyDamaged')(hit);
+    });
+    EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
+        if (runId === latestRunId) state.objectivesMet = true;
+    });
 
     return {
         state,

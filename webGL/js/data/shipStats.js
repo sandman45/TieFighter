@@ -36,6 +36,21 @@ const ORIGINAL = {
     ESCORT_SHUTTLE:  { shields: 6000,  hull: 3500,  speed: 165, turn: [8192, 9216, 3328] },  // E/S
     CONTAINER_TRANSPORT: { shields: 2500, hull: 3500, speed: 75, turn: [4096, 4608, 2048] }, // CTRNS
     NAV_BUOY:        { shields: 0,     hull: 500,   speed: 0,   turn: [0, 0, 0] },
+    LIGHT_CRUISER:   { shields: 8000,  hull: 8000,  speed: 30,  turn: [1024, 2048, 512] },   // CRL, Lt Calamari Cruiser
+    ASSAULT_TRANSPORT: { shields: 10000, hull: 10000, speed: 150, turn: [8192, 6144, 3328] }, // ATR
+    CONTAINER:       { shields: 500,   hull: 500,   speed: 0,   turn: [0, 0, 0] },   // CN/C, Container C
+    // the contact mines (types 75-79, past the craft table's 69 rows: STRINGS.DAT
+    // gives "5 RU hull", as for the probes and buoys)
+    MINE:            { shields: 0,     hull: 500,   speed: 0,   turn: [0, 0, 0] },
+    // Battle 2 (The Sepan Civil War)
+    Z_95:            { shields: 1000,  hull: 1500,  speed: 225, turn: [9216, 8192, 3584] },  // Z-95 Headhunter
+    CIVILIAN_SHUTTLE: { shields: 5000, hull: 2500,  speed: 150, turn: [8960, 10240, 3328] }, // SHU, a plain shuttle
+    PATROL_CRAFT:    { shields: 7500,  hull: 6000,  speed: 175, turn: [7168, 3072, 3584] },  // SPC, System Patrol Craft
+    TUG:             { shields: 0,     hull: 500,   speed: 25,  turn: [14336, 11264, 6144] }, // TUG
+    MODULAR_CONVEYOR: { shields: 3500, hull: 3000,  speed: 60,  turn: [4096, 4608, 2048] },  // CNVYR
+    MOD_CORVETTE:    { shields: 5000,  hull: 5000,  speed: 50,  turn: [3072, 6144, 1024] },  // M/CRV, Mod. Corvette
+    ESCORT_CARRIER:  { shields: 9000,  hull: 9000,  speed: 30,  turn: [1536, 2048, 512] },   // ESC
+    VSD:             { shields: 10000, hull: 10000, speed: 20,  turn: [1024, 2048, 512] },   // Victory Star Destroyer
 };
 
 // Model scale: each craft's .glb scaled so its size matches the original's
@@ -54,6 +69,18 @@ const SCALE = {
     ESCORT_SHUTTLE: 2.7,   // the Lambda shuttle's model: a modified Lambda, as the briefing says
     CONTAINER_TRANSPORT: 0.22,   // (the BFF-1 model stands in)
     NAV_BUOY: 1,
+    LIGHT_CRUISER: 5.5,      // the Arquitens model stands in, about 150 long
+    ASSAULT_TRANSPORT: 0.45, // (the GR-75 transport's model)
+    CONTAINER: 2,            // about 12 long
+    MINE: 1,                 // about 3 across
+    Z_95: 0.32,              // about an X-wing's size (Daniel's Sketchfab model)
+    CIVILIAN_SHUTTLE: 0.25,  // the Ministry-class shuttle's model, a Lambda's size
+    PATROL_CRAFT: 4,         // about 40 long
+    TUG: 1.15,               // about 6 long
+    MODULAR_CONVEYOR: 0.22,  // the Heraklon-class transport's model, about 60 long
+    MOD_CORVETTE: 0.75,      // the Corellian Gunship's model, as long as the CR-90 (90)
+    ESCORT_CARRIER: 5,       // about 110 long
+    VSD: 16.5,               // about 170 long, to the ISD's 276 at its usual 40: the original's 900 m to 1600 m
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -79,6 +106,13 @@ export function shipStats(name) {
     };
 }
 
+// top speed in MGLT, from the original's table (not from the game's rounded
+// speed, which loses too much for the slow capital ships)
+export function mglt(name) {
+    const craft = ORIGINAL[name];
+    return craft ? Math.round(craft.speed / 2.25) : null;
+}
+
 // fills in the stats a ship config leaves out; explicit values win
 export function withShipStats(config) {
     const stats = config && shipStats(config.name);
@@ -98,6 +132,9 @@ const LASER_TYPE = {
     TIE_ADVANCED: 'IMPERIAL', TIE_DEFENDER: 'IMPERIAL', TRANSPORT: 'IMPERIAL', GUN_BOAT: 'IMPERIAL',
     X_WING: 'REBEL', Y_WING: 'REBEL', A_WING: 'REBEL', B_WING: 'REBEL', SHUTTLE: 'REBEL', CORVETTE: 'REBEL',
     FRIGATE: 'IMPERIAL', CARGO_FERRY: 'REBEL', ESCORT_SHUTTLE: 'REBEL', CONTAINER_TRANSPORT: 'REBEL',
+    LIGHT_CRUISER: 'REBEL', ASSAULT_TRANSPORT: 'IMPERIAL', MINE: 'REBEL',
+    Z_95: 'REBEL', CIVILIAN_SHUTTLE: 'REBEL', MODULAR_CONVEYOR: 'REBEL', MOD_CORVETTE: 'REBEL',
+    PATROL_CRAFT: 'IMPERIAL', TUG: 'IMPERIAL', ESCORT_CARRIER: 'IMPERIAL',
 };
 export const DEFAULT_LASER_DAMAGE = 25;
 
@@ -114,7 +151,13 @@ export function laserDamage(shooterName) {
 // (the academy's station is class 5; a bulk freighter class 3, a light one 1)
 // (the frigate is class 3 with the corvettes; a cargo ferry 1, as the
 // transports: one torpedo apiece, as Counter-Attack's 12 are meant for)
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1, CONTAINER_TRANSPORT: 1 };
+// (the light cruiser is a cruiser, class 4; an assault transport and a
+// container class 1, as the transports)
+// (Battle 2's, ours by the same rule: the VSD 4 with the ISD, the modified
+// corvette and the escort carrier 3, the conveyor, patrol craft and tug 1)
+const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1, CONTAINER_TRANSPORT: 1,
+    LIGHT_CRUISER: 4, ASSAULT_TRANSPORT: 1, CONTAINER: 1,
+    VSD: 4, MOD_CORVETTE: 3, ESCORT_CARRIER: 3, MODULAR_CONVEYOR: 1, PATROL_CRAFT: 1, TUG: 1 };
 const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
 
 // the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
@@ -188,7 +231,10 @@ const SYSTEMS = {
     X_WING: 700, Y_WING: 3000, A_WING: 500, B_WING: 4500, TIE_FIGHTER: 500, TIE_INTERCEPTOR: 1000,
     TIE_BOMBER: 1500, TIE_ADVANCED: 1250, GUN_BOAT: 2500, SHUTTLE: 2000, TRANSPORT: 3500,
     CORVETTE: 4000, ISD: 12500, PLATFORM: 6000, FRIGATE: 8000, CARGO_FERRY: 3000,
-    ESCORT_SHUTTLE: 2000, CONTAINER_TRANSPORT: 2750,
+    ESCORT_SHUTTLE: 2000, CONTAINER_TRANSPORT: 2750, LIGHT_CRUISER: 12000, ASSAULT_TRANSPORT: 8000,
+    CONTAINER: 400,
+    Z_95: 500, CIVILIAN_SHUTTLE: 2000, PATROL_CRAFT: 2000, TUG: 400, MODULAR_CONVEYOR: 2500,
+    MOD_CORVETTE: 4000, ESCORT_CARRIER: 8000, VSD: 8000,
 };
 
 // how much ion damage disables a craft of this type, in game units
@@ -212,8 +258,12 @@ export function hitsToBreakOff(name) {
 // captured platform therefore stays where it is (Outpost D-34 Has Fallen).
 // The TIE/ln, Interceptor and Bomber have none here either, as in the films:
 // with their targets gone they stay in the fight or hold (FighterFSM), and
-// never jump out. The TIE Advanced and Defender carry one.
-const NO_HYPERDRIVE = ['PLATFORM', 'NAV_BUOY', 'TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER'];
+// never jump out. The TIE Advanced and Defender carry one. The tug has none
+// in the original's table.
+const NO_HYPERDRIVE = ['PLATFORM', 'NAV_BUOY', 'TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER', 'CONTAINER', 'MINE', 'TUG'];
+
+// the Star Destroyers: the Imperial and the Victory class
+export const isStarDestroyer = name => name === 'ISD' || name === 'VSD';
 
 export function hasHyperdrive(name) {
     return !NO_HYPERDRIVE.includes(name);

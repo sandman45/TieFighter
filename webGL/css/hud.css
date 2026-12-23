@@ -228,6 +228,17 @@
     text-shadow: 0 0 6px #ffdd33;
 }
 
+/* a battle's own sides, in their CMD colours (data/sides.js) */
+#target-name.side-dimok {
+    color: #3fa9ff;
+    text-shadow: 0 0 6px #3fa9ff;
+}
+
+#target-name.side-ripoblus {
+    color: #ffb020;
+    text-shadow: 0 0 6px #ffb020;
+}
+
 /* ── Comms log panel (history of toasted messages/events) ── */
 .message-log {
     display: flex;

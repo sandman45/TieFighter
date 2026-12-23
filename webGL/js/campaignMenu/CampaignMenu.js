@@ -132,7 +132,7 @@ function render() {
     const mission = battle.missions[missionIndex];
     const join = $('campaignJoinBtn');
     join.disabled = !OPEN.includes(states[missionIndex]);
-    join.setAttribute('name', mission.key || 'none');
+    join.setAttribute('name', (join.disabled ? null : mission.key) || 'none');
 }
 
 function wire() {

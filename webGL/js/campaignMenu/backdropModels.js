@@ -28,14 +28,25 @@ export const URLS = {
     ESCORT_SHUTTLE: 'models/shuttle/shuttle.glb',
     CONTAINER_TRANSPORT: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
     NAV_BUOY: 'models/nav-buoy/nav-buoy.glb',
+    ASSAULT_TRANSPORT: 'models/transport/star_wars_gr-75_medium_transport.glb',
+    CONTAINER: 'models/container/container.glb',
+    MINE: 'models/mine/mine.glb',
+    VSD: 'models/vsd/vsd.glb',
+    Z_95: 'models/z-95/z-95.glb',
+    MOD_CORVETTE: 'models/mod-corvette/mod-corvette.glb',
+    MODULAR_CONVEYOR: 'models/modular-conveyor/modular-conveyor.glb',
+    CIVILIAN_SHUTTLE: 'models/civilian-shuttle/civilian-shuttle.glb',
+    PATROL_CRAFT: 'models/patrol-craft/patrol-craft.glb',
+    ESCORT_CARRIER: 'models/escort-carrier/escort-carrier.glb',
+    TUG: 'models/tug/tug.glb',
     CORVETTE: 'models/corvette/star_wars_cr-90.glb',
     PLATFORM: 'models/platform-space-station/star_wars_xq6_platform.glb',
 };
 
 // the files' own noses: the Star Destroyer's is -Z already, the rest +Z (the
 // missions turn them with rotation.y 3.15)
-const FACING = { ISD: 0, PLATFORM: 0 };
-const facing = name => (name in FACING ? FACING[name] : Math.PI);
+const FACING = { ISD: 0, VSD: 0, PLATFORM: 0 };   // (the VSD's turned so, in Blender)
+export const facing = name => (name in FACING ? FACING[name] : Math.PI);
 
 let load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail));
 const files = new Map();
@@ -128,6 +139,19 @@ const ENGINES = {
         { u: 0, v: -0.04, r: 0.08, d: 0.005 }, { u: -0.342, v: 0.062, r: 0.08, d: 0.005 }, { u: 0.342, v: -0.143, r: 0.08, d: 0.005 },
     ],
 };
+// the Victory's three big engines in a row, and four small ones above and
+// below between them
+ENGINES.VSD = [
+    ...[-0.205, 0, 0.205].map(u => ({ u, v: -0.227, r: 0.062, d: 0.018 })),
+    ...[[-0.107, -0.127], [0.107, -0.127], [-0.107, -0.327], [0.107, -0.327]].map(([u, v]) => ({ u, v, r: 0.03, d: 0.008 })),
+];
+// the escort carrier's eight, set deep in its stern: four small ones in a row
+// above, and below them two more and the two big ones in the middle
+ENGINES.ESCORT_CARRIER = [
+    ...[-0.276, -0.172, 0.172, 0.276].map(u => ({ u, v: -0.05, r: 0.04, d: 0.206 })),
+    ...[-0.247, 0.247].map(u => ({ u, v: -0.16, r: 0.052, d: 0.237 })),
+    ...[-0.095, 0.095].map(u => ({ u, v: -0.16, r: 0.067, d: 0.23 })),
+];
 const DEFAULT_ENGINE = [{ u: 0, v: 0, r: 0.06 }];
 
 let engineGlow = null;

@@ -19,6 +19,8 @@ export default (weapons, userId, scene, sceneConstants) => {
         if(lasers && warheads.active.length) {
             const step = lasers.boltSpeed || 2;
             lasers.liveBolts().slice().forEach(bolt => {
+                // (a starship's turbolasers are for ships: they never meet a warhead)
+                if(bolt.weapon === 'TURBOLASER') return;
                 const to = bolt.mesh.position;
                 const from = to.clone().addScaledVector(bolt.direction, -step);
                 const at = warheads.strikeBy(from, to, { shooterId: bolt.shooterId, faction: bolt.side });

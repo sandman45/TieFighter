@@ -10,8 +10,9 @@ import { boxOf } from "../utils/shipBox.js";
 //     heavy = false, ion = false, arc = 'all' }
 // firing at the nearest enemy in range:
 //   targets  'fighters' (point defence), 'capital' (ships of size class 1 and
-//            up) or a list of designations (only those ships, the battery's
-//            primary target)
+//            up), 'any' (both: a mine's gun) or a list of designations (only
+//            those ships, the battery's primary target: Mission 6's assault
+//            transports, sent against the mines)
 //   heavy    turbolasers (the original's double-strength starship lasers:
 //            shipStats' turbolaserDamage)
 //   ion      ion cannons (Outpost D-34 Has Fallen's Omega transports, which
@@ -31,9 +32,11 @@ export const GUN_RANGE = Math.round(32768 * 1.98 / 566);
 
 // what a battery shoots at: enemy fighters (point defence), or enemy ships of
 // size class 1 and up (a starship's turbolasers on big ships)
+const inBattle = ship => ship.hull > 0 && ship.arrived !== false && !ship.jumping && ship.visible !== false;
 const TARGETS = {
     fighters: ship => fighterInFight(ship) && sizeClass(ship.name) === 0,
-    capital: ship => sizeClass(ship.name) >= 1 && ship.hull > 0 && ship.arrived !== false && !ship.jumping,
+    capital: ship => sizeClass(ship.name) >= 1 && inBattle(ship),
+    any: ship => (fighterInFight(ship) && sizeClass(ship.name) === 0) || (sizeClass(ship.name) >= 1 && inBattle(ship)),
 };
 
 export function createTurrets({ scene, modelGroup, config, laser }) {
@@ -55,12 +58,16 @@ export function createTurrets({ scene, modelGroup, config, laser }) {
         batteries.forEach(battery => {
             battery.ready -= stepSeconds();
             const kind = Array.isArray(battery.targets)
-                ? ship => battery.targets.includes(ship.designation) && TARGETS.capital(ship)
+                ? ship => battery.targets.includes(ship.designation) && inBattle(ship)
                 : TARGETS[battery.targets] || TARGETS.fighters;
             const wanted = ship => kind(ship) && !(battery.ion && (ship.disabled || ship.captured));
             let best = null, bestRange = battery.range;
             scene.children.forEach(ship => {
-                if(!ship.designation || ship === modelGroup || !isEnemy(modelGroup.faction, ship) || !wanted(ship)) return;
+                // (a battery ordered at named craft fires on them even while
+                // their side is at peace with ours: Epsilon's ion guns on the
+                // Ripoblus freighter Asbo, Battle 2 Mission 1; never its own side)
+                const ordered = Array.isArray(battery.targets) && ship.faction !== modelGroup.faction;
+                if(!ship.designation || ship === modelGroup || !(ordered || isEnemy(modelGroup.faction, ship)) || !wanted(ship)) return;
                 // (a big ship by the middle of its hull, a fighter by where it is)
                 const at = battery.targets === 'fighters' ? ship.position : centreOf(ship);
                 if(battery.arc === 'rear' && at.clone().sub(from).dot(nose) > 0) return;
@@ -75,10 +82,11 @@ export function createTurrets({ scene, modelGroup, config, laser }) {
             if(battery.ready > 0) return;
             battery.ready = battery.interval;
             // lead it by its motion over the bolt's flight, with a gunner's
-            // spread; at the middle of its hull (a model's origin need not be there)
+            // spread (minSpread: at least that many units, else a craft close on
+            // a gunner's tail is never missed); at the middle of its hull (a model's origin need not be there)
             const steps = bestRange / (laser.boltSpeed || 2);
             const aim = centreOf(best).addScaledVector(motion, steps)
-                .add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(bestRange * battery.spread));
+                .add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(Math.max(bestRange * battery.spread, battery.minSpread || 0)));
             const type = battery.ion ? 'ION' : (config.laserType || modelGroup.faction);
             laser.fireFrom(modelGroup, from, aim.sub(from), type, { heavy: battery.heavy });
         });

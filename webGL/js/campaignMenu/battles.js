@@ -178,9 +178,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            // COMING SOON until it has been flown and checked: its mission is built
-            // (battle1.js, missionOutpostFallen); give it key: 'missionOutpostFallen' to open it
-            { title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR',
+            { key: 'missionOutpostFallen', title: 'Outpost D-34 Has Fallen', craft: 'TIE INTERCEPTOR',
                 setting: {   // the outpost nearer, in Rebel hands: X-wings about it, an escort shuttle, Interceptors going in
                     ships: [
                         { model: 'ISD', at: [-25, -8, -40], heading: -30 },
@@ -200,7 +198,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Attack Rebel Lt. Cruiser', craft: 'ASSAULT GUNBOAT',
+            { key: 'missionAttackCruiser', title: 'Attack Rebel Lt. Cruiser', craft: 'ASSAULT GUNBOAT',
                 setting: {   // the Rebel light cruiser (the Arquitens model) and its fighter screen; gunboats going in
                     ships: [
                         { model: 'ISD', at: [-25, -8, -40], heading: -30 },
@@ -215,7 +213,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Destroy the Lulsla', craft: 'ASSAULT GUNBOAT',
+            { key: 'missionDestroyLulsla', title: 'Destroy the Lulsla', craft: 'ASSAULT GUNBOAT',
                 setting: {   // the Lulsla, a light cruiser, trying to get away, her last fighters, gunboats after her
                     ships: [
                         { model: 'ISD', at: [-25, -8, -40], heading: -30 },
@@ -240,17 +238,94 @@ const battles = [
             sun: { color: 0xffd8a8, direction: [1, 0.4, 0.3] },
             planet: { color: 0xc8823c, accent: 0xe8c080, radius: 300, at: [240, -160, -700], atmosphere: 0xffaa66 },
             ships: [
-                { model: 'ISD', at: [-30, -10, -60], heading: -15 },
-                { model: 'CORVETTE', at: [80, 20, -150], heading: 120 },
-                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 40, around: [0, 15, 45], radius: 50 },
+                { model: 'VSD', at: [-30, -10, -60], heading: -15 },
+                { model: 'MOD_CORVETTE', at: [80, 20, -150], heading: 120 },
+                // in under the Star Destroyer's keel, out past the corvette, round
+                // well beyond it, and back under the Star Destroyer
+                { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 50, route: [
+                    // (round behind the camera, out of sight, and wide at the far end, clear of Sepan)
+                    [-25, -38, 120], [-30, -40, 30], [-15, -38, -110], [30, -20, -200], [90, 5, -270], [140, 40, -340],
+                    [155, 70, -420], [140, 85, -485], [85, 92, -515], [20, 65, -470], [-10, 20, -360], [-30, -10, -240],
+                    [-70, -34, -60], [-100, -38, 100], [-80, -38, 230], [-30, -38, 230],
+                ] },
             ],
         },
         missions: [
-            { title: 'Respond to S.O.S.', craft: 'TIE FIGHTER' },
-            { title: 'Intercept Attack', craft: 'TIE BOMBER' },
-            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR' },
-            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT' },
-            { title: 'Guard Resupply', craft: 'TIE FIGHTER' },
+            { title: 'Respond to S.O.S.', craft: 'TIE FIGHTER', key: 'missionRespondSOS' },
+            { title: 'Intercept Attack', craft: 'TIE BOMBER', key: 'missionInterceptAttack',
+                setting: {   // the Dimok station Youst under a Ripoblus raid, TIE Bombers flying out to it
+                    ships: [
+                        { model: 'VSD', at: [-30, -10, -60], heading: -15 },
+                        { model: 'PLATFORM', at: [150, 10, -360], heading: 20 },
+                        // the raiders: a corvette and two assault transports closing on the station
+                        { model: 'MOD_CORVETTE', at: [35, 40, -450], heading: -50 },
+                        { model: 'ASSAULT_TRANSPORT', at: [100, 75, -480], heading: -60 },
+                        { model: 'ASSAULT_TRANSPORT', at: [-15, 22, -400], heading: -40 },
+                        // the station's Z-95s about it
+                        { model: 'Z_95', behaviour: 'patrol', count: 2, speed: 24, around: [140, 60, -360], radius: 135 },
+                        // out under the Star Destroyer to the raid, torpedoes at the corvette, round
+                        // beyond it and back under the Star Destroyer
+                        { model: 'TIE_BOMBER', behaviour: 'patrol', count: 3, speed: 42, fires: { at: ['MOD_CORVETTE'], weapon: 'torpedo' }, route: [
+                            [-25, -38, 120], [-30, -40, 30], [-15, -38, -110], [0, -15, -230], [5, 10, -340], [15, 70, -440],
+                            [60, 100, -530], [50, 112, -600], [0, 118, -635], [-60, 100, -610], [-100, 50, -450], [-90, 0, -280],
+                            [-70, -34, -60], [-100, -38, 100], [-80, -38, 230], [-30, -38, 230],
+                        ] },
+                    ],
+                } },
+            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR',
+                setting: {   // the stolen patrol craft Glas making for the Protector, Y-wings after it
+                    ships: [
+                        { model: 'VSD', at: [-30, -10, -60], heading: -15 },
+                        { model: 'PATROL_CRAFT', at: [70, 12, -190], heading: 150 },
+                        // the refugees' Lambda shuttles alongside it
+                        { model: 'SHUTTLE', behaviour: 'patrol', count: 2, speed: 14, around: [70, 22, -190], radius: 120 },
+                        // the Ripoblus Y-wings on their attack runs
+                        { model: 'Y_WING', behaviour: 'patrol', count: 2, speed: 24, around: [90, 75, -390], radius: 135 },
+                        // Interceptors out under the Star Destroyer, past the Glas to the Y-wings, and back
+                        { model: 'TIE_INTERCEPTOR', behaviour: 'patrol', count: 3, speed: 55, fires: ['Y_WING'], route: [
+                            [-25, -38, 120], [-30, -40, 30], [-15, -38, -110], [25, -30, -230], [65, 0, -330], [105, 45, -410],
+                            [125, 80, -480], [105, 98, -540], [50, 108, -565], [-10, 88, -520], [-45, 40, -390], [-55, 0, -250],
+                            [-70, -34, -60], [-100, -38, 100], [-80, -38, 230], [-30, -38, 230],
+                        ] },
+                    ],
+                } },
+            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT',
+                setting: {   // the rendezvous off Sepan 8: both sides' frigates, the leaders' shuttles between
+                    ships: [
+                        { model: 'FRIGATE', at: [-35, -5, -110], heading: 35 },
+                        { model: 'FRIGATE', at: [185, 35, -460], heading: -120 },
+                        // the leaders' shuttles, Keydon and Phantele, each on its own slow loop
+                        // about the meeting point, half a lap apart, below their escorts
+                        { model: 'SHUTTLE', behaviour: 'patrol', count: 1, speed: 12, start: 0, around: [65, -10, -265], radius: 120, height: 0.1 },
+                        { model: 'SHUTTLE', behaviour: 'patrol', count: 1, speed: 12, start: 0.5, around: [105, 5, -295], radius: 120, height: 0.1 },
+                        { model: 'ESCORT_SHUTTLE', behaviour: 'patrol', count: 2, speed: 18, around: [85, 45, -280], radius: 120 },
+                        { model: 'Z_95', behaviour: 'patrol', count: 3, speed: 26, around: [-30, 60, -150], radius: 120 },
+                        // gunboats in from behind the camera, round the shuttles and back out
+                        { model: 'GUN_BOAT', behaviour: 'patrol', count: 3, speed: 40, fires: ['ESCORT_SHUTTLE'], route: [
+                            [55, -28, 90], [50, -25, -40], [35, -15, -170], [20, 0, -290], [50, 20, -400], [100, 32, -450], [155, 36, -435],
+                            [185, 28, -370], [170, 5, -260], [135, -20, -150], [115, -30, 60], [95, -30, 220], [50, -30, 230],
+                        ] },
+                    ],
+                } },
+            { title: 'Guard Resupply', craft: 'TIE FIGHTER',
+                setting: {   // the escort carrier Tropsobor bringing TIE Advanced to the Protector, the Dimok coming
+                    ships: [
+                        { model: 'VSD', at: [-30, -10, -60], heading: -15 },
+                        { model: 'ESCORT_CARRIER', at: [110, 15, -250], heading: -100 },
+                        { model: 'LIGHT_CRUISER', at: [40, 75, -600], heading: 160 },
+                        // the TIE Advanced flying out of the carrier and round it
+                        { model: 'TIE_ADVANCED', behaviour: 'patrol', count: 3, speed: 32, around: [110, 35, -250], radius: 120 },
+                        // the Dimok attack coming in
+                        { model: 'Y_WING', behaviour: 'patrol', count: 2, speed: 24, around: [20, 95, -440], radius: 130 },
+                        { model: 'Z_95', behaviour: 'patrol', count: 3, speed: 28, around: [0, 45, -380], radius: 120 },
+                        // TIE Fighters out under the Star Destroyer, past the carrier into the attack, and back
+                        { model: 'TIE_FIGHTER', behaviour: 'patrol', count: 3, speed: 50, fires: ['Y_WING', 'Z_95'], route: [
+                            [-25, -38, 120], [-30, -40, 30], [-15, -38, -110], [20, -25, -200], [40, -5, -320], [70, 35, -410],
+                            [95, 75, -480], [45, 100, -520], [-25, 80, -490], [-55, 35, -380], [-55, -5, -250],
+                            [-70, -34, -60], [-100, -38, 100], [-80, -38, 230], [-30, -38, 230],
+                        ] },
+                    ],
+                } },
         ],
     },
     {

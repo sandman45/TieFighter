@@ -205,14 +205,18 @@ function burstFire(mesh, config, laser, canFireNow) {
             if(config.weapons.burstCount >= 3) {
                 clearInterval(burstInterval);
                 config.weapons.inBurst = false;
-                // cooldown between bursts, at random for variety: 2-4 seconds,
+                // cooldown between bursts, at random for variety: 2-4 seconds
+                // (ours: the player's side 1-2, so allied TIEs pull their weight),
                 // unless the ship's weapons say otherwise (burstPause: [least, more] ms)
-                const [least, more] = config.weapons.burstPause || [2000, 2000];
+                const [least, more] = config.weapons.burstPause || burstPauseFor(mesh);
                 config.weapons.burstCooldown = now + least + Math.random() * more;
             }
         }, 300);
     }
 }
+
+export const BURST_PAUSE = { IMPERIAL: [1000, 1000], other: [2000, 2000] };
+export const burstPauseFor = mesh => BURST_PAUSE[mesh.faction] || BURST_PAUSE.other;
 
 /**
  * rotate
