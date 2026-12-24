@@ -15,3 +15,8 @@
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# local work, not committed
+/webGL/models/tie-pilot.glb
+/trailer/
+/reference/
