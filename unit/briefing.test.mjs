@@ -1,6 +1,7 @@
 // The mission briefing: the plan played on the map, and the craft shown in 3D.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { pointAlong, timelineAt, loopLength, clockText, iconNear, HOLD, legsOf } from '../webGL/js/missionBriefing/tacticalMap.js';
 import { craftRoster, craftFacts, CRAFT_NAMES } from '../webGL/js/missionBriefing/craftRoster.js';
 import { URLS, craft, setModelLoader, OPEN_POSE } from '../webGL/js/campaignMenu/backdropModels.js';
@@ -146,4 +147,26 @@ test('the briefing shows the X-wing, the shuttles and the B-wing with their wing
     assert.equal(wingOf(await craft('X_WING', 6)), 0);
     assert.equal(wingOf(await craft('Y_WING', 6, { open: true })), 0);
     assert.equal(wingOf(await craft('X_WING', 6)), 0);
+});
+
+test('Battle 1 is briefed as the original has it: a flight officer, and the Secret Order where there are secret orders', () => {
+    const agents = { missionOne: false, missionRedAlert: true, missionCounterAttack: false, missionOutpostFallen: true, missionAttackCruiser: true, missionDestroyLulsla: true };
+    for (const [key, secret] of Object.entries(agents)) {
+        const { officer, agent } = campaign[key].briefing;
+        assert.equal(officer.name, 'FLIGHT OFFICER', key);
+        assert.equal(agent ? agent.name : null, secret ? 'SECRET ORDER' : null, key);
+    }
+    // Battle 2 keeps its admiral, whom the agent has doubts about
+    for (const key of ['missionRespondSOS', 'missionInterceptAttack']) {
+        assert.equal(campaign[key].briefing.officer.name, 'ADM. HARKOV', key);
+        assert.equal(campaign[key].briefing.agent.name, 'SECRET ORDER', key);
+    }
+});
+
+test('every briefing portrait is a file', () => {
+    for (const [key, { briefing }] of Object.entries(campaign)) {
+        for (const speaker of [briefing && briefing.officer, briefing && briefing.agent].filter(Boolean)) {
+            assert.ok(existsSync(new URL(`../webGL/${speaker.image}`, import.meta.url)), `${key}: ${speaker.image}`);
+        }
+    }
 });

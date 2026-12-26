@@ -35,8 +35,10 @@ const FIGHTERS = new Set(['TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER', 'TIE_A
 const CAPITAL = new Set(['ISD', 'VSD', 'FRIGATE', 'LIGHT_CRUISER', 'ESCORT_CARRIER', 'CORVETTE', 'MOD_CORVETTE', 'PLATFORM']);
 const OFFICERS = [
     { name: 'ADM. THRAWN', rank: 'FLEET ADMIRAL · ISD CHIMAERA', image: './images/impirials/thrawn.png' },
-    { name: 'ADM. HARKOV', rank: 'ADMIRAL · VSD PROTECTOR', image: './images/impirials/admiral-piett.png' },
+    { name: 'ADM. HARKOV', rank: 'ADMIRAL · VSD PROTECTOR', image: './images/impirials/harkov.png' },
     { name: 'ADM. PIETT', rank: 'ADMIRAL · SSD EXECUTOR', image: './images/impirials/admiral-piett.png' },
+    { name: 'FLIGHT OFFICER', rank: 'IMPERIAL NAVY', image: './images/impirials/flight-officer.png' },
+    { name: 'SECRET ORDER', rank: 'ENVOY OF THE EMPEROR', image: './images/impirials/secret-order.png' },
 ];
 const LIST_GOALS = ['destroy', 'inspect', 'captured', 'disable', 'killedByPlayer', 'survive'];
 const NUMBER_GOALS = ['within', 'accuracy', 'warheadAccuracy'];

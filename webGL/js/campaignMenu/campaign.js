@@ -3,6 +3,7 @@ import { applyBattleRanks } from "./enemyRanks.js";
 import academy from "./academy.js";
 import battle1, { HOTH } from "./battle1.js";
 import battle2 from "./battle2.js";
+import { flightOfficer } from "./officers.js";
 
 const campaign = {
     missionOne: {
@@ -19,12 +20,7 @@ const campaign = {
             "\n" +
             "Another thing was that Alliance forces in the area upon hearing the unsuccessful smuggle attempt believed that if they could not smuggle their forces out of this sector, they may have to force their way out. This would lead to the First Battle of Javin.",
         briefing: {
-            officer: {
-                name: "ADM. THRAWN",
-                rank: "FLEET ADMIRAL · ISD CHIMAERA",
-                image: "./images/impirials/thrawn.png",
-                speech: '"Pilot, the Rebels grow desperate. Do not let them escape."'
-            },
+            officer: flightOfficer('ISD VICTORIOUS', '"Stay alert for Rebels hidden amongst the freighter convoys!"'),
             sector: "JAVIN SECTOR · OUTPOST D-34",
             mapWaypoints: [
                 { id: 'start',     x: 0.55, y: 0.32, label: 'LAUNCH POINT',    type: 'player'                 },

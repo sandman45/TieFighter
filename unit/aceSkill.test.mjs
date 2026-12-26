@@ -34,6 +34,8 @@ test('an ace with an X-wing on its tail, guns on it, weaves; with none, it flies
     const point = new THREE.Vector3(0, 0, -300);
     // (the X-wing faces -Z, its nose on the TIE ahead of it)
     assert.equal(tailThreat(scene, tie), xwing);
+    // (the weave starts anywhere at random, now and then near the middle: start it at its widest)
+    tie.userData.jink = 30;
     const flown = jinked(scene, tie, point);
     assert.ok(flown.distanceTo(point) > 50, 'off to a side');
     // a veteran doesn't
