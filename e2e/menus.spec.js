@@ -256,8 +256,14 @@ test('Red Alert opens once Mission One is flown: the outpost to hold, and the st
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingText')).toContainText('OUTPOST D-34');
+    await expect(page.locator('#briefing-officer-name')).toHaveText('FLIGHT OFFICER');
     await page.locator('.question-btn[data-topic="secondary"]').click();
     await expect(page.locator('#briefingText')).toContainText('special envoy of the Emperor');
+    // the Secret Order gives these, and the officer is back for the rest
+    await expect(page.locator('#briefing-officer-name')).toHaveText('SECRET ORDER');
+    await page.locator('.question-btn[data-topic="situation"]').click();
+    await expect(page.locator('#briefing-officer-name')).toHaveText('FLIGHT OFFICER');
+    await page.locator('.question-btn[data-topic="secondary"]').click();
     await expect(page.locator('#briefingText')).toContainText('SCUTZ');
     await expect(page.locator('#briefingText')).toContainText('UBOTE');
     expect(errors).toEqual([]);
@@ -302,6 +308,7 @@ test('Outpost D-34 Has Fallen opens once Counter-Attack is flown: retake the out
     await clickById(page, 'campaignJoinBtn');
     await expect(page.locator('#mission-briefing')).toBeVisible();
     await expect(page.locator('#briefingText')).toContainText('OUTPOST D-34');
+    await expect(page.locator('#briefing-officer-name')).toHaveText('FLIGHT OFFICER');
     await page.locator('.question-btn[data-topic="secondary"]').click();
     await expect(page.locator('#briefingText')).toContainText('GOPHER');
     await expect(page.locator('#briefingText')).toContainText('BONUS GOALS');

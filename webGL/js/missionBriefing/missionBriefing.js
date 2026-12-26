@@ -17,6 +17,7 @@ export function showTopic(topicKey) {
     if (!topic) return;
 
     document.getElementById('briefingHeader').textContent = topic.header;
+    showOfficer((topicKey === 'secondary' && MISSION.agent) || MISSION.officer);
 
     const el = document.getElementById('briefingText');
     el.style.opacity = '0';
@@ -29,6 +30,21 @@ export function showTopic(topicKey) {
     document.querySelectorAll('.question-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.topic === topicKey);
     });
+}
+
+// who is speaking: the briefing's officer, or on the secondary objectives its
+// `agent` of the Secret Order, when it has one (campaignMenu/officers.js)
+function showOfficer({ name, rank, image, speech }) {
+    document.getElementById('briefing-officer-name').textContent = name;
+    document.getElementById('briefing-officer-rank').textContent = rank;
+    document.getElementById('briefing-officer-speech').innerHTML =
+        // the speech may carry its own quotation marks
+        `"${speech.replace(/^"|"$/g, '')}"<span class="cursor">_</span>`;
+    const portrait = document.querySelector('.officer-portrait img');
+    if (portrait) {
+        portrait.src = image;
+        portrait.alt = name;
+    }
 }
 
 // ── STAR MAP ──────────────────────────────────────────────────────────────────
@@ -330,14 +346,7 @@ export function initBriefing(campaignConfig, onLaunch, onBack) {
     document.getElementById('pilotCallsign').textContent = (campaignConfig.player.designation || '').replace(/_/g, ' ');
     document.getElementById('briefing-mission-title').textContent = campaignConfig.title;
     document.getElementById('briefing-sector-label').textContent  = campaignConfig.briefing.sector;
-    document.getElementById('briefing-officer-name').textContent  = campaignConfig.briefing.officer.name;
-    document.getElementById('briefing-officer-rank').textContent  = campaignConfig.briefing.officer.rank;
-    document.getElementById('briefing-officer-speech').innerHTML  =
-        // the speech may carry its own quotation marks
-        `"${campaignConfig.briefing.officer.speech.replace(/^"|"$/g, '')}"<span class="cursor">_</span>`;
-
-    const officerImg = document.querySelector('.officer-portrait img');
-    if(officerImg) officerImg.src = campaignConfig.briefing.officer.image;
+    showOfficer(campaignConfig.briefing.officer);
 
     // cancel any previous map animation loop
     if (mapAnimationId !== null) {

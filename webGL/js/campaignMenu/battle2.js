@@ -1,3 +1,5 @@
+import { secretOrder } from "./officers.js";
+
 // Battle 2, The Sepan Civil War. Each mission is built from the original's
 // own mission file (MISSION/B2MnxW.TIE): its flight groups, their orders and
 // arrival triggers, its goals and its radio messages.
@@ -98,8 +100,8 @@ const protector = (position, heading) => ({
 const HARKOV = speech => ({
     name: 'ADM. HARKOV',
     rank: 'ADMIRAL · VSD PROTECTOR',
-    // (a stand-in portrait: the game has none of Harkov yet)
-    image: './images/impirials/admiral-piett.png',
+    // (from the original's Battle 2 cutscene, 48 pixels square there: the only clear view of the admiral found)
+    image: './images/impirials/harkov.png',
     speech,
 });
 const SECTOR = 'SEPAN SYSTEM · VSD PROTECTOR';
@@ -156,6 +158,7 @@ const missionRespondSOS = {
     truces: [{ sides: ['IMPERIAL', 'RIPOBLUS'], until: { arrived: ['AYALAM'] }, say: 'WARNING: RIPOBLUS CRAFT ARE NOW HOSTILE' }],
     briefing: {
         officer: HARKOV('"Drive the Dimok off, pilot. Let some escape: they will carry our message home."'),
+        agent: secretOrder('"Pay attention to everything around you. Not everything is as it seems."'),
         sector: SECTOR,
         goalsIntro: '<p>Do as your commander orders, but pay attention to everything around you. Inspect the cargo of the convoy if you get the opportunity. Admiral Harkov\'s performance so far has not been all the Emperor had hoped for, and conflicting reports give us reason to believe everything is not as it seems in this civil war.</p>',
         mapWaypoints: [
@@ -429,6 +432,7 @@ const missionInterceptAttack = {
     truces: [{ sides: ['IMPERIAL', 'DIMOK'], until: { arrived: ['MALAT'] }, say: 'WARNING: DIMOK CRAFT ARE NOW HOSTILE' }],
     briefing: {
         officer: HARKOV('"Make an example of one corvette. The Ripoblus must be taught that aggression will be punished."'),
+        agent: secretOrder('"We are concerned to know what kind of research. Be prepared to receive new orders."'),
         sector: SECTOR,
         goalsIntro: '<p>The Dimoks claim this is a scientific research station. Naturally, we are concerned to know what kind of research. As opportunity allows, inspect the platform and the nearby cargo containers. Anything out of the ordinary may require further actions: be prepared to receive new orders.</p>',
         mapWaypoints: [

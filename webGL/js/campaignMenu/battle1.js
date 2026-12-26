@@ -1,3 +1,5 @@
+import { flightOfficer, secretOrder } from "./officers.js";
+
 // Battle 1, The Aftermath of Hoth: missions after the first (Mission One is
 // still in campaign.js). Each is built from the original's own mission file
 // (MISSION/B1MnFM.TIE): its flight groups, their orders and arrival triggers,
@@ -104,15 +106,11 @@ const missionRedAlert = {
     prelude: 'Following the capture of the freighter at Outpost D-34, the Imperials realised that the Rebels would retaliate by destroying the outpost. Three TIE Fighters each from Alpha, Beta and Gamma squadrons were to patrol the station and hold off any attack until the Star Destroyer Hammer, under Admiral Flanken, arrived to relieve them.',
     aftermath: 'The attack by the Rebels and the Mugaari was beaten off and Outpost D-34 was saved. The Rebel officers found aboard the stolen shuttle would tell the Empire the whereabouts of other Rebel terrorists, and the attack was traced to a Mugaari cargo loading area in the Tungra sector, where the Empire would strike next.',
     briefing: {
-        officer: {
-            name: 'ADM. THRAWN',
-            rank: 'FLEET ADMIRAL · ISD CHIMAERA',
-            image: './images/impirials/thrawn.png',
-            speech: '"Hold the outpost, pilot, until Admiral Flanken brings the Hammer."',
-        },
+        officer: flightOfficer('OUTPOST D-34', '"Hold off the attacking forces until help arrives from the Star Destroyer Hammer."'),
+        agent: secretOrder('"The Emperor requires special means of communication with his loyal forces."'),
         sector: 'JAVIN SECTOR · OUTPOST D-34',
         // above the goals on the SECONDARY OBJECTIVES page: the Emperor's envoy, as in the original
-        goalsIntro: '<p>A special envoy of the Emperor: in the mission ahead, locate the Rebel officers fleeing from Hoth in a stolen Imperial shuttle. We have forces standing by who will disable and capture it once you have found it. Don\'t let anyone on your side destroy it: we want them alive.</p>',
+        goalsIntro: '<p>I am a special envoy of the Emperor. In the mission ahead, locate the Rebel officers fleeing from Hoth in a stolen Imperial shuttle. We have forces standing by who will disable and capture it once you have found it. Don\'t let anyone on your side destroy it: we want them alive.</p>',
         // the original's briefing map: the outpost, the buoys, the patrols, where the attack comes from
         mapWaypoints: [
             { id: 'd34',    x: 0.50, y: 0.50, label: 'OUTPOST D-34',  type: 'friendly' },
@@ -480,12 +478,7 @@ const missionCounterAttack = {
     prelude: 'The arms used in the attack on Outpost D-34 were traced to a Mugaari cargo loading area in the Tungra sector, where the Mugaari were supplying the Rebels. The Empire timed its strike to catch both sides in their next illicit weapons exchange.',
     aftermath: 'The timing of the attack was perfect: it came while both parties to the weapons deal were still in the area, and every Mugaari and Rebel craft was destroyed.',
     briefing: {
-        officer: {
-            name: 'ADM. THRAWN',
-            rank: 'FLEET ADMIRAL · ISD CHIMAERA',
-            image: './images/impirials/thrawn.png',
-            speech: '"Destroy everything, pilot. Take no prisoners."',
-        },
+        officer: flightOfficer('FRG FOGGER', '"Destroy everything, take no prisoners."'),
         sector: 'TUNGRA SECTOR · MUGAARI CARGO AREA',
         // the original's briefing map: Fogger and the bombers, the loading
         // area, the Y-wing patrols, and where the Rebels come from
@@ -787,12 +780,8 @@ const missionOutpostFallen = {
     prelude: 'Outpost D-34 has been captured. The Rebels and the Mugaari are looting it for arms and equipment. The Frigate Fogger will launch a transport to recapture the station, and several flight groups of TIE starfighters will provide cover for the operation, and hunt down the renegade craft making off with the station\'s equipment.',
     aftermath: 'Despite a heavy and intense battle, our forces prevailed in recapturing Outpost D-34. The Rebellion\'s plan to loot and pillage Imperial property has been thwarted.',
     briefing: {
-        officer: {
-            name: 'ADM. THRAWN',
-            rank: 'FLEET ADMIRAL · ISD CHIMAERA',
-            image: './images/impirials/thrawn.png',
-            speech: '"Keep the Rebels off the Fogger until our troopers have the outpost back."',
-        },
+        officer: flightOfficer('FRG FOGGER', '"Retake the outpost, and recover as much stolen material as we can."'),
+        agent: secretOrder('"They seem to know exactly how to time their attack. Be alert for clues."'),
         sector: 'JAVIN SECTOR · OUTPOST D-34',
         // "How may I serve the Emperor?"
         goalsIntro: '<p>The Emperor is concerned by the Rebels\' capture of Outpost D-34. The most disturbing element is that they seem to know exactly how to time their attack, when Imperial forces are engaged in another sector. Be alert for clues and opportunities to inspect or capture any Rebel craft leaving the Outpost when we recapture it.</p>',
@@ -1162,12 +1151,8 @@ const missionAttackCruiser = {
     prelude: 'The Rebel attack on Outpost D-34 was launched from a Rebel cruiser in the Bruanii sector. Gunboat patrols have found it taking on supplies. The Empire attacks in waves: the first to clear away the cruiser\'s starfighter shield, the second to strike the cruiser itself.',
     aftermath: 'You destroyed the cruiser\'s starfighter defense. Good work: this will allow our forces to destroy the cruiser.',
     briefing: {
-        officer: {
-            name: 'ADM. THRAWN',
-            rank: 'FLEET ADMIRAL · ISD CHIMAERA',
-            image: './images/impirials/thrawn.png',
-            speech: '"Strip the cruiser of its fighters. The second wave will do the rest."',
-        },
+        officer: flightOfficer('TAU GROUP', '"Clear away the cruiser\'s starfighter shield, and pave the way for the second wave."'),
+        agent: secretOrder('"Our own forces are very eager to destroy those containers. They must be inspected."'),
         sector: 'BRUANII SECTOR · REBEL CRUISER LULSLA',
         // "How may I serve the Emperor?"
         goalsIntro: '<p>The Emperor wishes to investigate possible complicity of Imperial forces in the recent Rebel successes. Imperial war materiel is showing up very frequently in Rebel hands. Inspect all the Rebel cargo containers before they get destroyed to see if they may be carrying Imperial equipment.</p>',
@@ -1423,12 +1408,8 @@ const missionDestroyLulsla = {
     prelude: 'Our last attack left the Rebel light cruiser Lulsla open to a direct attack. Transports Sigma and Omega have been chosen for the honor of destroying her, with Gunboat groups Tau and Nu as close escort. Besides her turbolasers, the many mines that surround her may be the biggest threat.',
     aftermath: 'You helped to destroy the Light Calamari Cruiser Lulsla. This is a major achievement in our fight against the Rebellion in this sector.',
     briefing: {
-        officer: {
-            name: 'ADM. THRAWN',
-            rank: 'FLEET ADMIRAL · ISD CHIMAERA',
-            image: './images/impirials/thrawn.png',
-            speech: '"The Lulsla cannot escape now. See that her commander does not either."',
-        },
+        officer: flightOfficer('TAU GROUP', '"We are confident that a joint gunboat and transport attack can finish it off."'),
+        agent: secretOrder('"Watch for any craft fleeing the Lulsla. Keep an eye out for her commander."'),
         sector: 'BRUANII SECTOR · REBEL CRUISER LULSLA',
         goalsIntro: '<p>The Imperial attack on the Rebel cruiser will certainly succeed. Its impending destruction will probably cause its commander and crew to try to abandon ship. Be prepared to track down its commander and disable his escaping craft. Any other fleeing ships should be destroyed.</p>',
         mapWaypoints: [

@@ -89,7 +89,9 @@ a side at peace with you can turn on you mid-mission. The missions after Red
 Alert are laid out at about twice the original's distances, as craft here fly
 faster for their size. The enemy gets better as the campaign goes on: novices
 at the academy and in Battle 1, officers in Battle 2, up to top aces by the
-last battles. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
+last battles. As in the original, a flight officer gives Battle 1's briefings and an
+agent of the Secret Order the Emperor's secret orders, on the SECONDARY OBJECTIVES
+page. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
 the pilots' ranks and the rest work.
 
 ### Mission builder
@@ -277,6 +279,10 @@ This model is used under CC BY-NC, so the game must stay non-commercial while it
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
 
 The contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`) and the tug (`webGL/models/tug`) were made for this game in Blender, after the original's.
+
+## Image credits
+
+The portraits of Harkov, Zaarin, Vader, the Emperor, Mon Mothma, the flight officer and the Secret Order agent, and `thrawn-original.png`, in `webGL/images/impirials` are cropped from the original game's own cutscenes and briefing room (LucasArts, 1995) and enlarged.
 
 ## More docs
 
