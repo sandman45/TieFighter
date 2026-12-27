@@ -1062,7 +1062,9 @@ const missionOutpostFallen = {
             route: [ofPoint(240, -16), ofPoint(0, -176), ofPoint(1285, -797, 48)],
             then: 'loop',
             turrets: { interval: 0.9 },
-        }, 30),
+        }, 30).map((ship, i) => ({   // each in its own lane, or they merge as they go round
+            ...ship, route: ship.route.map(([x, y, z]) => [x + (i - 1) * 40, y + (i % 2) * 14, z + (i - 1) * 40]),
+        })),
         // the fighters, from the original's arrival points and times: Red's
         // A-wings after Alpha 1 with advanced missiles, Gold's dogfighting;
         // the X-wings and Y-wings make torpedo runs on the Fogger

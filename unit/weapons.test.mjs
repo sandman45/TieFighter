@@ -6,6 +6,7 @@ import { newElement } from './support/page.mjs';
 import { firstHit, prepareForRays } from '../webGL/js/utils/meshRaycast.js';
 import { boltStrike } from '../webGL/js/sceneSubjects/weapons/boltHit.js';
 import LaserCannons from '../webGL/js/sceneSubjects/weapons/LaserCannons.js';
+import { BOLT_COLOURS } from '../webGL/js/utils/laserBolt.js';
 import Warheads from '../webGL/js/sceneSubjects/weapons/Warheads.js';
 import { createWarheadLock, tooCloseToLaunch, inSights } from '../webGL/js/sceneSubjects/weapons/WarheadLock.js';
 import { FX_LAYER } from '../webGL/js/utils/glow.js';
@@ -80,6 +81,29 @@ test('laser bolts fly along the nose and strike the ship ahead, not the one that
     assert.equal(hits.length, 2);   // one from each cannon, each spent on its hit
     assert.equal(hits[0].shooterName, 'TIE_FIGHTER');
     assert.equal(scene.children.length, 2);
+});
+
+test('bolts are streaks along their path: green for the Empire, red for the rest, blue for ion', () => {
+    const scene = new THREE.Scene();
+    const lasers = LaserCannons(scene, { speed: 2.2 }, open, silentAudio);
+    const shooter = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'P', faction: 'IMPERIAL' });
+    shooter.rotation.set(0.4, 1.1, 0);
+    const colours = ['IMPERIAL', 'REBELLION', 'DIMOK'].map(side => {
+        lasers.fire(shooter, 2, side);
+        return lasers.liveBolts().slice(-1)[0].mesh.material.color.getHex();
+    });
+    shooter.ionCannons = true;
+    lasers.fire(shooter, 2, 'IMPERIAL');
+    colours.push(lasers.liveBolts().slice(-1)[0].mesh.material.color.getHex());
+    const { IMPERIAL, REBELLION, ION } = BOLT_COLOURS;
+    assert.deepEqual(colours, [IMPERIAL, REBELLION, REBELLION, ION].map(hex => new THREE.Color(hex).convertSRGBToLinear().getHex()));
+    lasers.fireFrom(shooter, new THREE.Vector3(), new THREE.Vector3(0, 3, -4), 'REBELLION', { heavy: true });
+    lasers.fireFrom(shooter, new THREE.Vector3(), new THREE.Vector3(0, 0, -1), 'REBELLION');   // straight back along its own z
+    lasers.liveBolts().forEach(({ mesh, direction }) => {
+        const size = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).getSize(new THREE.Vector3());
+        assert.ok(size.z > size.x * 5, 'long and thin');
+        assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion).dot(direction) > 0.999, 'along its path');
+    });
 });
 
 test('both cannons\' bolts landing in the same step flash on the near side of the ship', () => {
@@ -360,7 +384,7 @@ test('a ship at the end of its hull is destroyed and taken out of the scene', t 
     const destroyed = record('SHIP_DESTROYED'), shared = record('GAME_STATE');
     const { ship, scene } = hitOnce({ hull: 10 });
     assert.equal(ship.hull, 0);
-    assert.deepEqual(destroyed, [{ userId: 'T', designation: 'T', name: 'X_WING', faction: 'REBELLION' }]);
+    assert.deepEqual(destroyed, [{ userId: 'T', designation: 'T', name: 'X_WING', faction: 'REBELLION', weapon: 'LASER' }]);
     assert.equal(scene.children.includes(ship), false);
     assert.equal(shared.length, 0);
     hitOnce({ hull: 10, shooterId: 'ALPHA_ONE' });

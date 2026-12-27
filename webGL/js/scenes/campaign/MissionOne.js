@@ -211,12 +211,10 @@ export default (canvas, canvas2, models, campaignConfiguration, { watch = false 
         controls.dockingManager = dockingManager;
         sceneSubjects.push(dockingManager);
 
-        const missionFailureManager = MissionFailureManager({
-            scene,
+        MissionFailureManager({
             playerMesh: playerShip.mesh,
             isdDesignation: campaignConfiguration.objectives.dockDesignation
         });
-        sceneSubjects.push(missionFailureManager);
 
         const transports = ships.filter(ship => ship.mesh.name === 'TRANSPORT').map(ship => ship.mesh);
         const escorts = campaignConfiguration.objectives.escortDesignations || [];

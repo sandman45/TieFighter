@@ -2,7 +2,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bar, element, litSegments, logLines, newElement } from './support/page.mjs';
-import { THREE, bus, controlClock, makeShip, record } from './support/world.mjs';
+import { THREE, bus, makeShip, record } from './support/world.mjs';
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import pilots from '../webGL/js/pilot/PilotStore.js';
 import MissionObjectives, { getMissionScore } from '../webGL/js/scenes/campaign/MissionObjectives.js';
@@ -48,7 +48,7 @@ test('kills score, retreats do not, and a replay starts again from nothing', () 
     assert.equal(getMissionScore(), 100);   // counted once, not once per play
 });
 
-for (const [designation, reason] of [['ALPHA_ONE', 'Your TIE Fighter was destroyed.'], ['VICTORIOUS', 'Victorious was destroyed.'],
+for (const [designation, reason] of [['ALPHA_ONE', 'Your craft was destroyed.'], ['VICTORIOUS', 'Victorious was destroyed.'],
     ['TYDERIAN', 'Tyderian was destroyed.'], ['TRANSPORT_A', 'Transport A was destroyed.']]) {
     test(`losing ${designation} fails the mission, once`, () => {
         start();
@@ -93,23 +93,23 @@ test('losing the Star Destroyer after the mission has failed still ends it: ther
     assert.equal(failed.length, 0);
 });
 
-test('losing the Star Destroyer drains the player\'s hull until their ship is destroyed', t => {
-    const clock = controlClock(t);
+test('losing the dock ship strands the player, once and unharmed; a mission before this one has no say', () => {
     const scene = new THREE.Scene();
     const player = makeShip(scene, { name: 'TIE_FIGHTER', designation: 'ALPHA_ONE', faction: 'IMPERIAL' });
-    const destroyed = record('SHIP_DESTROYED');
-    const { update } = MissionFailureManager({ scene, playerMesh: player, isdDesignation: 'VICTORIOUS' });
-    const wait = seconds => { for (let s = 0; s < seconds; s += 0.1) { clock.advance(0.1); update(); } };
+    const destroyed = record('SHIP_DESTROYED'), stranded = record('PLAYER_STRANDED');
+    MissionFailureManager({ playerMesh: player, isdDesignation: 'TYDERIAN' });   // an earlier mission's
+    MissionFailureManager({ playerMesh: player, isdDesignation: 'VICTORIOUS' });
     bus.post('MISSION_FAILED', { designation: 'TYDERIAN' });
-    wait(5);
-    assert.equal(player.hull, 100);
+    assert.equal(stranded.length, 0);
     bus.post('MISSION_FAILED', { designation: 'VICTORIOUS' });
-    wait(2);
-    assert.ok(player.hull > 0 && player.hull < 100);
-    wait(10);
-    assert.equal(player.hull, 0);
-    assert.deepEqual(destroyed.map(ship => ship.designation), ['ALPHA_ONE']);
-    assert.equal(scene.children.includes(player), false);
+    bus.post('MISSION_FAILED', { designation: 'VICTORIOUS' });
+    assert.deepEqual(stranded.map(({ designation, dock }) => [designation, dock]), [['ALPHA_ONE', 'VICTORIOUS']]);
+    assert.equal(player.hull, 100);
+    assert.equal(destroyed.length, 0);
+    // a mission with no dock ship (a jump home) strands nobody
+    MissionFailureManager({ playerMesh: player, isdDesignation: undefined });
+    bus.post('MISSION_FAILED', {});
+    assert.equal(stranded.length, 1);
 });
 
 test('HUD bars flash for a hit, not for recharging, and only once however many missions were played', () => {

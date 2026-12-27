@@ -81,9 +81,9 @@ them with the arrows. Hit **CONTINUE ►** to reach the main menu.
 
 The prologue (flight training at Skystrike Academy) and the original's 13
 battles, each from the original's own mission files: Battle 1, *The Aftermath
-of Hoth*, is built; Battle 2, *The Sepan Civil War*, has its first two
-missions (*Respond to S.O.S.* and *Intercept Attack*; the battle shows as
-COMING SOON for now, and Settings → DEVELOPER → ALL MISSIONS OPEN plays it), where two Sepan peoples,
+of Hoth*, is built; Battle 2, *The Sepan Civil War*, has all five of
+its missions (*Respond to S.O.S.*, *Intercept Attack*, *Rescue War Refugees*,
+*Capture Enemies* and *Guard Resupply*; the battle shows as COMING SOON for now, and Settings → DEVELOPER → ALL MISSIONS OPEN plays it; the last three are held back on their own as well until they have been flown by hand), where two Sepan peoples,
 the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
 a side at peace with you can turn on you mid-mission. The missions after Red
 Alert are laid out at about twice the original's distances, as craft here fly
@@ -185,7 +185,7 @@ the arrow keys) or the list.
   the settings leave you
 - **G** — dock (when near a friendly ship that accepts docking), or hyperspace
   home in a mission with no ship to dock with
-- **X** — lasers or ion cannons, in a craft that has both (the Assault Gunboat)
+- **X** — lasers or ion cannons (blue bolts), in a craft that has both (the Assault Gunboat)
 - **F8** — the flight tuning panel, once Settings → DEVELOPER → FLIGHT TUNING is on
   (the DEVELOPER panel is hidden: click the SETTINGS title five times quickly to
   show it; it also has ALL MISSIONS OPEN, for playing any built mission in any
@@ -194,7 +194,9 @@ the arrow keys) or the list.
   destroyed, and by you; ships lost; ships captured): the mission time, enemy
   craft destroyed, escaped, captured and disabled, friendly craft lost (and
   which), your kills and hits, then every craft that scored with its kills,
-  hits landed and fate, and, opened, every craft in the battle by side
+  hits landed and fate, and, opened, every craft in the battle by side. If you
+  were lost it says how: who shot you down and with what, the ship you ran
+  into, or that you were stranded with your mothership gone
 - **Esc** — pause menu, with the mission's objectives as they stand: the
   primary objectives with their progress, then how to end the mission, and
   each secondary and bonus goal done, failed or still to do

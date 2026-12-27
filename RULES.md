@@ -210,6 +210,8 @@ A computer pilot on a warhead run flies at 75% throttle and launches a pair each
 
 
 - A mission's primary goals may include holding out: survive for a set time (the mission builder's SURVIVE, `objectives.surviveSeconds`), counted on the mission clock, with "YOU HAVE HELD OUT" once it is up; the other primary goals must still be met.
+- **(ours)** If your mothership is destroyed there is nothing left to dock with: "YOU ARE STRANDED" shows for about 6 seconds and the mission ends in the debrief. Your craft isn't destroyed and doesn't count as lost, unless you are shot down in those seconds. A backup dock (Counter-Attack's Hammer) saves you from it.
+- If you are destroyed, the message and the debrief say how: who shot you down and with what (laser, turbolaser or the kind of warhead), or the ship you ran into.
 - Missions made in the mission builder (CUSTOM MISSIONS) play by these same rules, but count toward neither the campaign nor your record: no completed mission, award, kill score or flight stats.
 
 - Once the primary goals are met, or the mission has failed, you end it by docking with your mothership: slow to docking speed (0.15) beside it and press **G**.
@@ -217,15 +219,18 @@ A computer pilot on a warhead run flies at 75% throttle and launches a pair each
 
 ## Sides
 
-Battles are fought between sides, as the original's IFFs: the Empire, the Rebellion, and a battle's own sides. Battle 2's are the Dimok (blue in the CMD and on the target display, as the original's radio says: "coded blue in the CMD") and the Ripoblus (amber; the original's yellow, made warmer so it differs from neutral yellow).
+Battles are fought between sides, as the original's IFFs: the Empire, the Rebellion, and a battle's own sides. Battle 2's are the Dimok (blue in the CMD and on the target display, as the original's radio says: "coded blue in the CMD") and the Ripoblus (amber; the original's yellow, made warmer so it differs from neutral yellow), and Mission 3's refugees (violet, ours: the original's neutral side), whom both peoples hunt and we protect.
 
 | Rule | Value | Source |
 |---|---|---|
 | Who fights whom | any two different sides, unless one is neutral | the original's IFFs |
-| Truces | a mission may start two sides at peace, until something happens: Battle 2 Mission 1's Ripoblus until their escort shuttles come, Mission 2's Dimok the same | the original's IFF names: a leading 1 marks a hostile side, and the escort shuttles' attack orders |
+| Truces | a mission may start two sides at peace, until something happens: Battle 2 Mission 1's Ripoblus until their escort shuttles come, Mission 2's Dimok the same. In Missions 4 and 5 the Dimok and Ripoblus are at peace with each other throughout | the original's IFF names: a leading 1 marks a hostile side, and the escort shuttles' attack orders |
 | Orders over a truce | a battery ordered at a named craft fires on it even at peace (Epsilon's ion guns on the freighter Asbo) | the original's orders: disable, then board |
-| Lasers and sounds | the Empire's green; everyone else's red, with the Rebels' sounds | the Dimok and Ripoblus fly Rebel-built craft |
+| Lasers and sounds | glowing streaks: the Empire's green, everyone else's red with the Rebels' sounds, ion cannons' blue | the Dimok and Ripoblus fly Rebel-built craft |
 | Withdrawing | a side's flight groups break off and jump out once it has lost enough (Battle 2's Dimok once 7 of their 14 raiders are gone, the Ripoblus once 4 of 8); those still to come never do, and count as fled | ours, for the original's withdraw orders |
+| Boarding for the cargo | Mission 4's transports take the leaders and leave the shuttle disabled, on its own side; destroying it before then fails the mission, after is allowed | the original's order: board to take cargo |
+| Repairs | Mission 3's Epsilon gives the patrol craft Glas her systems back after 12 s alongside, each time she is disabled, until she has docked. Her enemies' shuttles go in one at a time and take 40 s to capture her | ours: the original's repair crew comes for the player's craft |
+| "Must complete" | a craft that has to finish its run counts once aboard its mothership or away in hyperspace; Mission 5 needs 9 of the 12 TIE Advanced | the original's mission goals |
 | "All but one" | a goal of driving a force off is met when all but one of it is destroyed or fled | the original's goal amount |
 
 ## Computer pilots

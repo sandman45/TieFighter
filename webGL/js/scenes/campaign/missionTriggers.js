@@ -15,15 +15,21 @@ import { boxOf } from "../../utils/shipBox.js";
 //   { arrived | inspected | attacked | disabled | captured: [designations] }
 //                                            all of them
 //   { boarding | boarded: [designations] }    a shuttle has docked with the
-//                                            transport it boards / left it, done
+//                                            transport it boards / left it, done;
+//                                            boarded too for any craft whose `board`
+//                                            order is done (the boarder is named:
+//                                            the Glas, her refugees aboard)
 //   { outOfWarheads: [designations] }        all of them have launched their
 //                                            last warhead (a resupply's cue)
 //   { droppedOff: [designations] }           each has dropped what it carries
 //                                            (CraftFSM's dropOff: the original's
 //                                            condition 19, Mission 5's mines)
+//   { shieldsDown: [designations] }          each has had its shields shot away
+//                                            (the original's condition 21: Battle 2
+//                                            Mission 5's "at zero shield strength")
 //   { badlyDamaged: [designations] }         each down to half its hull (ours,
-//                                            for the original's unnamed
-//                                            conditions 21/22 on the Lulsla:
+//                                            for the original's condition 22
+//                                            on the Lulsla:
 //                                            its crew abandon ship)
 //   { reached: [designations], nav, range }  each has come within `range`
 //                                            (default NAV_RANGE) of the craft
@@ -43,7 +49,7 @@ import { boxOf } from "../../utils/shipBox.js";
 // arrival delay).
 
 const KINDS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded',
-    'droppedOff', 'badlyDamaged', 'reached'];
+    'droppedOff', 'badlyDamaged', 'shieldsDown', 'reached'];
 // how near a craft must come to a nav point to have reached it, from its hull
 export const NAV_RANGE = 250;
 
@@ -144,6 +150,7 @@ export default function MissionTriggers({ present = [], scene = null } = {}) {
     EventBus.subscribe(events.SHIP_CAPTURED, mark('captured'));
     EventBus.subscribe(events.SHUTTLE_BOARDING, mark('boarding'));
     EventBus.subscribe(events.SHUTTLE_LEFT_TRANSPORT, mark('boarded'));
+    EventBus.subscribe(events.SHIP_BOARDED, mark('boarded'));
     EventBus.subscribe(events.WARHEADS_EMPTY, mark('outOfWarheads'));
     EventBus.subscribe(events.SHIP_DROPPED_OFF, mark('droppedOff'));
     EventBus.subscribe(events.SHIP_REACHED, ({ designation, nav } = {}) => {
@@ -152,6 +159,7 @@ export default function MissionTriggers({ present = [], scene = null } = {}) {
     });
     EventBus.subscribe(events.TARGET_DAMAGED, (hit = {}) => {
         if (hit.maxHull > 0 && hit.hull <= hit.maxHull / 2) mark('badlyDamaged')(hit);
+        if (hit.maxShields > 0 && hit.shields <= 0) mark('shieldsDown')(hit);
     });
     EventBus.subscribe(events.MISSION_OBJECTIVES_MET, () => {
         if (runId === latestRunId) state.objectivesMet = true;

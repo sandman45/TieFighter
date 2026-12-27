@@ -12,7 +12,7 @@ export const CANNON_OFFSET = 0.5;
 // A bolt has thickness: it strikes if it passes within this distance of the
 // hull. Fighter hulls are thin and full of gaps (a Y-wing is 3.1 wide but only
 // 0.9 tall), so a bolt with no thickness slips past most of what the player
-// aims at. A little more than the bolt's drawn radius (0.2).
+// aims at. More than the bolt's drawn radius (0.12).
 export const BOLT_RADIUS = 0.4;
 
 const RING = 8;   // rays around the bolt's edge, besides the one down its middle

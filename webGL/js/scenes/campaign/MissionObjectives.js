@@ -3,7 +3,7 @@ import events from "../../eventBus/events.js";
 import PilotStore from "../../pilot/PilotStore.js";
 import { showToast, logMessage } from "../../HUD/hud.js";
 
-function toDisplayName(designation) {
+export function toDisplayName(designation) {
     return designation
         .toLowerCase()
         .split('_')
@@ -82,6 +82,15 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
     const surviveSeconds = config.surviveSeconds || 0;
     let survived = !surviveSeconds;
     let startedAt = null;
+    // boardings that must be carried through (boarding: [{ by, target }]:
+    // Capture Enemies' leaders taken from their shuttles, the Glas's refugees
+    // handed over): failed if either is lost, or the target gets away, first
+    const boardings = (config.boarding || []).map(pair => ({ ...pair, done: false }));
+    // craft that must finish their run, aboard a mothership or away by
+    // hyperspace (complete: [{ designations, atLeast = all, name }]: the
+    // original's "completed" goals): failed once too few are left to do it
+    const completes = (config.complete || []).map(group => ({ atLeast: group.designations.length, ...group, safe: new Set(), lost: new Set() }));
+    const completed = group => group.safe.size >= group.atLeast;
     let missionEnded = false;
     let objectivesMet = false;   // (posted once: "all but n" goes on counting after)
     // what failed the mission, if anything did: the player still has to fly
@@ -107,6 +116,9 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         list('See captured:', o.captureDesignations, remainingCaptures);
         list('Escort home:', o.escortDesignations, remainingEscorts);
         list('Hold until they arrive:', o.arriveDesignations, remainingArrivals);
+        boardings.forEach(({ by, target, done }) => lines.push({ text: `${toDisplayName(by)} to board ${toDisplayName(target)}`, done, failed: failedBy === by || failedBy === target }));
+        completes.forEach(group => lines.push({ text: `See ${group.designations.length > 1 ? `at least ${group.atLeast} of ` : ''}${group.name || byGroup(group.designations, () => false)} safely away (${group.safe.size} of ${group.atLeast})`,
+            done: completed(group), failed: group.designations.length - group.lost.size < group.atLeast }));
         keep.forEach(group => lines.push({ text: `Keep at least ${group.atLeast} of ${group.name || byGroup(group.designations, () => false)} (${group.alive.size} left)`,
             done: false, failed: group.alive.size < group.atLeast }));
         (o.noEscape || []).length && lines.push({ text: `Let none escape: ${byGroup(o.noEscape, () => false)}`, done: false, failed: noEscape.has(failedBy) });
@@ -123,13 +135,35 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
         // a training mission's script says when it is done (TrainingScript)
         if(config.scripted) return;
         if(remainingEnemies.size <= allBut && remainingInspections.size === 0 && remainingEscorts.size === 0
-            && remainingArrivals.size === 0 && remainingCaptures.size === 0 && survived && !objectivesMet) {
+            && remainingArrivals.size === 0 && remainingCaptures.size === 0 && boardings.every(pair => pair.done) && completes.every(completed) && survived && !objectivesMet) {
             objectivesMet = true;
             EventBus.post(events.MISSION_OBJECTIVES_MET);
         }
     }
 
+    function fail(designation, reason) {
+        missionEnded = true;
+        failedBy = designation;
+        EventBus.post(events.MISSION_FAILED, { reason, designation });
+    }
+
+    // the boarding a lost craft was to have taken part in, if it is still to be done
+    const boardingOf = designation => boardings.find(pair => !pair.done && (pair.by === designation || pair.target === designation));
+
+    EventBus.subscribe(events.SHIP_BOARDED, ({ designation, target } = {}) => {
+        if(runId !== latestRunId || missionEnded) return;
+        const pair = boardings.find(entry => !entry.done && entry.by === designation && entry.target === target);
+        if(!pair) return;
+        pair.done = true;
+        showToast(`${toDisplayName(designation).toUpperCase()} HAS BOARDED ${toDisplayName(target).toUpperCase()}`);
+        checkComplete();
+    });
+
     EventBus.subscribe(events.SHIP_CAPTURED, ({ designation, faction } = {}) => {
+        if(runId === latestRunId && !missionEnded && faction !== playerFaction && boardingOf(designation)) {
+            fail(designation, `${toDisplayName(designation)} was captured.`);
+            return;
+        }
         if(runId !== latestRunId || missionEnded || !remainingCaptures.has(designation)) return;
         // (taken by our side, not back by theirs)
         if(faction && faction !== playerFaction) return;
@@ -178,6 +212,18 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
             EventBus.post(events.MISSION_FAILED, { reason: `${toDisplayName(designation)} escaped.`, designation });
             return;
         }
+        const unboarded = boardingOf(designation);
+        if(unboarded) {
+            fail(designation, `${toDisplayName(designation)} got away before ${unboarded.by === designation ? 'its boarding was done' : 'it could be boarded'}.`);
+            return;
+        }
+        const run = completes.find(group => group.designations.includes(designation));
+        if(run && !run.safe.has(designation)) {
+            run.safe.add(designation);
+            logMessage(`${toDisplayName(designation).toUpperCase()} ${docked ? `IS ABOARD ${toDisplayName(docked).toUpperCase()}` : 'IS SAFELY AWAY'}`);
+            checkComplete();
+            return;
+        }
         if(remainingEnemies.has(designation)) {
             remainingEnemies.delete(designation);
             logMessage(`ENEMY RETREATED — ${toDisplayName(designation).toUpperCase()} ${docked ? `DOCKED WITH ${toDisplayName(docked).toUpperCase()}` : 'JUMPED TO HYPERSPACE'}`);
@@ -214,10 +260,24 @@ export default ({ config, playerDesignation, playerUserId = playerDesignation, p
             const by = killer && killer !== designation
                 ? ` by ${killer === playerDesignation ? 'you' : toDisplayName(killer)}` : '';
             const reason = designation === playerDesignation
-                ? `Your TIE Fighter was destroyed${by}.`
+                ? `Your craft was destroyed${by}.`
                 : `${toDisplayName(designation)} was destroyed${by}.`;
             EventBus.post(events.MISSION_FAILED, { reason, designation });
             return;
+        }
+
+        const by = killer && killer !== designation ? ` by ${killer === playerDesignation ? 'you' : toDisplayName(killer)}` : '';
+        if(boardingOf(designation)) {
+            fail(designation, `${toDisplayName(designation)} was destroyed${by}.`);
+            return;
+        }
+        const run = completes.find(group => group.designations.includes(designation));
+        if(run && !run.safe.has(designation)) {
+            run.lost.add(designation);
+            if(run.designations.length - run.lost.size < run.atLeast) {
+                fail(designation, run.designations.length === 1 ? `${toDisplayName(designation)} was destroyed${by}.` : `Too many of ${run.name || byGroup(run.designations, () => false)} were destroyed.`);
+                return;
+            }
         }
 
         const lost = keep.find(group => group.alive.delete(designation) && group.alive.size < group.atLeast);

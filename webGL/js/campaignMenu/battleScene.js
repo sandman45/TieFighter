@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { glowTexture } from '../utils/glow.js';
 import { craft, addEngines, flickerEngines } from './backdropModels.js';
+import { BOLT_COLOURS, boltGeometry, boltMaterial } from '../utils/laserBolt.js';
 
 // A battle's setting, behind its mission list: its sky, a planet, capital
 // ships on station and fighters on patrol, all from the battle's `setting`
@@ -348,7 +349,7 @@ export const WEAPONS = {
     laser: {
         range: 180, cone: Math.cos(THREE.MathUtils.degToRad(28)),
         shots: 3, between: 0.12, pause: [1.2, 2.6],   // a burst, then a rest (seconds)
-        speed: 150, length: 7, width: 0.35, color: 0x50ff70,
+        speed: 150, length: 7, width: 0.35, color: BOLT_COLOURS.IMPERIAL,
     },
     torpedo: {
         range: 200, cone: Math.cos(THREE.MathUtils.degToRad(20)),
@@ -372,9 +373,8 @@ export function createGunfire(scene, random = Math.random) {
         let mesh;
         if (weapon === 'laser') {
             if (!laserGeometry) {
-                laserGeometry = new THREE.CylinderBufferGeometry(spec.width, spec.width, spec.length, 6);
-                laserGeometry.rotateX(Math.PI / 2);   // along its own z
-                laserMaterial = new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+                laserGeometry = boltGeometry(spec.length, spec.width);
+                laserMaterial = boltMaterial(spec.color);
             }
             mesh = new THREE.Mesh(laserGeometry, laserMaterial);
         } else {

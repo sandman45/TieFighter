@@ -187,6 +187,8 @@ export function objectivesText(mission) {
     if ((o.escortDesignations || []).length) lines.push(`Escort ${list(named(mission, o.escortDesignations))} safely`);
     if ((o.arriveDesignations || []).length) lines.push(`Hold until ${list(named(mission, o.arriveDesignations))} arrive`);
     (o.keep || []).forEach(keep => lines.push(`At least ${keep.atLeast || 1} of ${list(named(mission, keep.designations))} must survive`));
+    (o.boarding || []).forEach(pair => lines.push(`${list(named(mission, [pair.by]))} must board ${list(named(mission, [pair.target]))}`));
+    (o.complete || []).forEach(group => lines.push(`See ${(group.atLeast || group.designations.length) < group.designations.length ? `at least ${group.atLeast} of ` : ''}${list(named(mission, group.designations))} safely away`));
     if ((o.noEscape || []).length) lines.push(`Let none of ${list(named(mission, o.noEscape))} escape`);
     if (o.surviveSeconds > 0) lines.push(`Survive for ${Math.round(o.surviveSeconds / 60 * 10) / 10} minutes`);
     (o.protectDesignations || []).forEach(designation => lines.push(`${list(named(mission, [designation]))} must survive`));

@@ -57,6 +57,7 @@ test('flying into a capital ship at speed destroys the player, at once and witho
     run(60);
     assert.deepEqual([player.hull, player.parent === null, other.hull], [0, true, 992]);
     assert.deepEqual(destroyed.map(({ designation, crashed }) => [designation, crashed]), [['ALPHA_ONE', true]]);
+    assert.equal(destroyed[0].collidedWith, 'OTHER', 'and says what they hit');
     assert.equal(spins.length, 0);
     assert.ok(player.position.z > -10);   // stopped at the hull
 });

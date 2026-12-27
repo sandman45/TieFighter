@@ -239,6 +239,11 @@
     text-shadow: 0 0 6px #ffb020;
 }
 
+#target-name.side-refugees {
+    color: #c58bff;
+    text-shadow: 0 0 6px #c58bff;
+}
+
 /* ── Comms log panel (history of toasted messages/events) ── */
 .message-log {
     display: flex;

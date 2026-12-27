@@ -75,7 +75,7 @@ export function triggerKind(trigger) {
 const KIND_LABELS = {
     at: 'AT A TIME', arrived: 'ARRIVED', destroyed: 'DESTROYED (OR FLED)', attacked: 'ATTACKED', inspected: 'INSPECTED',
     disabled: 'DISABLED', captured: 'CAPTURED', outOfWarheads: 'OUT OF WARHEADS', boarding: 'BOARDING', boarded: 'BOARDED',
-    droppedOff: 'DROPPED OFF', badlyDamaged: 'HALF HULL GONE', reached: 'REACHED A NAV POINT', objectivesMet: 'PRIMARY GOALS MET', advanced: 'ADVANCED (JSON)',
+    droppedOff: 'DROPPED OFF', badlyDamaged: 'HALF HULL GONE', shieldsDown: 'SHIELDS SHOT AWAY', reached: 'REACHED A NAV POINT', objectivesMet: 'PRIMARY GOALS MET', advanced: 'ADVANCED (JSON)',
 };
 export function trigger(label, path, root, designations, { none = 'NONE' } = {}) {
     const value = get(root, path);

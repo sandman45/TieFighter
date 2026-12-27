@@ -2,6 +2,8 @@
 // original's tally (ships destroyed, and by you; ships lost; ships captured),
 // then every craft that scored, and, opened, every craft and how its battle ended.
 
+import { weaponLabel } from '../scenes/campaign/playerLoss.js';
+
 const label = designation => String(designation || '').replace(/_/g, ' ');
 const esc = text => String(text == null ? '' : text).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -9,8 +11,10 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(second
 // how a craft's battle ended, in words
 export function fateText(entry) {
     switch (entry.fate) {
-    case 'destroyed': return entry.by === 'COLLISION' ? 'DESTROYED IN A COLLISION'
-        : entry.by ? `DESTROYED BY ${entry.by === (entry.youAre || '') ? 'YOU' : label(entry.by)}` : 'DESTROYED';
+    case 'destroyed': return entry.by === 'COLLISION' ? `DESTROYED IN A COLLISION${entry.collidedWith ? ` WITH ${label(entry.collidedWith)}` : ''}`
+        // (the player's says what with, too)
+        : entry.by ? `DESTROYED BY ${entry.by === (entry.youAre || '') ? 'YOU' : label(entry.by)}${entry.player && entry.weapon ? ` (${weaponLabel(entry.weapon)})` : ''}` : 'DESTROYED';
+    case 'stranded': return `STRANDED: ${label(entry.lostDock)} LOST`;
     case 'fled': return 'JUMPED OUT';
     case 'docked': return `DOCKED WITH ${label(entry.dockedWith)}`;
     case 'captured': return 'CAPTURED';
@@ -57,7 +61,7 @@ export function missionStatsMarkup(summary, shooting = {}) {
         html += row('YOUR KILLS', summary.player.kills.length);
         html += row('YOUR LASER HITS', shooting.laserShots ? `${shooting.laserHits} OF ${shooting.laserShots}${percent(shooting.laserHits, shooting.laserShots)}` : '—');
         if (shooting.warheadsFired) html += row('YOUR WARHEAD HITS', `${shooting.warheadsHit} OF ${shooting.warheadsFired}${percent(shooting.warheadsHit, shooting.warheadsFired)}`);
-        html += row('YOUR CRAFT', fateText({ ...summary.player, youAre: you }), summary.player.fate === 'destroyed' ? 'mstat-bad' : '');
+        html += row('YOUR CRAFT', fateText({ ...summary.player, youAre: you }), ['destroyed', 'stranded'].includes(summary.player.fate) ? 'mstat-bad' : '');
     }
     html += '</div>';
     const scorers = summary.craft.filter(entry => entry.kills.length).sort((a, b) => b.kills.length - a.kills.length || b.hits - a.hits);

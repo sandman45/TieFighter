@@ -104,7 +104,7 @@ const UNPILOTED = ['ISD', 'TRANSPORT', 'PLATFORM', 'FREIGHTER', 'LITE_FREIGHTER'
 // a ship config with a flight plan of its own, flown by CraftFSM whatever the craft
 // (turrets on a fighter that dogfights are its own: fighterTurrets, below)
 // (an attack run comes first: Mission 6's rocket transports carry guns too)
-const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst
+const flightPlan = config => !!(config.route || config.board || config.rearm || config.waitFirst || config.escort
     || (config.turrets && !config.dogfight && !config.attackTarget));
 
 // which computer pilot flies a ship (null: none, the player or a capital ship).

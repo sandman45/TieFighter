@@ -418,6 +418,7 @@ export default (scene, audio) => {
                 damage: warheadDamage(warhead.type, mesh.name),
                 shooterName: warhead.shooterName,
                 shooterId: warhead.shooterId,
+                weapon: warhead.type,
             };
             remove(warhead);
             return result;

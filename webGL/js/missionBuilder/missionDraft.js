@@ -21,7 +21,7 @@ export const EDGE_ROOM = 500;                 // as files.test.mjs keeps every m
 export const BASE_FLOOR = { x: 5000, y: 5000, z: 3000 };   // sceneConfig.js's floor
 export const HEIGHT = 40;                     // the height battles are fought at
 export const CRAFT = Object.keys(CRAFT_NAMES);
-export const SIDES = ['IMPERIAL', 'REBELLION', 'DIMOK', 'RIPOBLUS', 'NEUTRAL'];
+export const SIDES = ['IMPERIAL', 'REBELLION', 'DIMOK', 'RIPOBLUS', 'REFUGEES', 'NEUTRAL'];
 
 export const LASERS = [
     { name: 'laser', color: 'green', speed: 2.2, position: { x: 0.5, y: 0.5 } },
@@ -187,7 +187,7 @@ export function toMission(draft, writer = null) {
 }
 
 // ── checks ───────────────────────────────────────────────────────────────
-const TRIGGER_LISTS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded', 'droppedOff', 'badlyDamaged', 'reached'];
+const TRIGGER_LISTS = ['arrived', 'destroyed', 'inspected', 'attacked', 'disabled', 'captured', 'outOfWarheads', 'boarding', 'boarded', 'droppedOff', 'badlyDamaged', 'shieldsDown', 'reached'];
 export const TRIGGER_KINDS = TRIGGER_LISTS;
 
 // every designation a trigger names
@@ -231,8 +231,10 @@ export function namedCraft(mission) {
     add('objectives.dockDesignation', o.dockDesignation);
     add('objectives.fallbackDock', o.fallbackDock && o.fallbackDock.designation);
     (o.keep || []).forEach(keep => add('objectives.keep', keep.designations));
+    (o.complete || []).forEach(group => add('objectives.complete', group.designations));
+    (o.boarding || []).forEach(pair => add('objectives.boarding', [pair.by, pair.target]));
     [...(o.secondary || []), ...(o.bonus || [])].forEach(goal =>
-        ['destroy', 'inspect', 'captured', 'disable', 'killedByPlayer', 'survive'].forEach(field => add(`goal: ${goal.text || field}`, goal[field])));
+        ['destroy', 'inspect', 'captured', 'aboard', 'disable', 'killedByPlayer', 'survive'].forEach(field => add(`goal: ${goal.text || field}`, goal[field])));
     (mission.messages || []).forEach(message => add(`radio: ${message.text}`, namesIn(message.when)));
     (mission.truces || []).forEach(truce => add('truce', namesIn(truce.until)));
     shipsOf(mission).forEach(ship => {
@@ -248,6 +250,7 @@ export function namedCraft(mission) {
         add(`${where} hunt`, ship.hunt);
         add(`${where} disable`, ship.disableTarget);
         add(`${where} board`, ship.board && ship.board.target);
+        add(`${where} escort`, ship.escort && [ship.escort.target, ship.escort.holdOff && ship.escort.holdOff.from]);
         add(`${where} rearm`, ship.rearm && ship.rearm.target);
         add(`${where} wingman`, ship.wingman && ship.wingman.leader);
     });
@@ -255,7 +258,8 @@ export function namedCraft(mission) {
 }
 
 const hasPrimary = o => ['destroyDesignations', 'inspectDesignations', 'escortDesignations', 'arriveDesignations', 'captureDesignations']
-    .some(field => (o[field] || []).length) || o.surviveSeconds > 0 || (o.keep || []).length > 0;
+    .some(field => (o[field] || []).length) || o.surviveSeconds > 0 || (o.keep || []).length > 0
+    || (o.complete || []).length > 0 || (o.boarding || []).length > 0;
 
 // what keeps a mission from being flown (errors) or may not be meant (warnings)
 export function validate(mission) {

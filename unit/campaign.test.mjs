@@ -44,6 +44,10 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key && !mission.comingSoon).map(mission => mission.key));
     assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser',
         'missionDestroyLulsla', 'missionRespondSOS', 'missionInterceptAttack']);
+    // built, but COMING SOON until they have been flown by hand
+    const held = battles.flatMap(battle => battle.missions.filter(mission => mission.comingSoon).map(mission => mission.key));
+    assert.deepEqual(held, ['missionRescueRefugees', 'missionCaptureEnemies', 'missionGuardResupply']);
+    held.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
     // Counter-Attack is built but COMING SOON in the menu until it has been flown
     assert.equal(campaign.missionCounterAttack.active, true);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
@@ -58,13 +62,14 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
 
 test("the DEVELOPER panel's ALL MISSIONS OPEN opens every battle and built mission, the coming-soon ones too; off, the rules are back", () => {
     const b2 = battles.findIndex(battle => battle.id === 'B2');
-    const unbuilt = battles[b2].missions.findIndex(m => !m.key);
+    const unbuilt = battles.findIndex(battle => battle.missions.some(m => !m.key));
+    const row = battles[unbuilt].missions.findIndex(m => !m.key);
     assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
     setAllMissionsOpen(true);
     try {
         assert.equal(battleState(battles, b2, []), STATE.AVAILABLE);
         assert.equal(missionState(battles, b2, 1, []), STATE.AVAILABLE);
-        assert.equal(missionState(battles, b2, unbuilt, []), STATE.COMING_SOON);
+        assert.equal(missionState(battles, unbuilt, row, []), STATE.COMING_SOON);
     } finally { setAllMissionsOpen(false); }
     assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
 });
@@ -148,6 +153,13 @@ test('missions open in order, and a battle opens once the one before it is done'
     assert.equal(missionState(unlocked, 2, 0, throughSix), STATE.AVAILABLE);
     assert.equal(missionState(unlocked, 2, 1, throughSix), STATE.LOCKED);
     assert.equal(currentBattleIndex(unlocked, throughSix), 2);
+    // its missions not flown by hand yet stay shut even then, until ALL MISSIONS OPEN
+    const throughTwo = [...throughSix, 'missionRespondSOS', 'missionInterceptAttack'];
+    [2, 3, 4].forEach(mission => assert.equal(missionState(unlocked, 2, mission, throughTwo), STATE.COMING_SOON));
+    setAllMissionsOpen(true);
+    try {
+        [2, 3, 4].forEach(mission => assert.equal(missionState(battles, 2, mission, []), STATE.AVAILABLE));
+    } finally { setAllMissionsOpen(false); }
 });
 
 test('each pilot keeps the missions they have completed, once each', () => {
