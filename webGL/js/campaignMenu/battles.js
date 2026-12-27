@@ -231,7 +231,8 @@ const battles = [
     },
     {
         id: 'B2', title: 'THE SEPAN CIVIL WAR', place: 'SEPAN SYSTEM',
-        // COMING SOON for now, whatever the pilot has flown: ALL MISSIONS OPEN (Settings → DEVELOPER) opens it
+        // COMING SOON for now, whatever the pilot has flown: ALL MISSIONS OPEN (Settings → DEVELOPER) opens it.
+        // Missions 3 to 5 have `comingSoon` of their own too, until they have been flown by hand
         devOnly: true,
         summary: 'End a prolonged civil war.',
         system: { color: 0xffaa55 },
@@ -274,7 +275,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR', key: 'missionRescueRefugees',
+            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR', key: 'missionRescueRefugees', comingSoon: true,
                 setting: {   // the stolen patrol craft Glas making for the Protector, Y-wings after it
                     ships: [
                         { model: 'VSD', at: [-30, -10, -60], heading: -15 },
@@ -291,7 +292,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT', key: 'missionCaptureEnemies',
+            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT', key: 'missionCaptureEnemies', comingSoon: true,
                 setting: {   // the rendezvous off Sepan 8: both sides' frigates, the leaders' shuttles between
                     ships: [
                         { model: 'FRIGATE', at: [-35, -5, -110], heading: 35 },
@@ -309,7 +310,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Guard Resupply', craft: 'TIE FIGHTER', key: 'missionGuardResupply',
+            { title: 'Guard Resupply', craft: 'TIE FIGHTER', key: 'missionGuardResupply', comingSoon: true,
                 setting: {   // the escort carrier Tropsobor bringing TIE Advanced to the Protector, the Dimok coming
                     ships: [
                         { model: 'VSD', at: [-30, -10, -60], heading: -15 },

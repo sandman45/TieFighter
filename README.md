@@ -83,7 +83,7 @@ The prologue (flight training at Skystrike Academy) and the original's 13
 battles, each from the original's own mission files: Battle 1, *The Aftermath
 of Hoth*, is built; Battle 2, *The Sepan Civil War*, has all five of
 its missions (*Respond to S.O.S.*, *Intercept Attack*, *Rescue War Refugees*,
-*Capture Enemies* and *Guard Resupply*; the battle shows as COMING SOON for now, and Settings → DEVELOPER → ALL MISSIONS OPEN plays it), where two Sepan peoples,
+*Capture Enemies* and *Guard Resupply*; the battle shows as COMING SOON for now, and Settings → DEVELOPER → ALL MISSIONS OPEN plays it; the last three are held back on their own as well until they have been flown by hand), where two Sepan peoples,
 the Dimok (blue) and the Ripoblus (amber), fight each other as well as you, and
 a side at peace with you can turn on you mid-mission. The missions after Red
 Alert are laid out at about twice the original's distances, as craft here fly
