@@ -23,6 +23,11 @@ const STAGGER = 0.35;   // seconds between the ships of one trigger
 // none there it jumps in after all.
 // (the hangar, LAUNCH_DROP below the hull's box, is where they dock again: ai/dockHome.js)
 const LAUNCH_GAP = 14;   // between craft launched together
+// No craft comes out on top of another: one whose place is taken (by a craft
+// in the battle, or one still coming out of hyperspace there) moves along,
+// one side then the other, to the first free one
+const CLEAR = 4;          // between the hulls
+const PLACES = 24;        // tried before giving up and coming out as it was
 
 export default ({ ships, configs, triggers, hyperspace, scene }) => {
     const waiting = [];
@@ -34,6 +39,26 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
         ship.arrived = false;
         waiting.push({ ship, config });
     });
+
+    // places promised to ships still in hyperspace: { ship, point, reach }
+    let coming = [];
+    const inTheBattle = ship => ship.designation && ship.hull > 0 && ship.arrived !== false && !ship.jumping && !ship.observer;
+    const reachOf = ship => boxOf(ship).getSize(new THREE.Vector3()).length() / 2;
+
+    function clearPlace(ship, point, sideways, mother) {
+        const reach = reachOf(ship);
+        coming = coming.filter(entry => entry.ship.jumping);
+        const others = scene ? scene.children.filter(other => other !== ship && other !== mother && inTheBattle(other)) : [];
+        const boxes = others.map(other => boxOf(other).expandByScalar(CLEAR + reach));
+        const taken = at => boxes.some(box => box.containsPoint(at))
+            || coming.some(entry => entry.ship !== ship && entry.point.distanceTo(at) < entry.reach + reach + CLEAR);
+        const step = Math.max(LAUNCH_GAP, 2 * reach + CLEAR);
+        for (let i = 0; i <= PLACES; i++) {
+            const at = point.clone().addScaledVector(sideways, (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
+            if (!taken(at)) return at;
+        }
+        return point;
+    }
 
     function pointOf(toward, ship) {
         if (Array.isArray(toward)) return new THREE.Vector3(...toward);
@@ -80,7 +105,9 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
             const sideways = new THREE.Vector3(1, 0, 0).applyQuaternion(mother.quaternion).setY(0).normalize();
             ship.position.copy(centre).setY(box.min.y - LAUNCH_DROP)
                 .addScaledVector(sideways, side * Math.ceil(index / 2) * LAUNCH_GAP);
-            faceToward(ship, pointOf(config.arrival.toward, ship));
+            ship.position.copy(clearPlace(ship, ship.position, sideways, mother));
+            // (level: up or down only once out from under the hull)
+            faceToward(ship, pointOf(config.arrival.toward, ship).setY(ship.position.y));
             ship.visible = true;
             ship.arrived = true;
             ship.launchedFrom = mother.designation;
@@ -94,6 +121,8 @@ export default ({ ships, configs, triggers, hyperspace, scene }) => {
             return;
         }
         faceToward(ship, pointOf(config.arrival.toward, ship));
+        ship.position.copy(clearPlace(ship, ship.position, new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion)));
+        coming.push({ ship, point: ship.position.clone(), reach: reachOf(ship) });
         // fighters keep flying when they come out; big ships brake to their cruise
         const speed = perSecond((config.speed || 0) * (config.arrival.throttle === undefined ? 1 : config.arrival.throttle));
         hyperspace.arrive(ship, { speed, delay: index * STAGGER }, () => {

@@ -274,7 +274,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR',
+            { title: 'Rescue War Refugees', craft: 'TIE INTERCEPTOR', key: 'missionRescueRefugees',
                 setting: {   // the stolen patrol craft Glas making for the Protector, Y-wings after it
                     ships: [
                         { model: 'VSD', at: [-30, -10, -60], heading: -15 },
@@ -291,7 +291,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT',
+            { title: 'Capture Enemies', craft: 'ASSAULT GUNBOAT', key: 'missionCaptureEnemies',
                 setting: {   // the rendezvous off Sepan 8: both sides' frigates, the leaders' shuttles between
                     ships: [
                         { model: 'FRIGATE', at: [-35, -5, -110], heading: 35 },
@@ -309,7 +309,7 @@ const battles = [
                         ] },
                     ],
                 } },
-            { title: 'Guard Resupply', craft: 'TIE FIGHTER',
+            { title: 'Guard Resupply', craft: 'TIE FIGHTER', key: 'missionGuardResupply',
                 setting: {   // the escort carrier Tropsobor bringing TIE Advanced to the Protector, the Dimok coming
                     ships: [
                         { model: 'VSD', at: [-30, -10, -60], heading: -15 },

@@ -156,10 +156,12 @@ test('Battle 1 is briefed as the original has it: a flight officer, and the Secr
         assert.equal(officer.name, 'FLIGHT OFFICER', key);
         assert.equal(agent ? agent.name : null, secret ? 'SECRET ORDER' : null, key);
     }
-    // Battle 2 keeps its admiral, whom the agent has doubts about
-    for (const key of ['missionRespondSOS', 'missionInterceptAttack']) {
-        assert.equal(campaign[key].briefing.officer.name, 'ADM. HARKOV', key);
-        assert.equal(campaign[key].briefing.agent.name, 'SECRET ORDER', key);
+    // Battle 2 keeps its admiral, whom the agent has doubts about (and has no orders in Mission 3)
+    const harkovs = { missionRespondSOS: true, missionInterceptAttack: true, missionRescueRefugees: false, missionCaptureEnemies: true, missionGuardResupply: true };
+    for (const [key, secret] of Object.entries(harkovs)) {
+        const { officer, agent } = campaign[key].briefing;
+        assert.equal(officer.name, 'ADM. HARKOV', key);
+        assert.equal(agent ? agent.name : null, secret ? 'SECRET ORDER' : null, key);
     }
 });
 

@@ -1,20 +1,19 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { boltStrike, CANNON_OFFSET } from './boltHit.js';
 import { boxOf } from "../../utils/shipBox.js";
+import { BOLT_COLOURS, boltGeometry, boltMaterial } from "../../utils/laserBolt.js";
 
 // Laser bolts in flight, for every ship in the scene. A bolt that misses flies
 // on to the edge of the map, so a dogfight has dozens in the air at once: keep
 // the work done per bolt small, and do per-ship work once, not once per bolt.
 
-const LASER_TYPES = {
-    IMPERIAL: "green",
-    REBELLION: "red",
-    // ion cannons (an Assault Gunboat disabling a craft): systems, not hull
-    ION: 0x4fb8ff,
-};
 // the Rebels' sound for anyone but the Empire, an ion cannon or a neutral
 const rebelBuilt = type => !['IMPERIAL', 'ION', 'NEUTRAL'].includes(type);
-const BOLT_DRAWN_RADIUS = 0.2;
+// Drawn as a streak along its path, only for the look: what it strikes is
+// worked out from its middle (boltHit.js), over this same length
+const BOLT_LENGTH = 4;
+const BOLT_DRAWN_RADIUS = 0.12;
+const LENGTHWISE = new THREE.Vector3(0, 0, 1);
 const TURBOLASER_SCALE = 4;   // a starship's turbolaser bolt, drawn this much bigger
 
 // How far outside a ship's bounding box a bolt is still given the precise test:
@@ -38,13 +37,16 @@ export default (scene, config, collisionManager, audio) => {
 
     let bolts = [];
     // every bolt shares one shape, and one material per color
-    const geometry = new THREE.SphereBufferGeometry(BOLT_DRAWN_RADIUS, 14, 10);
+    const geometry = boltGeometry(BOLT_LENGTH, BOLT_DRAWN_RADIUS);
     const materials = {};
 
     function materialFor(laserType) {
         if(!materials[laserType]) {
             // a battle's own sides (the Dimok, the Ripoblus) fly Rebel-built craft
-            materials[laserType] = new THREE.MeshPhongMaterial({ color: LASER_TYPES[laserType] || LASER_TYPES.REBELLION });
+            materials[laserType] = boltMaterial(BOLT_COLOURS[laserType] || BOLT_COLOURS.REBELLION);
+            // the missions' renderer brightens what it draws (gammaOutput), the
+            // menus' doesn't: without this the colours wash out to pastels
+            materials[laserType].color.convertSRGBToLinear();
         }
         return materials[laserType];
     }
@@ -84,6 +86,7 @@ export default (scene, config, collisionManager, audio) => {
     }
 
     function bolt(mesh, direction, sourceShipMesh, laserType, heavy = false) {
+        mesh.quaternion.setFromUnitVectors(LENGTHWISE, direction);   // along its path
         return {
             mesh,
             direction,

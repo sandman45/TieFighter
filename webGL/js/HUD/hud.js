@@ -116,9 +116,10 @@ let subscribed = false;
 let playerDesignation = null;
 
 // who destroyed a craft, for the log: " BY RED 2", " BY YOU", or a collision
-export function killerText({ killer, crashed } = {}, you = playerDesignation) {
+export function killerText({ killer, crashed, collidedWith } = {}, you = playerDesignation) {
     if(killer) return ` BY ${killer === you ? 'YOU' : String(killer).replace(/_/g, ' ')}`;
-    return crashed ? ' IN A COLLISION' : '';
+    if(!crashed) return '';
+    return ` IN A COLLISION${collidedWith ? ` WITH ${String(collidedWith).replace(/_/g, ' ')}` : ''}`;
 }
 
 export function initHUD(playerConfig) {
@@ -172,10 +173,10 @@ export function initHUD(playerConfig) {
 
     // the player flies for the Empire: whoever is at war with it is the enemy
     // (sides.js), anyone else neutral
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction, killer, crashed } = {}) => {
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ userId, designation, name, faction, killer, crashed, collidedWith } = {}) => {
         const label = String(designation || name || userId || 'UNKNOWN CONTACT').replace(/_/g, ' ');
         const side = { friendly: 'FRIENDLY', hostile: 'ENEMY', neutral: 'NEUTRAL' }[standing(faction)];
-        logMessage(`${side} SHIP DESTROYED — ${label}${killerText({ killer, crashed })}`);
+        logMessage(`${side} SHIP DESTROYED — ${label}${killerText({ killer, crashed, collidedWith })}`);
     });
 
     // a fighter of ours home aboard its carrier (ai/dockHome.js; an enemy's
@@ -197,9 +198,9 @@ export function initHUD(playerConfig) {
 
     // hostile / friendly / neutral, and a battle's own sides in their CMD colour
     function sideClass(nameEl, faction) {
-        nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
+        nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus', 'side-refugees');
         nameEl.classList.add(standing(faction));
-        if(faction === 'DIMOK' || faction === 'RIPOBLUS') nameEl.classList.add(`side-${faction.toLowerCase()}`);
+        if(['DIMOK', 'RIPOBLUS', 'REFUGEES'].includes(faction)) nameEl.classList.add(`side-${faction.toLowerCase()}`);
     }
 
     // userId is now destructured from the event payload
@@ -213,7 +214,7 @@ export function initHUD(playerConfig) {
             if(label && identified) {
                 applyIdentification(nameEl, faction, cargo);
             } else {
-                nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus');
+                nameEl.classList.remove('hostile', 'friendly', 'neutral', 'side-dimok', 'side-ripoblus', 'side-refugees');
                 const cargoEl = document.getElementById('target-cargo-readout');
                 if(cargoEl) cargoEl.textContent = label ? 'UNKNOWN' : '--';
             }

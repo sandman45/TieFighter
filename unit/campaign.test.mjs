@@ -43,7 +43,7 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
     // SceneManager knows a mission by "mission" in its key
     const keys = battles.flatMap(battle => battle.missions.filter(mission => mission.key && !mission.comingSoon).map(mission => mission.key));
     assert.deepEqual(keys, [...ACADEMY, 'missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser',
-        'missionDestroyLulsla', 'missionRespondSOS', 'missionInterceptAttack']);
+        'missionDestroyLulsla', 'missionRespondSOS', 'missionInterceptAttack', 'missionRescueRefugees', 'missionCaptureEnemies', 'missionGuardResupply']);
     // Counter-Attack is built but COMING SOON in the menu until it has been flown
     assert.equal(campaign.missionCounterAttack.active, true);
     keys.forEach(key => assert.equal(campaign[key] && campaign[key].active, true, key));
@@ -58,13 +58,14 @@ test('the campaign is the academy prologue, then the original\'s 13 battles, in 
 
 test("the DEVELOPER panel's ALL MISSIONS OPEN opens every battle and built mission, the coming-soon ones too; off, the rules are back", () => {
     const b2 = battles.findIndex(battle => battle.id === 'B2');
-    const unbuilt = battles[b2].missions.findIndex(m => !m.key);
+    const unbuilt = battles.findIndex(battle => battle.missions.some(m => !m.key));
+    const row = battles[unbuilt].missions.findIndex(m => !m.key);
     assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
     setAllMissionsOpen(true);
     try {
         assert.equal(battleState(battles, b2, []), STATE.AVAILABLE);
         assert.equal(missionState(battles, b2, 1, []), STATE.AVAILABLE);
-        assert.equal(missionState(battles, b2, unbuilt, []), STATE.COMING_SOON);
+        assert.equal(missionState(battles, unbuilt, row, []), STATE.COMING_SOON);
     } finally { setAllMissionsOpen(false); }
     assert.equal(battleState(battles, b2, []), STATE.COMING_SOON);
 });

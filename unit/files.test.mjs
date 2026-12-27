@@ -61,17 +61,19 @@ for (const [key, mission] of active) {
 
     test(`${key}: objectives and scripts name ships that are in the mission`, () => {
         const { destroyDesignations = [], protectDesignations = [], inspectDesignations = [], escortDesignations = [],
-            arriveDesignations = [], dockDesignation, secondary = [], bonus = [], noEscape = [], fallbackDock, keep = [] } = mission.objectives;
+            arriveDesignations = [], dockDesignation, secondary = [], bonus = [], noEscape = [], fallbackDock, keep = [], boarding = [], complete = [] } = mission.objectives;
         const goalNames = [...secondary, ...bonus].flatMap(goal =>
-            ['destroy', 'inspect', 'survive', 'killedByPlayer', 'captured'].flatMap(kind => goal[kind] || []));
+            ['destroy', 'inspect', 'survive', 'killedByPlayer', 'captured', 'aboard'].flatMap(kind => goal[kind] || []));
         const named = [mission.player.designation, dockDesignation, ...destroyDesignations, ...protectDesignations,
             ...inspectDesignations, ...escortDesignations, ...arriveDesignations, ...goalNames, ...noEscape,
-            fallbackDock && fallbackDock.designation, ...keep.flatMap(group => group.designations),
+            fallbackDock && fallbackDock.designation, ...[...keep, ...complete].flatMap(group => group.designations),
+            ...boarding.flatMap(({ by, target }) => [by, target]),
             ...(mission.messages || []).flatMap(message => namedIn(message.when)),
             ...(mission.truces || []).flatMap(truce => namedIn(truce.until)),
             ...ships.flatMap(ship => [ship.homeDesignation, ship.dockTarget, ship.spawnTrigger, ship.escortTarget,
                 ship.disableTarget, ship.board && ship.board.target, ship.rearm && ship.rearm.target,
-                ship.arrival && ship.arrival.near && ship.arrival.near.target, ship.wingman && ship.wingman.leader,
+                ship.arrival && ship.arrival.near && ship.arrival.near.target, ship.wingman && ship.wingman.leader, ship.dockAt, ship.arrival && ship.arrival.from,
+                ship.escort && ship.escort.target, ship.escort && ship.escort.holdOff && ship.escort.holdOff.from,
                 ...[].concat(ship.attackTarget || []),
                 ...(ship.arrival ? namedIn(ship.arrival.when) : []), ...namedIn(ship.withdraw), ...(ship.hunt || []),
                 ...(ship.arrival && typeof ship.arrival.toward === 'string' ? [ship.arrival.toward] : []),

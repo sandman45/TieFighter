@@ -9,10 +9,13 @@ export default {
     SHUTTLE_LEFT_TRANSPORT: "SHUTTLE_LEFT_TRANSPORT",  // boarding done, the shuttle sets off for home
     SHUTTLE_BOARDING: "SHUTTLE_BOARDING",  // the shuttle has docked with the transport it boards
     SHIP_DESTROYED: "SHIP_DESTROYED",  // add
+    PLAYER_STRANDED: "PLAYER_STRANDED",  // the dock ship is lost, so the player can't get home: { designation, dock, dockName }
     SHIP_SPINNING: "SHIP_SPINNING",    // the destroyed player ship spins for `seconds` before it explodes
     SHIP_DEPARTED: "SHIP_DEPARTED",    // an enemy jumped to hyperspace (retreated): it leaves the mission
     SHIP_ARRIVED: "SHIP_ARRIVED",    // a ship came out of hyperspace into the battle (MissionArrivals)
     SHIP_DISABLED: "SHIP_DISABLED",  // ion cannons knocked out a ship's systems: it is dead in space
+    SHIP_BOARDED: "SHIP_BOARDED",  // a craft has done what it came alongside another for (CraftFSM board): { designation, target }
+    SHIP_REPAIRED: "SHIP_REPAIRED",  // a disabled craft has its systems back (CraftFSM board.repair): { designation, by }
     SHIP_CAPTURED: "SHIP_CAPTURED",  // boarded and taken by the other side
     SHIP_REACHED: "SHIP_REACHED",  // a craft came to a named point of its route, or its route's end: { designation, nav? }
     SHIP_DROPPED_OFF: "SHIP_DROPPED_OFF",  // a craft dropped what it carries (CraftFSM dropOff: mines): { designation }

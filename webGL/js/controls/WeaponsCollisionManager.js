@@ -53,7 +53,7 @@ export default (weapons, userId, scene, sceneConstants) => {
                         ? collisionCheck.damage
                         : hitDamage(collisionCheck.shooterName, obj.mesh.name, collisionCheck.weapon);
                     triggerEvent(sceneObjects, obj, eventType.EXPLOSION, hitPosition, damage,
-                        { warhead: collisionCheck.name === 'Warhead-hit', shooterId: collisionCheck.shooterId, ion: !!collisionCheck.ion });
+                        { warhead: collisionCheck.name === 'Warhead-hit', shooterId: collisionCheck.shooterId, ion: !!collisionCheck.ion, weapon: collisionCheck.weapon || 'LASER' });
                 }
             });
         }
@@ -92,7 +92,7 @@ export default (weapons, userId, scene, sceneConstants) => {
         });
     }
 
-    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, { warhead = false, crashed = false, shooterId, ion = false } = {}) {
+    function triggerEvent(sceneObjects, obj, event, hitPosition, damage, { warhead = false, crashed = false, shooterId, ion = false, weapon, collidedWith } = {}) {
         for(let i=0; i<sceneObjects.length; i++){
             if(event === eventType.EXPLOSION && sceneObjects[i].name === event){
                 const isPlayer = obj.mesh.userId === userId;
@@ -139,7 +139,9 @@ export default (weapons, userId, scene, sceneConstants) => {
                         designation: obj.mesh.designation,
                         name: obj.mesh.name,
                         faction: obj.mesh.faction,
-                        ...(crashed ? { crashed } : {}),
+                        ...(crashed ? { crashed, ...(collidedWith ? { collidedWith } : {}) } : {}),
+                        // LASER, TURBOLASER or a warhead's type (none for a ram)
+                        ...(weapon ? { weapon } : {}),
                         // who did it (a userId), when it was a shot or a ram
                         ...(shooterId ? { killedBy: shooterId, killer: (shooter && shooter.designation) || shooterId } : {}),
                     });

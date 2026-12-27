@@ -3,9 +3,10 @@
 // Ripoblus, IFF 2 and 3, "coded blue in the CMD" and yellow). Any two
 // different sides fight, unless one is NEUTRAL or the mission has them at
 // peace: a truce (`setTruces`), which a trigger may end (MissionTruces), as
-// the Ripoblus turn on us once their freighter Asbo is boarded.
+// the Ripoblus turn on us once their freighter Asbo is boarded. The Refugees
+// (Battle 2 Mission 3's IFF 6) are the scientists fleeing that war.
 
-export const SIDES = ['IMPERIAL', 'REBELLION', 'DIMOK', 'RIPOBLUS', 'NEUTRAL'];
+export const SIDES = ['IMPERIAL', 'REBELLION', 'DIMOK', 'RIPOBLUS', 'REFUGEES', 'NEUTRAL'];
 
 // each side's colour on the HUD and the briefing (the CMD's)
 export const SIDE_COLOURS = {
@@ -13,6 +14,7 @@ export const SIDE_COLOURS = {
     REBELLION: '#ff3333',
     DIMOK: '#3fa9ff',
     RIPOBLUS: '#ffb020',
+    REFUGEES: '#c58bff',
     NEUTRAL: '#ffdd33',
 };
 

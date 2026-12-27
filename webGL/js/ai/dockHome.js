@@ -2,6 +2,7 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { boxOf } from "../utils/shipBox.js";
+import { hostile } from "../data/sides.js";
 
 // Fighters going home to their mothership, as the original's TIEs do (they
 // have no hyperdrive: the go-home order flies them back to the ship they
@@ -14,17 +15,23 @@ import { boxOf } from "../utils/shipBox.js";
 
 export const MOTHERSHIPS = ['ISD', 'VSD', 'FRIGATE', 'ESCORT_CARRIER'];
 export const LAUNCH_DROP = 18;   // the hangar: this far below the hull's box
+const APPROACH = 130;             // from further off than this it comes in lower,
+const APPROACH_DROP = 45;         // to pass under the hull, not through its side
 const DOCKED_RANGE = 12;          // this near the hangar point: aboard
 
 const inBattle = ship => !!ship && ship.hull > 0 && ship.arrived !== false && !ship.jumping && ship.visible !== false;
 
-// the carrier it goes home to, or null
+// the carrier it goes home to, or null. A named dockAt may be of another side,
+// if not at war with this one's (Capture Enemies: each side's leaders are on
+// their way to the other's frigate; the refugees' shuttles, to the Protector)
+const takesIn = (other, ship) => inBattle(other) && !hostile(ship.faction, other.faction);
 export function carrierFor(scene, ship, config = {}) {
     const ours = other => other !== ship && other.faction === ship.faction && inBattle(other);
-    for (const designation of [config.dockAt, ship.launchedFrom]) {
-        const named = designation && scene.children.find(other => other.designation === designation);
-        if (named && ours(named)) return named;
-    }
+    const named = designation => (designation && scene.children.find(other => other.designation === designation)) || null;
+    const chosen = named(config.dockAt);
+    if (chosen && takesIn(chosen, ship)) return chosen;
+    const launcher = named(ship.launchedFrom);
+    if (launcher && ours(launcher)) return launcher;
     let nearest = null;
     scene.children.filter(other => ours(other) && MOTHERSHIPS.includes(other.name)).forEach(other => {
         if (!nearest || other.position.distanceTo(ship.position) < nearest.position.distanceTo(ship.position)) nearest = other;
@@ -33,9 +40,12 @@ export function carrierFor(scene, ship, config = {}) {
 }
 
 // where a craft goes aboard: under the middle of its hull
-export function hangarOf(carrier) {
+// (config.dockSlot: this far to one side of that, so a flight coming aboard
+// together flies side by side, not all to one point)
+export function hangarOf(carrier, slot = 0) {
     const box = boxOf(carrier);
-    return box.getCenter(new THREE.Vector3()).setY(box.min.y - LAUNCH_DROP);
+    const point = box.getCenter(new THREE.Vector3()).setY(box.min.y - LAUNCH_DROP);
+    return slot ? point.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(carrier.quaternion), slot) : point;
 }
 
 // fly(point, throttle): the pilot's own step of flight. update() flies one
@@ -48,10 +58,11 @@ export function createDockHome({ scene, ship, config = {}, fly }) {
         carrier: () => carrier,
         update() {
             if (home.docked) return true;
-            if (!inBattle(carrier) || carrier.faction !== ship.faction) carrier = carrierFor(scene, ship, config);
+            if (!inBattle(carrier) || !takesIn(carrier, ship)) carrier = carrierFor(scene, ship, config);
             if (!carrier) return false;
-            const hangar = hangarOf(carrier);
+            const hangar = hangarOf(carrier, config.dockSlot);
             const range = ship.position.distanceTo(hangar);
+            if (Math.hypot(ship.position.x - hangar.x, ship.position.z - hangar.z) > APPROACH) hangar.y -= APPROACH_DROP;
             // slowing as it comes in, as the shuttle does on its approach
             fly(hangar, range < 60 ? 0.3 : range < 200 ? 0.6 : 1);
             if (range < DOCKED_RANGE) {

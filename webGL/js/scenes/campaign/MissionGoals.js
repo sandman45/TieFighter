@@ -8,6 +8,8 @@
 //   destroy: [designations]         all destroyed (by anyone)
 //   inspect: [designations]         all identified
 //   captured: [designations]        all boarded and taken (SHIP_CAPTURED)
+//   aboard: [designations]          all safely away: docked with their
+//                                   mothership, or gone by hyperspace
 //   disable: [designations]         all disabled (SHIP_DISABLED; a craft
 //                                   captured since counts)
 //   survive: [designations]         none destroyed
@@ -35,7 +37,7 @@ export function goalStatus() {
 }
 
 const all = (list, set) => (list || []).every(name => set.has(name));
-const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured', 'disable'];   // can't come undone once met
+const SETTLED = ['destroy', 'inspect', 'killedByPlayer', 'captured', 'aboard', 'disable'];   // can't come undone once met
 
 export default ({ config = {}, playerUserId }) => {
     const runId = ++latestRunId;
@@ -47,6 +49,7 @@ export default ({ config = {}, playerUserId }) => {
     const identified = new Set();
     const captured = new Set();
     const disabled = new Set();
+    const away = new Set();
     const playerKills = new Set();
     const stats = { laserShots: 0, laserHits: 0, warheadsFired: 0, warheadsHit: 0 };
     let damaged = false;
@@ -61,6 +64,7 @@ export default ({ config = {}, playerUserId }) => {
         if (!all(goal.destroy, destroyed)) return false;
         if (!all(goal.inspect, identified)) return false;
         if (!all(goal.captured, captured)) return false;
+        if (!all(goal.aboard, away)) return false;
         if (!(goal.disable || []).every(name => disabled.has(name) || captured.has(name))) return false;
         if (!all(goal.killedByPlayer, playerKills)) return false;
         if ((goal.survive || []).some(name => destroyed.has(name))) return false;
@@ -101,6 +105,11 @@ export default ({ config = {}, playerUserId }) => {
         if (killedBy && killedBy === playerUserId) playerKills.add(designation);
         report(true);
     });
+    EventBus.subscribe(events.SHIP_DEPARTED, ({ designation } = {}) => {
+        if (!mine() || !designation) return;
+        away.add(designation);
+        report(true);
+    });
     EventBus.subscribe(events.TARGET_IDENTIFIED, ({ designation } = {}) => {
         if (!mine() || !designation) return;
         identified.add(designation);
@@ -132,6 +141,7 @@ export default ({ config = {}, playerUserId }) => {
         if((goal.killedByPlayer || []).some(name => gone(name) && !playerKills.has(name))) return 'failed';
         if((goal.inspect || []).some(name => gone(name) && !identified.has(name))) return 'failed';
         if((goal.captured || []).some(name => gone(name) && !captured.has(name))) return 'failed';
+        if((goal.aboard || []).some(name => gone(name) && !away.has(name))) return 'failed';
         if((goal.disable || []).some(name => gone(name) && !disabled.has(name) && !captured.has(name))) return 'failed';
         if(goal.within !== undefined && (metAfter === null ? elapsed > goal.within : metAfter > goal.within)) return 'failed';
         if(!isMet(goal)) return 'open';

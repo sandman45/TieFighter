@@ -125,8 +125,8 @@ export default ({ scene, player, controls, weaponsCollision, audio }) => {
         };
         logMessage(`COLLISION WITH ${other.name.replace(/_/g, ' ')}`);
         if (toOther === 0 && toPlayer === 0 && audio) audio.playSound('HIT', null);
-        hit(other, toOther, { shooterId: player.userId });   // a ship rammed to death is the player's doing
-        hit(player, toPlayer);
+        hit(other, toOther, { shooterId: player.userId, collidedWith: player.designation });   // a ship rammed to death is the player's doing
+        hit(player, toPlayer, { collidedWith: other.designation });
         if (!capital && impact > 0) grace = GRACE_FRAMES;
         if (player.hull <= 0) return;
 

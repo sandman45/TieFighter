@@ -19,9 +19,10 @@ export const isEnemy = (side, other) => !!other && hostile(side, other.faction);
 
 // A ship worth a fighter's guns: in the battle, intact, and a fighter (not a
 // shuttle, which may be carrying people someone wants alive, nor a disabled
-// craft waiting to be boarded).
+// craft waiting to be boarded, a mine or a nav buoy).
+const NO_DOGFIGHT = ['SHUTTLE', 'CIVILIAN_SHUTTLE', 'MINE', 'NAV_BUOY'];
 export const fighterInFight = ship => !!ship && ship.hull > 0 && ship.visible !== false && ship.arrived !== false
-    && !ship.jumping && !ship.disabled && ship.name !== 'SHUTTLE' && ship.name !== 'MINE';
+    && !ship.jumping && !ship.disabled && !NO_DOGFIGHT.includes(ship.name);
 
 // A ship this many times the fighter's size is tested against its hull, not
 // its box: a Star Destroyer's box is mostly empty space around a wedge

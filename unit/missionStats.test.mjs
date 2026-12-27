@@ -78,3 +78,13 @@ test('a captured or docked craft is counted so, and one destroyed later stays de
     assert.equal(by('RED_2').fate, 'destroyed');
     assert.equal(summary.enemy.captured, 1);
 });
+
+test('the player\'s own fate says what with, what they hit, or that they were stranded', () => {
+    const fate = post => { const { stats } = battle(); post(); return fateText({ ...stats.summary().player, youAre: 'ALPHA_1' }); };
+    const lost = fields => () => bus.post('SHIP_DESTROYED', { designation: 'ALPHA_1', faction: 'IMPERIAL', ...fields });
+    const strand = () => bus.post('PLAYER_STRANDED', { designation: 'ALPHA_1', dock: 'FOGGER', dockName: 'FRG FOGGER' });
+    assert.equal(fate(lost({ killedBy: 'RED_1', killer: 'RED_1', weapon: 'TORPEDO' })), 'DESTROYED BY RED 1 (PROTON TORPEDO)');
+    assert.equal(fate(lost({ crashed: true, collidedWith: 'PROTECTOR' })), 'DESTROYED IN A COLLISION WITH PROTECTOR');
+    assert.equal(fate(strand), 'STRANDED: FOGGER LOST');
+    assert.equal(fate(() => { strand(); lost({ killedBy: 'RED_1', killer: 'RED_1', weapon: 'LASER' })(); }), 'DESTROYED BY RED 1 (LASER)');
+});

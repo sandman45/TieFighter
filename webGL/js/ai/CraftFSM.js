@@ -7,6 +7,7 @@ import { hasHyperdrive } from "../data/shipStats.js";
 import { boxOf } from "../utils/shipBox.js";
 import { createTurrets } from "./turrets.js";
 import { routePoint, reachOf, isNamed } from "./routePoints.js";
+import { createDockHome } from "./dockHome.js";
 
 // Craft that fly a plan rather than fight: the original's orders for
 // shuttles, transports and capital ships (fly to waypoints, wait, board,
@@ -27,6 +28,19 @@ import { routePoint, reachOf, isNamed } from "./routePoints.js";
 //           order 31): the captured craft gets its systems back and goes
 //           home, so it is no longer disabled and is set `goHome`; a
 //           captured craft flying this FSM jumps out GO_HOME_DELAY later.
+//           capture: false takes what it carries and leaves it dead in space
+//           (the original's order 13, board to take cargo: Capture Enemies'
+//           Omegas, for the leaders aboard the shuttles). transfer: true
+//           goes alongside a craft of its own friends, disabled or not, to
+//           hand over what it carries (order 12: the Glas and her refugees).
+//           repair: true gives a disabled craft its systems back, and stands
+//           by it for the next time. Done, each posts SHIP_BOARDED.
+//           oneAtATime: only one of its side goes in; the rest wait at
+//           their standoff for their turn (Rescue War Refugees' shuttles)
+//   escort: { target, offset: [x, y, z], holdOff: { from, range } }
+//           keeps station on `target`, `offset` from it in its own frame
+//           (+Z astern), and stops short of the craft `from` by `range`
+//           until sent home (the Nazaar shuttles with the Glas)
 //   route:  [[x, y, z], ...] waypoints, flown at `throttle` (default 1) of
 //           top speed, turning at `turnRate` radians a step. A point may be
 //           a craft's designation (a nav buoy): flown to wherever it is, and
@@ -38,8 +52,10 @@ import { routePoint, reachOf, isNamed } from "./routePoints.js";
 //           (SHIP_DROPPED_OFF; the original's order 18 and condition 19:
 //           Mission 5's transports laying mines by the Lulsla)
 //   wait:   seconds to sit at the last waypoint
-//   then:   'depart' (hyperspace out), 'loop' (fly the route again) or
-//           'hold' (stay put; the default)
+//   then:   'depart' (hyperspace out), 'dock' (into the hangar of `dockAt`:
+//           ai/dockHome.js), 'loop' (fly the route again) or 'hold' (stay
+//           put; the default). One with `dockAt` docks there when sent home
+//           (withdraw), too, rather than jumping
 //   turrets: a battery or a list of them (ai/turrets.js): fire at the
 //           nearest enemy in range. A craft with turrets and no route holds
 //           where it is and fires.
@@ -57,6 +73,9 @@ const GO_HOME_DELAY = 3;
 // a craft being rearmed counts as holding still below this speed a step (the
 // player's docking speed is DockingManager's 0.15)
 const REARM_STILL = 0.15;
+// one launched from a mothership flies straight on this long, out from under
+// her hull, before it turns to its orders
+const CLEAR_HANGAR = 4;
 
 const centreOf = mesh => boxOf(mesh).getCenter(new THREE.Vector3());
 const radiusOf = mesh => boxOf(mesh).getBoundingSphere(new THREE.Sphere()).radius;
@@ -71,6 +90,8 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     const turrets = createTurrets({ scene, modelGroup, config, laser });
     const board = config.board ? { seconds: 12, capture: true, ...config.board } : null;
     const rearm = config.rearm ? { seconds: 10, ...config.rearm } : null;
+    const escort = config.escort || null;
+    const dockHome = config.dockAt ? createDockHome({ scene, ship: modelGroup, config, fly: (point, share) => flyToward(point, throttle * share) }) : null;
     // which side it comes alongside: board.side (-1 the target's left, 1 its
     // right), else odd-numbered craft of a flight left and even ones right
     const flightNumber = Number(((modelGroup.designation || '').match(/_(\d+)$/) || [])[1]) || 1;
@@ -91,13 +112,14 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         return berth;
     }
     let leg = 0;
+    let launchedFor = 0;
     let waited = 0;
     let boarded = 0;
     let rearmed = 0;
     const rearmLast = new THREE.Vector3();
     let rearmSeen = false;
 
-    const afterStart = () => (rearm ? 'rearm' : board ? 'board' : (route.length ? 'route' : 'hold'));
+    const afterStart = () => (rearm ? 'rearm' : board ? 'board' : escort ? 'escort' : (route.length ? 'route' : 'hold'));
     const machine = { state: config.waitFirst ? 'waitFirst' : afterStart(), update };
 
     const shipNamed = designation => scene.children.find(child => child.designation === designation);
@@ -131,6 +153,7 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
             waited += stepSeconds();
             return;
         }
+        if(config.then === 'dock' && dockHome) { next('docking'); return; }
         if(config.then === 'loop' && route.length) { leg = 0; next('route'); return; }
         // (no hyperdrive once ion fire has got through: it waits, dead slow)
         if(config.then === 'depart' && !systemsHit()) { depart(); return; }
@@ -150,7 +173,14 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     function boarding() {
         const target = shipNamed(board.target);
         if(!target || !(target.hull > 0) || target.captured) { next(route.length ? 'route' : 'afterRoute'); return; }
-        if(!target.disabled) {
+        // (another of its side already going in: wait, as before it was disabled)
+        const taken = board.oneAtATime && scene.children.some(other => other !== modelGroup && other.boardingTarget === board.target
+            && other.faction === modelGroup.faction && other.hull > 0 && other.arrived !== false && !other.jumping);
+        modelGroup.boardingTarget = target.disabled && !taken ? board.target : null;
+        if((!target.disabled && !board.transfer) || taken) {
+            // (one that repairs has nothing more to do here once its charge has done its own errand)
+            if(board.repair && target.boardingDone) { next(route.length ? 'route' : 'afterRoute'); return; }
+            boarded = 0;   // (and if it was repaired meanwhile, the boarding starts again)
             // not yet dead in space: keep station a way off, or (board.standoff)
             // close to that range of it, for its ion batteries to disable it
             // (the original's disable order, 11, before board to capture)
@@ -166,7 +196,9 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         }
         // a berth on its own side of the target, so two boarding the same
         // craft (Epsilon's transports) don't end up in each other
-        const reach = radiusOf(target) * 0.6 + radiusOf(modelGroup) * 0.6 + BOARD_GAP;
+        // (clear of it by the boarder's whole length, as it comes up nose first,
+        // then turned to lie alongside)
+        const reach = radiusOf(target) * 0.6 + radiusOf(modelGroup) + BOARD_GAP;
         const berth = berthBeside(target, reach);
         const range = modelGroup.position.distanceTo(berth);
         if(range > BERTH_RANGE) {
@@ -175,9 +207,20 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
             boarded = 0;
             return;
         }
+        modelGroup.quaternion.rotateTowards(target.quaternion, turnRate);
         boarded += stepSeconds();
         if(boarded < board.seconds) return;
-        if(board.capture) {
+        if(board.repair) {
+            target.disabled = false;
+            target.ionDamage = 0;
+            boarded = 0;
+            waitFrom = null;
+            EventBus.post(events.SHIP_REPAIRED, { designation: target.designation, by: modelGroup.designation });
+            return;   // and stands by it
+        }
+        modelGroup.boardingDone = true;
+        EventBus.post(events.SHIP_BOARDED, { designation: modelGroup.designation, target: target.designation });
+        if(board.capture && !board.transfer) {
             target.faction = modelGroup.faction;
             target.captured = true;
             // its systems restored, and home it goes, if it can: a craft
@@ -217,6 +260,25 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
         next(route.length ? 'route' : 'afterRoute');
     }
 
+    // in and under the hull of the ship it goes home to; none left: it jumps, if it can
+    function docking() {
+        if(dockHome.docked || dockHome.update()) return;
+        if(hasHyperdrive(modelGroup.name) && !systemsHit()) depart();
+        else next('hold');
+    }
+
+    // beside the craft it escorts, slowing as it comes up to its place
+    const station = new THREE.Vector3();
+    function escorting() {
+        const target = shipNamed(escort.target);
+        if(!target || !(target.hull > 0) || target.arrived === false) { next(route.length ? 'route' : 'afterRoute'); return; }
+        const off = escort.holdOff && shipNamed(escort.holdOff.from);
+        station.set(...(escort.offset || [40, 0, 20])).applyQuaternion(target.quaternion).add(target.position);
+        if(off && boxOf(off).distanceToPoint(modelGroup.position) < escort.holdOff.range) return;
+        const range = modelGroup.position.distanceTo(station);
+        if(range > BERTH_RANGE) flyToward(station, throttle * Math.min(1, range / 60));
+    }
+
     function flyRoute() {
         if(leg >= route.length) { next('afterRoute'); return; }
         const point = routePoint(scene, route[leg], routeAt);
@@ -240,7 +302,12 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
     function update() {
         if(modelGroup.arrived === false || modelGroup.jumping || !(modelGroup.hull > 0)) return;
         turrets.fire();
-        if(modelGroup.goHome && !['jumping', 'departed', 'goingHome'].includes(machine.state)) next('goingHome');
+        if(modelGroup.goHome && !['jumping', 'departed', 'goingHome', 'docking'].includes(machine.state)) next(dockHome ? 'docking' : 'goingHome');
+        if(modelGroup.launchedFrom && launchedFor < CLEAR_HANGAR) {
+            launchedFor += stepSeconds();
+            modelGroup.position.addScaledVector(noseOf(modelGroup), speed());
+            return;
+        }
         switch(machine.state) {
             case 'goingHome':
                 waited += stepSeconds();
@@ -252,6 +319,8 @@ export default ({ scene, modelGroup, modelConfiguration: config, laser, hyperspa
                 break;
             case 'rearm': rearming(); break;
             case 'board': boarding(); break;
+            case 'escort': escorting(); break;
+            case 'docking': docking(); break;
             case 'route': flyRoute(); break;
             case 'afterRoute': afterRoute(); break;
             default: break;   // hold, jumping, departed

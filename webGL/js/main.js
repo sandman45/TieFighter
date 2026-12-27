@@ -9,7 +9,7 @@ import events from "./eventBus/events.js";
 import LocalStorage from "./localStorage/localStorage.js";
 import { initBriefing } from './missionBriefing/missionBriefing.js';
 import { initDebrief } from './missionBriefing/missionDebrief.js';
-import { showToast, returnOrder } from './HUD/hud.js';
+import { showToast, logMessage, returnOrder } from './HUD/hud.js';
 import campaign from "./campaignMenu/campaign.js";
 import battles, { battleOfMission } from "./campaignMenu/battles.js";
 import PilotStore from "./pilot/PilotStore.js";
@@ -20,6 +20,7 @@ import initFlightTuner from "./HUD/flightTuner.js";
 import { getMissionScore, objectiveStatus } from "./scenes/campaign/MissionObjectives.js";
 import { missionGoalResults, goalStatus } from "./scenes/campaign/MissionGoals.js";
 import { missionStats } from "./scenes/campaign/MissionStats.js";
+import { lossText, STRANDED_TEXT } from "./scenes/campaign/playerLoss.js";
 import { newAwards } from "./pilot/awards.js";
 import SettingsStore from "./settings/SettingsStore.js";
 import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
@@ -55,7 +56,8 @@ let watching = false;
 let settingsOpenedFromPause = false;
 // read by the render loop, so declared before its first call below
 let lastFrameTime = null;
-let destroyedSequence = null; // { elapsed, failure } while the player's ship breaks up
+let destroyedSequence = null; // { elapsed, cause } while the player's ship breaks up, or
+                              // { elapsed, stranded, dockName } once there is no ship to go home to
 
 let sceneManager = SceneManager(views, "menu");
 // the mission builder's missions: this browser's and the repo's (webGL/missions)
@@ -130,7 +132,7 @@ EventBus.subscribe(events.MISSION_FAILED, () => showMissionCompleteBanner(false)
 // (see DockingManager), same as a successful run. Only the player's own ship
 // being destroyed ends things right away, since there's no ship left to fly
 // back with (see SHIP_DESTROYED below); losing the ISD itself is handled by
-// MissionFailureManager, which drains the player's hull and ends the same way.
+// MissionFailureManager (PLAYER_STRANDED below), and ends in place too.
 let pendingFailureReason = null;
 
 // When the player's ship is destroyed, for whatever reason, the mission keeps
@@ -140,13 +142,24 @@ let pendingFailureReason = null;
 const MESSAGE_DELAY = 1;      // seconds after the explosion
 const DEBRIEF_DELAY = 6;
 
-EventBus.subscribe(events.SHIP_DESTROYED, ({ designation } = {}) => {
+EventBus.subscribe(events.SHIP_DESTROYED, (loss = {}) => {
 	const player = activeCampaignConfig && activeCampaignConfig.player;
-	if (!inMission || watching || destroyedSequence || !player || designation !== player.designation) return;
-	// a mission that had already failed keeps its original reason
-	destroyedSequence = { elapsed: 0, failure: pendingFailureReason };
+	if (!inMission || watching || !player || loss.designation !== player.designation) return;
+	// (shot down while stranded: that is how it ended)
+	if (destroyedSequence && !destroyedSequence.stranded) return;
+	endDestroyedSequence();
+	destroyedSequence = { elapsed: 0, cause: lossText(loss) };
 	// no ship left to aim: take away the crosshair and target brackets
 	document.getElementById('reticle-overlay').style.visibility = 'hidden';
+	showMissionCompleteBanner(false);
+});
+
+// The dock ship is lost: nothing to go home to. The player flies on while the
+// message shows, then the debrief; no craft of theirs was lost.
+EventBus.subscribe(events.PLAYER_STRANDED, ({ dockName }) => {
+	if (!inMission || watching || destroyedSequence) return;
+	destroyedSequence = { elapsed: 0, stranded: true, dockName };
+	logMessage(`${dockName} DESTROYED — YOU ARE STRANDED`);
 	showMissionCompleteBanner(false);
 });
 
@@ -161,11 +174,14 @@ EventBus.subscribe(events.SHIP_SPINNING, ({ designation, seconds }) => {
 function updateDestroyedSequence(seconds) {
 	if (!destroyedSequence) return;
 	destroyedSequence.elapsed += seconds;
-	const { elapsed, failure } = destroyedSequence;
+	const { elapsed, cause, stranded, dockName } = destroyedSequence;
 	if (elapsed >= DEBRIEF_DELAY) {
-		showDebrief('failure', failure || 'Your TIE Fighter was destroyed.', getMissionScore());
+		// a mission that had already failed keeps its first reason, and then
+		// what became of the player
+		showDebrief('failure', [pendingFailureReason, stranded ? STRANDED_TEXT : cause].filter(Boolean).join(' '), getMissionScore());
 	} else if (elapsed >= MESSAGE_DELAY) {
-		document.getElementById('destroyed-reason').textContent = failure || '';
+		document.getElementById('destroyed-title').textContent = stranded ? 'YOU ARE STRANDED' : 'YOU WERE DESTROYED';
+		document.getElementById('destroyed-reason').textContent = stranded ? `${dockName} destroyed: no ship left to dock with` : cause;
 		document.getElementById('destroyed-message').classList.add('visible');
 	}
 }
@@ -187,8 +203,8 @@ EventBus.subscribe(events.MISSION_FAILED, ({ reason, designation }) => {
 	// a mission that had already failed keeps its first reason
 	if (!pendingFailureReason) pendingFailureReason = reason;
 
-	// losing the ISD gets its own "no chance of rescue" toast from
-	// MissionFailureManager instead — there's nothing left to dock at
+	// losing the ISD gets the "you are stranded" message instead
+	// (PLAYER_STRANDED) — there's nothing left to dock at
 	if (designation !== isdDesignation) {
 		showToast(`MISSION FAILED — ${reason} ${returnOrder()}.`);
 	}
@@ -203,7 +219,7 @@ function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals =
 	// the career numbers the original kept: shooting, and craft lost
 	const before = recordBefore || PilotStore.getServiceRecord();
 	const custom = isCustomKey(activeMissionKey);
-	if (!custom) PilotStore.recordFlightStats({ ...goals.stats, craftLost: destroyedSequence ? 1 : 0 });
+	if (!custom) PilotStore.recordFlightStats({ ...goals.stats, craftLost: destroyedSequence && !destroyedSequence.stranded ? 1 : 0 });
 	endDestroyedSequence();
 	showMissionCompleteBanner(false);
 	if (!custom) PilotStore.incrementMissionsFlown();

@@ -33,8 +33,11 @@ export default ({ ships = [], player = null } = {}) => {
             player: ship === player || !!ship.playerName,
             kills: [],
             hits: 0,
-            fate: null,          // destroyed | fled | docked | captured | disabled
+            fate: null,          // destroyed | fled | docked | captured | disabled | stranded (the player)
             by: null,            // who destroyed it (a designation), or 'COLLISION'
+            weapon: null,        // what with (SHIP_DESTROYED's weapon)
+            collidedWith: null,  // the ship it ran into, when that destroyed it
+            lostDock: null,      // stranded: the dock ship that was lost
             dockedWith: null,
             mesh: ship,
         });
@@ -51,15 +54,25 @@ export default ({ ships = [], player = null } = {}) => {
         const shooter = record(byUserId.get(shooterId));
         if (shooter) shooter.hits++;
     });
-    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, killer, killedBy, crashed } = {}) => {
+    EventBus.subscribe(events.SHIP_DESTROYED, ({ designation, killer, killedBy, crashed, weapon, collidedWith } = {}) => {
         if (!mine()) return;
         const lost = record(designation);
         if (!lost || lost.fate === 'destroyed') return;
         lost.fate = 'destroyed';
+        lost.weapon = weapon || null;
+        lost.collidedWith = (crashed && collidedWith) || null;
         const by = shooterOf(killer, killedBy);
         lost.by = by && by !== designation ? by : (crashed ? 'COLLISION' : null);
         const shooter = record(lost.by);
         if (shooter) shooter.kills.push(designation);
+    });
+    // (alive, but with nothing to go home to; shot down after all, it is destroyed)
+    EventBus.subscribe(events.PLAYER_STRANDED, ({ designation, dock } = {}) => {
+        if (!mine()) return;
+        const left = record(designation);
+        if (!left || left.fate === 'destroyed') return;
+        left.fate = 'stranded';
+        left.lostDock = dock || null;
     });
     EventBus.subscribe(events.SHIP_DEPARTED, ({ designation, docked } = {}) => {
         if (!mine()) return;
