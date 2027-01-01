@@ -3,6 +3,7 @@ import {GLTFLoader} from 'https://threejsfundamentals.org/threejs/resources/thre
 import createFighterFSM from "../ai/FighterFSM.js";
 import createShuttleFSM from "../ai/ShuttleFSM.js";
 import createInterceptorFSM from "../ai/InterceptorFSM.js";
+import createWingMover from "./wingMover.js";
 import createWingmanFSM from "../ai/WingmanFSM.js";
 import createDroneFSM from "../ai/DroneFSM.js";
 import createCraftFSM from "../ai/CraftFSM.js";
@@ -129,12 +130,9 @@ export function pilotFor(config) {
 export default (scene, modelConfiguration, model, modelGltf, collisionManager, audio, laser, warheads, hyperspace) => {
     let fsm;
     let loader;
-    let mixer;
-    let clip;
-    let action;
+    let wings = null;        // (craft whose model has the wing clip)
     let cm;
     let modelReady = false;
-    let foilsOpen = false;   // (FighterFSM craft: S-foils opened once, below)
     let lastTime = 0;
     let skyBox = null;
     cm = collisionManager;
@@ -199,6 +197,10 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     }
 
     const pilot = collisionManager && audio && laser ? pilotFor(modelConfiguration) : null;
+    // an X-wing's or B-wing's wings, for its pilot: folded to cruise and in
+    // hyperspace, open for an attack run (a shuttle's stay down: it folds them only to land)
+    const foils = WINGS_DOWN_IN_FLIGHT.includes(modelConfiguration.name) ? undefined
+        : { open: wingsDown, fold: wingsUp, folded: () => !wings || wings.closed() };
     if(pilot === 'drone') {
         fsm = createDroneFSM({ modelGroup: group, modelConfiguration, collisionManager: cm });
     } else if(pilot === 'craft') {
@@ -208,9 +210,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     } else if(pilot === 'wingman') {
         fsm = createWingmanFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads });
     } else if(pilot === 'interceptor') {
-        fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, wingsUp, wingsDown, warheads, hyperspace });
+        fsm = createInterceptorFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, foils, warheads, hyperspace });
     } else if(pilot === 'fighter') {
-        fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, warheads, hyperspace });
+        fsm = createFighterFSM({ scene, modelGroup: group, modelConfiguration, collisionManager: cm, audio, laser, foils, warheads, hyperspace });
     }
     // (a ship with none, a Star Destroyer holding station, jumps out itself when withdrawn)
     group.piloted = !!fsm;
@@ -278,63 +280,25 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
     }
 
     function animations(gltf) {
-        mixer = new THREE.AnimationMixer(gltf.scene);
-        clip = THREE.AnimationClip.findByName(gltf.animations, 'Take 01');
+        const clip = THREE.AnimationClip.findByName(gltf.animations, 'Take 01');
         // (the wing clip; other clips, such as the gunboat's Landing, aren't played)
         if(!clip) return;
-        action = mixer.clipAction(clip);
-        action.clampWhenFinished = true;
-        action.timeScale = 1/15;
+        wings = createWingMover(new THREE.AnimationMixer(gltf.scene), clip);
+        // a shuttle is met in flight, its wings down already (Mission One's, in its hangar, by MissionOne)
+        if(WINGS_DOWN_IN_FLIGHT.includes(modelConfiguration.name) && pilotFor(modelConfiguration) !== 'shuttle') wings.setOpen();
     }
 
-    let wingTimer = null;   // stops the wings halfway through the clip; a new move replaces it
-
     function wingsDown() {
-        console.log(`wingsDown called`);
-        if(!mixer || !action || !clip) return;
-        clearTimeout(wingTimer);
-        action.stop();
-        action.reset();
-        action.timeScale = 1;
-        action.loop = THREE.LoopOnce;
-        action.clampWhenFinished = true;
-        action.play();
-
-        const halfTime = (clip.duration / 2) * 1000;
-        wingTimer = setTimeout(() => {
-            if(action) {
-                action.paused = true;
-                console.log(`wingsDown paused at halfway: ${action.time}`);
-            }
-        }, halfTime);
+        if(wings) wings.open();
     }
 
     function wingsUp() {
-        console.log(`wingsUp called`);
-        if(!mixer || !action || !clip) return;
-        clearTimeout(wingTimer);
-        action.stop();
-        action.reset();
-        action.timeScale = 1;
-        action.loop = THREE.LoopOnce;
-        action.clampWhenFinished = true;
-        action.time = clip.duration / 2;
-        action.play();
-
-        const halfTime = (clip.duration / 2) * 1000;
-        wingTimer = setTimeout(() => {
-            if(action) {
-                action.paused = true;
-                console.log(`wingsUp paused at: ${action.time}`);
-            }
-        }, halfTime);
+        if(wings) wings.close();
     }
 
     function update(time) {
         const delta = Math.max(0, time - lastTime);
-        if(mixer && time && modelReady){
-            mixer.update(delta);
-        }
+        if(wings && time && modelReady) wings.update(delta);
         lastTime = time;
         // a disabled ship is dead in space: no pilot, no shields charging
         if(group.disabled) return;
@@ -351,15 +315,6 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
                 && !['withdraw', 'jumping', 'departed', 'arrive'].includes(fsm.state)) fsm.transition('withdraw');
             fsm.update();
             group.aiState = fsm.state;   // (what the watch view shows of it)
-        }
-        // an X-wing or B-wing on an attack run (FighterFSM, which has no wings
-        // of its own) opens its S-foils once it is in the fight
-        // a shuttle flown by a plan (Counter-Attack's Xesre and Dunns) has its
-        // wings down in flight, as the Lambda flies; ShuttleFSM moves its own
-        const openFoils = pilot === 'fighter' || (pilot === 'craft' && WINGS_DOWN_IN_FLIGHT.includes(group.name));
-        if(openFoils && !foilsOpen && modelReady && clip && group.arrived !== false && !group.jumping) {
-            foilsOpen = true;
-            wingsDown();
         }
         // a fighter's own gun turret (the Escort Shuttle's rear one), as long
         // as it is in the fight
@@ -409,22 +364,9 @@ export default (scene, modelConfiguration, model, modelGltf, collisionManager, a
         }
     }
 
-    function playAnimations() {
-        if(mixer){
-            modelReady = !modelReady;
-            if(modelReady){
-                action.play();
-                action.paused = false;
-            } else {
-                action.paused = true;
-            }
-        }
-    }
-
     return {
         mesh: group,
         update,
-        playAnimations,
         wingsDown,
         wingsUp
     }

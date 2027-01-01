@@ -2,7 +2,8 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import FiniteStateMachine from "./FiniteStateMachine.js";
 import NpcControls, { combatOf } from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
-import { perSecond } from "../data/handling.js";
+import { perSecond, stepSeconds } from "../data/handling.js";
+import { NO_FOILS, FOLD_AFTER, FOILS_RANGE, enemiesAbout } from "./foils.js";
 import EventBus from "../eventBus/EventBus.js";
 import events from "../eventBus/events.js";
 import { showToast } from "../HUD/hud.js";
@@ -49,7 +50,7 @@ const latestRunIdByDesignation = new Map();
 // same attack/egress shape as FighterFSM's ISD attack runs, just without any
 // of FighterFSM's ISD-hull-shaped avoidance/waypoint machinery, since neither
 // the shuttle nor the player have anything like the ISD's hull to route around.
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, wingsUp, wingsDown, warheads, hyperspace }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, foils = NO_FOILS, warheads, hyperspace }) => {
     // missile attacks on the escort target (then the player): lock on, launch when locked
     const warheadAttack = createWarheadAttack({ modelGroup, warheads });
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
@@ -119,7 +120,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     }
 
     // (a run with warheads slows to 75% from here in)
-    const WARHEAD_RUN_RANGE = 750;
+    const WARHEAD_RUN_RANGE = FOILS_RANGE;
     let lastRange = null;           // the range to the target a step ago: closing on it?
     const FIRE_COS_ANGLE = 0.8; // ~37 degrees off boresight counts as "aimed" — wider cone opens fire sooner in the approach
     const ATTACK_ARRIVE_THRESHOLD = 30;
@@ -240,15 +241,9 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         chase(modelGroup, found);
         return found;
     }
-    // (in hyperspace, or not brought in yet). A dogfighter is in the fight
-    // from the start: S-foils to attack position as it first flies (not
-    // while it is being built: ModelLoader's wing animation isn't ready yet)
-    let foilsSet = !modelConfiguration.dogfight;
-    const waiting = () => {
-        if(modelGroup.arrived === false || modelGroup.jumping) return true;
-        if(!foilsSet) { foilsSet = true; wingsDown(); }
-        return false;
-    };
+    // (in hyperspace, or not brought in yet)
+    const waiting = () => modelGroup.arrived === false || modelGroup.jumping;
+    let idleSteps = 0;     // since there was last an enemy about
 
     // its job is over once the shuttle it is after is gone: it breaks off
     // and escapes, rather than going on to whatever else is about
@@ -327,6 +322,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         return target.position.clone().addScaledVector(motion, steps);
     }
     let egressWaypoint = null;
+    let leaving = false;   // at its hyperspace point
 
     // No one to fight: fly the patrol (modelConfiguration.patrol, waypoints
     // looped, as the original's squadrons circle their station), or else
@@ -409,7 +405,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(handleShipCollision()) return;
 
                 const target = pickTarget();
-                if(!target) { patrol(); return; }
+                if(!target) {
+                    // no one for it: its wings stay as they are while there is any enemy in the battle
+                    idleSteps = enemiesAbout(scene, modelGroup) ? 0 : idleSteps + 1;
+                    if(idleSteps * stepSeconds() > FOLD_AFTER) foils.fold();
+                    patrol();
+                    return;
+                }
+                idleSteps = 0;
 
                 // (an ace stays on longer: pilotSkill.js#combatFor's nerve)
                 if(hitsThisRun >= Math.max(1, RUN_HITS + combatOf(modelGroup).nerve)) {
@@ -419,6 +422,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 }
 
                 const range = distanceTo(modelGroup, target);
+                if(range < WARHEAD_RUN_RANGE) foils.open();   // the attack run
                 // close in on where the target is going, then fly on through
                 // past it: a point fixed only now, so a stopped target is
                 // passed rather than circled, and a moving one is still caught
@@ -503,7 +507,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 }
 
                 // S-foils closed for the cruise back to the hyperspace point
-                wingsUp();
+                foils.fold();
+                leaving = false;
 
             },
             update: () => {
@@ -511,9 +516,11 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
 
                 const home = modelConfiguration.position;
                 const target = new THREE.Vector3(home.x, home.y, home.z);
-                fly(target);
+                if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) leaving = true;
+                // (there, but never into hyperspace with its wings still open: straight on until they are in)
+                fly(leaving ? modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 100) : target);
 
-                if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) {
+                if(leaving && foils.folded()) {
                     console.log(`${modelGroup.designation} X-WING departed — jumping to hyperspace`);
                     fsm.transition("jumping");
                     hyperspace.depart(modelGroup, { speed: perSecond(flightOf(modelGroup, modelConfiguration.speed).speed) }, () => {
@@ -565,9 +572,6 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
             speed: perSecond(modelConfiguration.speed),
             delay: modelGroup.designation === 'RED_LEADER' ? 0 : 0.2 + Math.random() * 0.5,
         }, () => {
-            // S-foils into attack position — same play-half-of-"Take 01" trick
-            // ModelLoader wires up for the shuttle's wings
-            wingsDown();
             fsm.transition('approach');
         });
     });

@@ -1,3 +1,4 @@
+import { here } from '../utils/originalSounds.js';
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import eventType from '../eventBus/events.js';
 import { FX_LAYER, glowTexture } from '../utils/glow.js';
@@ -62,7 +63,12 @@ export default (scene, audio, camera) => {
 
     // ship: the mesh that was hit; shielded: its shields took the hit
     function trigger(position, { ship = null, shielded = false, warhead = false } = {}) {
-        if (audio) audio.playSound("HIT", null);
+        if (audio) {
+            // the original's: the player's own craft struck is heard in the cockpit, another's from where it is
+            const own = ship && ship.playerName;
+            const place = own || !here('HIT_OTHER') ? null : { getWorldPosition: into => into.copy(position) };
+            audio.playSound("HIT", place, own ? (shielded ? 'HIT_SHIELDS' : 'HIT_HULL') : 'HIT_OTHER');
+        }
         if (hits.length >= MAX_HITS) remove(hits.shift());
 
         const style = warhead ? WARHEAD : LASER;

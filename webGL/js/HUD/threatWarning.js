@@ -5,6 +5,7 @@ import { GUN_RANGE } from "../ai/turrets.js";
 import { markerPlace } from "../sceneSubjects/TrainingGates.js";
 import { showToast } from "./hud.js";
 import { warningTone } from "../utils/Audio.js";
+import { playEffect } from "../utils/originalSounds.js";
 
 // Who is after the player, as the original warned of it: "An enemy craft is
 // attempting missile lock" while one locks on, and "Missile Warning!" with one
@@ -54,6 +55,11 @@ export function threatsTo(scene, player, { homing = [], now = performance.now() 
     return result;
 }
 
+// the original's warning, sounded twice as there
+function warnOfMissile() {
+    if (playEffect('MISSILE_WARNING')) setTimeout(() => playEffect('MISSILE_WARNING'), 500);
+}
+
 // what the panel says: the worst threat first
 export function threatText(threats) {
     const name = ship => String(ship.designation || ship.name || '').replace(/_/g, ' ');
@@ -97,7 +103,7 @@ export default ({ scene, player, warheads, camera, doc = document }) => {
         const missile = threats.missiles.length > 0;
         // as the original says it, once each time it starts
         if (lock && !was.lock && !missile) { showToast('AN ENEMY CRAFT IS ATTEMPTING MISSILE LOCK', 3000); }
-        if (missile && !was.missile) { showToast('MISSILE WARNING! PRESS I TO TARGET IT', 3000); }
+        if (missile && !was.missile) { showToast('MISSILE WARNING! PRESS I TO TARGET IT', 3000); warnOfMissile(); }
         was = { lock, missile };
         // beeps: quick and high with a warhead coming, slower while one locks on
         if (missile && now - lastBeep > 250) { lastBeep = now; warningTone(1320, 0.08); }

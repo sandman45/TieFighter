@@ -29,6 +29,8 @@ import customMissions from "./missionBuilder/customMissions.js";
 import { isCustomKey } from "./missionBuilder/missionDraft.js";
 import { cutsceneEarned, OPENING, openingDue, openingSeen } from "./cutscene/cutscenes.js";
 import { playCutscene } from "./cutscene/CutscenePlayer.js";
+import { loadOriginalSounds } from "./utils/originalSounds.js";
+import initMenuSounds from "./utils/menuSounds.js";
 import { setExitHandler as setWatchExit, closeWatch } from "./watch/WatchView.js";
 
 initSocketIO(onKeyUp, onKeyDown);
@@ -76,6 +78,8 @@ MissionBuilderScreen.setHandlers({
 });
 setWatchExit(() => stopWatch());
 bindEventListeners();
+loadOriginalSounds();
+initMenuSounds();
 startRenderLoop();
 initFlightTuner();
 

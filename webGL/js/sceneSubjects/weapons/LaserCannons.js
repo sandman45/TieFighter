@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { boltStrike, CANNON_OFFSET } from './boltHit.js';
 import { boxOf } from "../../utils/shipBox.js";
+import { boltEffect } from "../../utils/originalSounds.js";
 import { BOLT_COLOURS, boltGeometry, boltMaterial } from "../../utils/laserBolt.js";
 
 // Laser bolts in flight, for every ship in the scene. A bolt that misses flies
@@ -82,7 +83,8 @@ export default (scene, config, collisionManager, audio) => {
             fired.push(bolt(mesh, direction, sourceShipMesh, laserType));
         }
         bolts.push(...fired);
-        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", fired[0].mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", fired[0].mesh,
+            boltEffect(rebelBuilt(laserType), { ion: laserType === 'ION' }));
     }
 
     function bolt(mesh, direction, sourceShipMesh, laserType, heavy = false) {
@@ -112,7 +114,8 @@ export default (scene, config, collisionManager, audio) => {
         if(heavy) mesh.scale.setScalar(TURBOLASER_SCALE);
         scene.add(mesh);
         bolts.push(bolt(mesh, direction.clone().normalize(), sourceShipMesh, laserType, heavy));
-        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", mesh);
+        audio.playSound(rebelBuilt(laserType) ? "REBEL_BLAST" : "BLAST", mesh,
+            boltEffect(rebelBuilt(laserType), { ion: laserType === 'ION', heavy }));
     }
 
     function update() {

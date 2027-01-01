@@ -94,6 +94,20 @@ agent of the Secret Order the Emperor's secret orders, on the SECONDARY OBJECTIV
 page. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
 the pilots' ranks and the rest work.
 
+### Sound effects
+
+The game uses the original's own sound effects (LucasArts'): the menus' clicks and doors, the
+cockpit's beeps (recharge rates, throttle, ion cannons, targeting), lock tones, the missile warning,
+lasers, ion cannons, turbolasers, missiles and torpedoes, hits, explosions, hyperspace and
+fighters going past. They are in `webGL/assets/original-sounds/`, taken from TIE Fighter CD (1995) by:
+
+```
+python tools/sounds-from-original.py --game "D:/Games/Star Wars - TIE Fighter CD (1995)"
+```
+
+It needs only Python, and is only run again when a sound is added. Without the files the
+game plays its own sounds, and the menus and cockpit keys are silent.
+
 ### Cutscenes
 
 The original's opening, and its cutscene after Battle 1 (Harkov's offer to the
