@@ -20,3 +20,6 @@ crash.log
 /webGL/models/tie-pilot.glb
 /trailer/
 /reference/
+
+# cutscenes made from the original game (tools/cutscene-from-original.py): its art and voices
+/webGL/cutscenes/

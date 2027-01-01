@@ -52,8 +52,7 @@ export const Model = {
     CONTAINER_TRANSPORT: "models/freighter/star_wars_bff-1_bulk_freighter.glb",
     NAV_BUOY: "models/nav-buoy/nav-buoy.glb",
     LIGHT_CRUISER: "models/light-cruiser/arquitens-class_light_cruiser.glb",
-    // (the GR-75's model stands in for the original's Assault Transport)
-    ASSAULT_TRANSPORT: "models/transport/star_wars_gr-75_medium_transport.glb",
+    ASSAULT_TRANSPORT: "models/assault-transport/assault-transport.glb",
     CONTAINER: "models/container/container.glb",
     MINE: "models/mine/mine.glb",
     // Battle 2's: Daniel's Sketchfab models for the Z-95, the modified
@@ -80,7 +79,7 @@ export const Model = {
 // engines at -Z), then turned back and hung on the model, so they turn and
 // scale with it; on the effects layer, which only the main view draws.
 // MissionOne fades the halos as the stern turns away (flickerEngines).
-const GLOWING_ENGINES = ['ISD', 'VSD', 'LIGHT_CRUISER', 'ESCORT_CARRIER'];
+const GLOWING_ENGINES = ['ISD', 'VSD', 'LIGHT_CRUISER', 'ESCORT_CARRIER', 'ASSAULT_TRANSPORT', 'PATROL_CRAFT', 'TUG'];
 const UP = new THREE.Vector3(0, 1, 0);
 export function lightEngines(root, name) {
     if (!GLOWING_ENGINES.includes(name) || root.userData.engines) return null;

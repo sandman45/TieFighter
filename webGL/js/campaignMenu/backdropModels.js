@@ -15,6 +15,7 @@ export const URLS = {
     GUN_BOAT: 'models/gun-boat/star_wars_alpha-class_xg-1_star_wing.glb',
     SHUTTLE: 'models/shuttle/shuttle.glb',
     ISD: 'models/destroyer/isd.glb',
+    EXECUTOR: 'models/executor/executor.glb',
     A_WING: 'models/a-wing.glb',
     B_WING: 'models/b-wing.glb',
     X_WING: 'models/x-wing.glb',
@@ -28,7 +29,7 @@ export const URLS = {
     ESCORT_SHUTTLE: 'models/shuttle/shuttle.glb',
     CONTAINER_TRANSPORT: 'models/freighter/star_wars_bff-1_bulk_freighter.glb',
     NAV_BUOY: 'models/nav-buoy/nav-buoy.glb',
-    ASSAULT_TRANSPORT: 'models/transport/star_wars_gr-75_medium_transport.glb',
+    ASSAULT_TRANSPORT: 'models/assault-transport/assault-transport.glb',
     CONTAINER: 'models/container/container.glb',
     MINE: 'models/mine/mine.glb',
     VSD: 'models/vsd/vsd.glb',
@@ -45,7 +46,7 @@ export const URLS = {
 
 // the files' own noses: the Star Destroyer's is -Z already, the rest +Z (the
 // missions turn them with rotation.y 3.15)
-const FACING = { ISD: 0, VSD: 0, PLATFORM: 0 };   // (the VSD's turned so, in Blender)
+const FACING = { ISD: 0, VSD: 0, EXECUTOR: 0, PLATFORM: 0 };   // (the VSD's turned so, and the Executor made so, in Blender)
 export const facing = name => (name in FACING ? FACING[name] : Math.PI);
 
 let load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail));
@@ -61,6 +62,14 @@ function file(name) {
     if (!URLS[name]) return Promise.reject(new Error(`no model ${name}`));
     if (!files.has(name)) files.set(name, load(URLS[name]));
     return files.get(name);
+}
+
+// what isn't a craft, as its file has it (shared: clone it): the Emperor's
+// palace, for the opening cutscene
+const PLACES = { PALACE: 'models/palace/palace.glb' };
+export async function modelOf(name) {
+    if (!files.has(name)) files.set(name, load(PLACES[name]));
+    return (await files.get(name)).scene;
 }
 
 // Craft whose wings move ('Take 01', as the missions play it: ModelLoader's
@@ -152,6 +161,28 @@ ENGINES.ESCORT_CARRIER = [
     ...[-0.247, 0.247].map(u => ({ u, v: -0.16, r: 0.052, d: 0.237 })),
     ...[-0.095, 0.095].map(u => ({ u, v: -0.16, r: 0.067, d: 0.23 })),
 ];
+// the Super Star Destroyer's thirteen, as on the film's model: three great ones
+// under its raised tail, and on each side a pair where the tail joins the hull
+// and three more further forward, set in the belly
+ENGINES.EXECUTOR = [
+    { u: 0, v: -0.149, r: 0.0216, d: 0.141 },
+    ...[
+        [0.085, -0.084, 0.0216, 0.141],
+        [0.147, -0.106, 0.0143, 0.25],
+        [0.208, -0.111, 0.0181, 0.25],
+        [0.222, -0.273, 0.0134, 0.321],
+        [0.282, -0.268, 0.0164, 0.321],
+        [0.343, -0.262, 0.013, 0.321],
+    ].flatMap(([u, v, r, d]) => [{ u, v, r, d }, { u: -u, v, r, d }]),
+];
+// the shuttle's two lit grilles, a row of three to each (its wings out)
+ENGINES.SHUTTLE = ENGINES.ESCORT_SHUTTLE = [-0.11, -0.082, -0.054, 0.054, 0.082, 0.11].map(u => ({ u, v: -0.1, r: 0.01, d: 0.09 }));
+// the assault transport's three, deep in their bells, the middle one lower
+ENGINES.ASSAULT_TRANSPORT = [{ u: 0, v: 0, r: 0.045, d: 0.046 }, ...[-0.221, 0.221].map(u => ({ u, v: 0.114, r: 0.045, d: 0.052 }))];
+// the patrol craft's two, side by side under its stern
+ENGINES.PATROL_CRAFT = [-0.121, 0.121].map(u => ({ u, v: -0.382, r: 0.055, d: 0.012 }));
+// the tug's two, in the hollow of its stern
+ENGINES.TUG = [-0.182, 0.182].map(u => ({ u, v: -0.05, r: 0.074, d: 0.03 }));
 const DEFAULT_ENGINE = [{ u: 0, v: 0, r: 0.06 }];
 
 let engineGlow = null;
@@ -162,8 +193,9 @@ function engineTexture() {
 }
 
 // glowing engines on a craft's stern (its +Z end), before it is placed or
-// turned; `scale` enlarges them (the galaxy map's tiny fleet)
-export function addEngines(ship, name, { scale = 1, color = 0x7fb0ff } = {}) {
+// turned; `scale` enlarges them (the galaxy map's tiny fleet); `nozzles` puts
+// them elsewhere than ENGINES says
+export function addEngines(ship, name, { scale = 1, color = 0x7fb0ff, nozzles = ENGINES[name] || DEFAULT_ENGINE } = {}) {
     const box = new THREE.Box3().setFromObject(ship);
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
@@ -177,7 +209,7 @@ export function addEngines(ship, name, { scale = 1, color = 0x7fb0ff } = {}) {
         return glow;
     };
     const engines = [];
-    (ENGINES[name] || DEFAULT_ENGINE).forEach(({ u, v, r, d = 0 }) => {
+    nozzles.forEach(({ u, v, r, d = 0 }) => {
         // just behind the nozzle's face
         const at = new THREE.Vector3(centre.x + u * size.x, centre.y + v * size.y, box.max.z - (d - 0.006) * size.z);
         const radius = r * width * scale;

@@ -1,0 +1,75 @@
+#cutscene {
+    position: fixed;
+    inset: 0;
+    z-index: 4000;   /* over every screen and the pilot badge */
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.cutscene-picture {
+    position: relative;
+    width: min(100vw, 133.333vh);
+    aspect-ratio: 4 / 3;
+}
+.cutscene-picture canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.cutscene-space { visibility: hidden; }
+/* while it loads, and then, on a page not clicked yet, for the click that lets it sound */
+.cutscene-wait {
+    position: absolute;
+    width: min(420px, 70vw);
+    text-align: center;
+    font-family: var(--font-mono);
+    letter-spacing: 4px;
+    color: #f2e9c9;
+}
+.cutscene-bar { height: 3px; margin-top: 14px; background: rgba(255, 255, 255, 0.15); }
+.cutscene-bar div { height: 100%; width: 0; background: #ffd22e; transition: width 0.2s; }
+.cutscene-begin {
+    display: none;
+    padding: 14px 40px;
+    background: none;
+    border: 1px solid #ffd22e;
+    color: #ffd22e;
+    font-family: var(--font-mono);
+    font-size: 20px;
+    letter-spacing: 4px;
+    cursor: pointer;
+}
+.cutscene-begin:hover, .cutscene-begin:focus-visible { background: rgba(255, 210, 46, 0.15); }
+#cutscene.ready .cutscene-begin { display: inline-block; }
+#cutscene.ready .cutscene-loading, #cutscene.ready .cutscene-bar { display: none; }
+.cutscene-text {
+    position: absolute;
+    bottom: 5%;
+    max-width: 80%;
+    padding: 4px 16px;
+    background: rgba(0, 0, 0, 0.5);     /* read over a bright hull or a planet too */
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: clamp(16px, 2.6vh, 32px);
+    line-height: 1.4;
+    color: #f2e9c9;
+    text-shadow: 0 0 4px #000, 0 0 8px #000, 1px 1px 2px #000;
+}
+.cutscene-text:empty { display: none; }
+.cutscene-skip {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    padding: 6px 12px;
+    background: none;
+    border: 1px solid transparent;
+    color: #fff;
+    opacity: 0.35;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+.cutscene-skip:hover, .cutscene-skip:focus-visible { opacity: 1; border-color: currentColor; }

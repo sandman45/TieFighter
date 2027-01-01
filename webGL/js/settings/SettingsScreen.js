@@ -3,6 +3,8 @@ import { updateVolumes, playSound } from "../utils/Audio.js";
 import { useTuning } from "../HUD/flightTuner.js";
 import { setAllMissionsOpen } from "../campaignMenu/campaignProgress.js";
 import MissionBuilderScreen from "../missionBuilder/MissionBuilderScreen.js";
+import { cutsceneList, cutsceneHere } from "../cutscene/cutscenes.js";
+import { playCutscene } from "../cutscene/CutscenePlayer.js";
 
 // the DEVELOPER panel is hidden until the SETTINGS title is clicked this many
 // times, each within REVEAL_GAP of the last (and hidden again the same way)
@@ -73,6 +75,12 @@ export function buildScreen() {
                         <button id="missionBuilderBtn" class="settings-toggle-btn">OPEN</button>
                     </div>
                     <div class="settings-row settings-hint">LAY OUT A MISSION AND SAVE IT AS A NEW ONE</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label">CUTSCENE</span>
+                        <select id="cutsceneSelect" class="settings-select">${cutsceneList().map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select>
+                        <button id="cutscenePlayBtn" class="settings-toggle-btn">PLAY</button>
+                    </div>
+                    <div class="settings-row settings-hint" id="cutsceneHint"></div>
                 </div>
             </div>
 
@@ -121,6 +129,12 @@ export function buildScreen() {
         MissionBuilderScreen.setHandlers({ back: () => { document.getElementById('settings-screen').style.visibility = 'visible'; } });
         MissionBuilderScreen.open();
     });
+    document.getElementById('cutsceneSelect').addEventListener('change', showCutscene);
+    document.getElementById('cutscenePlayBtn').addEventListener('click', async event => {
+        if (!MissionBuilderScreen.canOpen()) return;     // not from a paused mission
+        event.currentTarget.blur();
+        await playCutscene(document.getElementById('cutsceneSelect').value);
+    });
     document.getElementById('briefingLayoutBtn').addEventListener('click', () => {
         SettingsStore.setBriefingLayout(SettingsStore.getSettings().briefingLayout === 'wide' ? 'classic' : 'wide');
         renderSettings();
@@ -145,6 +159,16 @@ function applySettings() {
     renderSettings();
 }
 
+// the picked cutscene: when the game shows it, and whether it can be played here
+async function showCutscene() {
+    const select = document.getElementById('cutsceneSelect'), key = select.value;
+    const here = await cutsceneHere(key);
+    if (select.value !== key) return;      // another picked meanwhile
+    document.getElementById('cutscenePlayBtn').disabled = !here;
+    document.getElementById('cutsceneHint').textContent = here ? cutsceneList().find(each => each.key === key).when
+        : `NOT ON THIS COMPUTER: RUN TOOLS/CUTSCENE-FROM-ORIGINAL.PY ${key.toUpperCase()}`;
+}
+
 export function renderSettings() {
     const settings = SettingsStore.getSettings();
 
@@ -153,6 +177,7 @@ export function renderSettings() {
     setToggle('flightTuningToggleBtn', settings.flightTuning);
     setToggle('allMissionsOpenToggleBtn', settings.allMissionsOpen);
     document.getElementById('developerSettingsPanel').hidden = !settings.developer;
+    if (settings.developer) showCutscene();
 
     document.getElementById('briefingLayoutBtn').textContent = settings.briefingLayout === 'classic' ? 'CLASSIC' : 'WIDE';
 

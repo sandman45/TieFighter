@@ -27,6 +27,8 @@ import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
 import MissionBuilderScreen from "./missionBuilder/MissionBuilderScreen.js";
 import customMissions from "./missionBuilder/customMissions.js";
 import { isCustomKey } from "./missionBuilder/missionDraft.js";
+import { cutsceneEarned, OPENING, openingDue, openingSeen } from "./cutscene/cutscenes.js";
+import { playCutscene } from "./cutscene/CutscenePlayer.js";
 import { setExitHandler as setWatchExit, closeWatch } from "./watch/WatchView.js";
 
 initSocketIO(onKeyUp, onKeyDown);
@@ -95,6 +97,11 @@ PilotScreen.buildScreen();
 PilotScreen.renderActivePilot();
 bindEventListeners(); // re-run so the freshly-injected pilot-screen buttons get wired
 
+// the opening, over the pilot screen, the first time only (Settings plays it again)
+openingDue().then(async due => {
+	if (due && await playCutscene(OPENING.key)) openingSeen();
+});
+
 // pause menu buttons are static markup, wired once — deliberately not using the
 // .menu-item class (which the generic onMenuItemClick dispatch would misroute)
 document.getElementById('pauseResumeBtn').addEventListener('click', resumeFromPause);
@@ -110,10 +117,13 @@ EventBus.subscribe(events.MISSION_COMPLETE, () => {
 	const goals = missionGoalResults();
 	// a custom mission (the mission builder's) is apart from the campaign and the record
 	if (isCustomKey(activeMissionKey)) return showDebrief('success', null, getMissionScore(), { recordBefore, goals });
+	const doneBefore = [...(PilotStore.getActivePilot().completedMissions || [])];
 	PilotStore.completeMission(activeMissionKey);   // opens the next mission (campaignProgress)
 	PilotStore.recordMissionGoals(activeMissionKey, { secondary: goals.secondary === true, bonus: goals.bonus === true });
 	const bonus = PilotStore.awardMissionCompleteBonus();
-	showDebrief('success', null, getMissionScore() + bonus, { recordBefore, goals });
+	// the battle's last mission: its cutscene follows the debrief
+	const cutscene = cutsceneEarned(battleOfMission(activeMissionKey), doneBefore, PilotStore.getActivePilot().completedMissions);
+	showDebrief('success', null, getMissionScore() + bonus, { recordBefore, goals, cutscene });
 });
 
 // Not a toast: several other events announce themselves at the same moment and
@@ -215,7 +225,7 @@ EventBus.subscribe(events.MISSION_FAILED_RETURNED, () => {
 	showDebrief('failure', pendingFailureReason, getMissionScore());
 });
 
-function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals = missionGoalResults() } = {}) {
+function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals = missionGoalResults(), cutscene = null } = {}) {
 	// the career numbers the original kept: shooting, and craft lost
 	const before = recordBefore || PilotStore.getServiceRecord();
 	const custom = isCustomKey(activeMissionKey);
@@ -246,9 +256,10 @@ function showDebrief(result, reason, scoreEarned, { recordBefore = null, goals =
 		awards: newAwards(before, PilotStore.getServiceRecord()),
 	};
 
-	initDebrief(activeCampaignConfig, result, reason, stats, () => {
+	initDebrief(activeCampaignConfig, result, reason, stats, async () => {
 		debriefEl.style.display    = 'none';
 		debriefEl.style.visibility = 'hidden';
+		if (cutscene) await playCutscene(cutscene);
 
 		// back to the battle's missions, the next one open if this one was won;
 		// the menu's scene loads behind them for when the player goes back out

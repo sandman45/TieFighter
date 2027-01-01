@@ -45,7 +45,7 @@ test('the campaign: the galaxy map, a battle\'s missions, the briefing, and back
     // the galaxy: the academy and every battle named on the map; a new pilot
     // starts at the academy, and Battle 1 waits for it
     await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'galaxy');
-    await expect(page.locator('.galaxy-label')).toHaveCount(14);
+    await expect(page.locator('.galaxy-label')).toHaveCount(15);   // (the custom missions' the last)
     await expect(page.locator('#galaxyBattleTitle')).toHaveText('SKYSTRIKE ACADEMY');
     await clickById(page, 'campaignEnterBtn');
     await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
@@ -416,6 +416,8 @@ test('the mission builder: open it from DEVELOPER, add craft, save, and find it 
     await page.locator('.menu-item[name="campaign"]').click();
     await expect(page.locator('#campaignCustomBtn')).toBeVisible();
     await clickById(page, 'campaignCustomBtn');
+    await expect(page.locator('#galaxyBattleTitle')).toHaveText('CUSTOM MISSIONS');
+    await clickById(page, 'campaignEnterBtn');
     // (among any the repo ships, webGL/missions)
     const row = page.locator('.campaign-mission-row', { hasText: 'Builder Test' });
     await expect(row).toHaveCount(1);
@@ -427,4 +429,33 @@ test('the mission builder: open it from DEVELOPER, add craft, save, and find it 
     await expect(page.locator('#mission-briefing')).toContainText('Builder Test');
     await page.locator('#mission-briefing .question-btn[data-topic="threats"]').click();
     await expect(page.locator('#mission-briefing')).toContainText('Y-W GOLD');
+});
+
+test('cutscenes play again from the campaign: the opening from the galaxy, a finished battle\'s from its missions, and none that isn\'t here', async ({ page }) => {
+    const B1 = ['missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser', 'missionDestroyLulsla'];
+    const button = page.locator('#campaignCutsceneBtn');
+    await openMainMenu(page);
+    await graduate(page);
+    // (game.js says there are no cutscenes)
+    await page.locator('.menu-item[name="campaign"]').click();
+    await expect(page.locator('#campaign-menu')).toBeVisible();
+    await expect(button).toBeHidden();
+    await clickById(page, 'campaignMainMenuBtn');
+
+    await page.route('**/cutscenes/*/scene.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await page.locator('.menu-item[name="campaign"]').click();
+    await expect(button).toHaveText('WATCH OPENING ►');
+    await expect(button).toBeVisible();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
+    await expect(button).toBeHidden();      // Battle 1 is still to be finished
+    await clickById(page, 'campaignBackBtn');
+    await clickById(page, 'campaignMainMenuBtn');
+    await page.evaluate(async keys => {
+        const store = await import('/js/pilot/PilotStore.js');
+        keys.forEach(key => store.default.completeMission(key));
+    }, B1);
+    await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.openBattle(1));
+    await expect(button).toHaveText('WATCH CUTSCENE ►');
+    await expect(button).toBeVisible();
 });
