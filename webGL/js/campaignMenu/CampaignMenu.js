@@ -5,7 +5,7 @@ import GalaxyMap from "./galaxyMap.js";
 import { customScene } from "./customScene.js";
 import customMissions from "../missionBuilder/customMissions.js";
 import { CRAFT_NAMES } from "../missionBriefing/craftRoster.js";
-import { OPENING, CUTSCENES, battleCutscene, cutsceneHere } from "../cutscene/cutscenes.js";
+import { OPENING, CUTSCENES, INTROS, battleCutscene, cutsceneHere } from "../cutscene/cutscenes.js";
 import { playCutscene } from "../cutscene/CutscenePlayer.js";
 
 // The campaign screen (#campaign-menu), in three modes over the galaxy map:
@@ -114,30 +114,35 @@ function selectCustom(index) {
     render();
 }
 
-// The opening from the galaxy, a finished battle's own from its missions; no
-// button for one that isn't earned, or isn't on this computer
+// The opening from the galaxy; from a battle's missions its intro, if it has
+// one, and once it is finished its own cutscene. No button for one that isn't earned, or isn't on this computer
 function cutsceneOffered() {
     const cutscene = mode === 'galaxy' ? OPENING : mode === 'battle' ? battleCutscene(battles[battleIndex], completed()) : null;
     return cutscene && cutscenesHere.has(cutscene.key) ? cutscene : null;
 }
 
+function introOffered() {
+    const intro = mode === 'battle' && battles[battleIndex] ? INTROS[battles[battleIndex].id] : null;
+    return intro && cutscenesHere.has(intro.key) ? intro : null;
+}
+
 function renderCutscene() {
-    const button = $('campaignCutsceneBtn'), cutscene = cutsceneOffered();
-    button.style.display = cutscene ? '' : 'none';
-    button.textContent = mode === 'galaxy' ? 'WATCH OPENING ►' : 'WATCH CUTSCENE ►';
+    [['campaignIntroBtn', introOffered()], ['campaignCutsceneBtn', cutsceneOffered()]].forEach(([id, cutscene]) => {
+        $(id).style.display = cutscene ? '' : 'none';
+        if (cutscene) $(id).textContent = cutscene.button || 'WATCH CUTSCENE ►';
+    });
 }
 
 async function findCutscenes() {
-    await Promise.all([OPENING, ...Object.values(CUTSCENES)].map(async ({ key }) => {
+    await Promise.all([OPENING, ...Object.values(CUTSCENES), ...Object.values(INTROS)].map(async ({ key }) => {
         if (!cutscenesHere.has(key) && await cutsceneHere(key)) cutscenesHere.add(key);
     }));
     renderCutscene();
 }
 
-async function watchCutscene() {
-    const cutscene = cutsceneOffered();
+async function watchCutscene(event, cutscene = cutsceneOffered()) {
     if (!cutscene) return;
-    $('campaignCutsceneBtn').blur();     // or Enter would play it again afterwards
+    event.currentTarget.blur();          // or Enter would play it again afterwards
     if (map) map.stop();                 // nothing of it shows meanwhile
     try {
         await playCutscene(cutscene.key);
@@ -269,7 +274,8 @@ function wire() {
     $('campaignEnterBtn').addEventListener('click', () => enterBattle());
     $('campaignBackBtn').addEventListener('click', backToGalaxy);
     $('campaignCustomBtn').addEventListener('click', () => selectBattle(CUSTOM));
-    $('campaignCutsceneBtn').addEventListener('click', watchCutscene);
+    $('campaignCutsceneBtn').addEventListener('click', event => watchCutscene(event));
+    $('campaignIntroBtn').addEventListener('click', event => watchCutscene(event, introOffered()));
 }
 
 function show() {

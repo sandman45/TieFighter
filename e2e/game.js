@@ -89,6 +89,9 @@ const test = base.test.extend({
         await page.route('**/images/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
         // no cutscenes: they are only on some computers, and the opening would cover the menus
         await page.route('**/cutscenes/**', route => route.fulfill({ status: 404 }));
+        // nor our own, which are always there
+        await page.route('**/js/cutscene/ownScenes.js', route => route.fulfill({ contentType: 'text/javascript',
+            body: 'export const OWN = {}; export const forPilot = scene => scene;' }));
         // nor the original's sounds: nothing here listens
         await page.route('**/original-sounds/**', route => route.fulfill({ status: 404 }));
         await page.addInitScript(drawNothing);

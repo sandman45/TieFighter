@@ -1,5 +1,5 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { craft, addEngines, flickerEngines } from '../campaignMenu/backdropModels.js';
+import { craft, addEngines, flickerEngines, PEOPLE } from '../campaignMenu/backdropModels.js';
 
 // The briefing's craft display: one craft at a time, lit and turning slowly
 // over a holographic ring, on its own small canvas. Make one and keep it
@@ -23,11 +23,18 @@ export function showScale(size) {
     return Math.max(1, Math.min(SHOW_BULK / bulk, MAX_LENGTH / longest));
 }
 
+// someone on show salutes now and then: up quickly, held, and down
+export function saluteAt(seconds) {
+    const t = seconds % 7, ease = x => { const s = Math.min(1, Math.max(0, x)); return s * s * (3 - 2 * s); };
+    return ease((t - 2) / 0.45) * (1 - ease((t - 5) / 0.6));
+}
+
 // `interactive`: drag to turn the craft (and tilt it), the wheel to zoom; it
 // goes back to turning by itself a little after it is let go (the model viewer)
 const RESUME_SECONDS = 3;
 const MAX_TILT = 1.2;
 const ZOOM = [0.45, 1.8];
+const NEAR_FACE = 0.24;
 
 export default function CraftViewer(canvas, { interactive = false } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -61,6 +68,7 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
     let wanted = null;
     let frame = null, last = null;
     let held = false, idle = RESUME_SECONDS, zoom = 1;
+    let person = false;        // someone, not a craft, is on show
 
     function resize() {
         const width = canvas.clientWidth || 300, height = canvas.clientHeight || 200;
@@ -76,7 +84,10 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
         idle += seconds;
         if (!held && idle >= RESUME_SECONDS) turntable.rotation.y += TURN * seconds;
         // engine halos show only while the stern faces the camera
-        turntable.children.forEach(seat => seat.children.forEach(ship => flickerEngines(ship, now / 1000, 0, camera)));
+        turntable.children.forEach(seat => seat.children.forEach(ship => {
+            flickerEngines(ship, now / 1000, 0, camera);
+            if (ship.userData.salute) ship.userData.salute(saluteAt(now / 1000));
+        }));
         ring.material.opacity = 0.5 + Math.sin(now / 400) * 0.15;
         renderer.render(scene, camera);
     }
@@ -90,10 +101,10 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
             // hers are slung under the hull, so it must hide their halos from above
             if (name === 'EXECUTOR') engines.forEach(glow => { glow.material.depthTest = true; });
         }
-        ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
+        if (!PEOPLE.includes(name)) ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
         const seat = new THREE.Group();
         seat.add(ship);
-        ship.position.y = FLOOR + HOVER - new THREE.Box3().setFromObject(ship).min.y;
+        ship.position.y = FLOOR + (PEOPLE.includes(name) ? 0 : HOVER) - new THREE.Box3().setFromObject(ship).min.y;
         return seat;
     }
 
@@ -105,8 +116,13 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
     }
     // nearer (factor below 1) or further, within ZOOM
     function zoomBy(factor) {
-        zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], zoom * factor));
+        zoom = Math.max(person ? NEAR_FACE : ZOOM[0], Math.min(ZOOM[1], zoom * factor));
         camera.position.copy(VIEW).sub(TARGET).multiplyScalar(zoom).add(TARGET);
+        // closing in on a person is closing in on the face, and from its height
+        const near = person ? Math.min(1, Math.max(0, (1 - zoom) / (1 - NEAR_FACE))) : 0;
+        const at = TARGET.clone().setY(TARGET.y + near * 2.9);
+        camera.position.y += (at.y + 0.1 - camera.position.y) * near;
+        camera.lookAt(at);
     }
     if (interactive) {
         let from = null;
@@ -143,6 +159,11 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
         // show a craft (by model name), in its side's colour; it appears when loaded
         async show(name, side = 'player') {
             wanted = name;
+            if (PEOPLE.includes(name) !== person) {
+                person = !person;
+                if (person) turntable.rotation.y = -0.5;      // face to face
+            }
+            zoomBy(1);
             ring.material.color.setHex(SIDE_COLOURS[side] || 0x00cc44);
             turntable.children.slice().forEach(child => turntable.remove(child));
             // one seat per craft, however often it is asked for while loading

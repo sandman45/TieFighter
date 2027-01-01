@@ -131,6 +131,13 @@ and both again from the campaign screen: WATCH OPENING on the galaxy map, WATCH 
 mission list of a battle you have finished (neither button shows for a cutscene that isn't on your
 computer). Settings → DEVELOPER → CUTSCENE lists them all: pick one and PLAY, finished or not.
 
+The prologue has two of our own, made with the game's ships and music, so the live site has
+them too: a pilot's arrival at Skystrike Academy, before their first training mission, and
+the graduation, after the last debrief, with the pilot's name and their wings. A
+distinguished graduate (every academy bonus goal met) gets gold ones, a guard of honour flown
+by the instructors, and a visit from the Executor, even if the last goal is met after graduating. WATCH ARRIVAL and WATCH GRADUATION in the prologue's mission list
+play them again.
+
 The opening's space shots (the fleet at Coruscant, the armada, the launch, the attack on
 the Rebel platform and the chase) are built again in 3D with the game's own ships, timed to the
 original's sounds, and so are the Emperor's palace on Coruscant and the title; the Emperor,
@@ -208,7 +215,8 @@ the campaign or your service record.
 
 **MODEL VIEWER** on the main menu shows every craft in the game on a
 turntable, grouped by kind (starfighters, shuttles and transports, freighters
-and cargo, capital ships, stations and mines), with its numbers: hull,
+and cargo, capital ships, stations and mines, and an Imperial officer, a
+cadet and a TIE pilot, who salute), with its numbers: hull,
 shields, speed, agility, size class, hyperdrive and warheads. Drag to turn
 and tilt it, use the wheel to zoom, and step through the craft with ◄ ► (or
 the arrow keys) or the list.
@@ -330,6 +338,8 @@ This model is used under CC BY-NC, so the game must stay non-commercial while it
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
 
 The Super Star Destroyer (`webGL/models/executor/executor.glb`, plated with the ISD model's textures), the Emperor's palace (`webGL/models/palace/palace.glb`), the contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`, after LucasArts' own models of the ship) and the tug (`webGL/models/tug`, on the shape of the original game's) were made for this game in Blender, after the original's.
+
+The Imperial officer, cadets and TIE pilots (`webGL/models/people`) were made for this game in Blender with [MPFB](https://static.makehumancommunity.org/mpfb.html), on [MakeHuman](https://static.makehumancommunity.org/about/license.html)'s body, skin, eyes and hair, which are CC0; their uniforms and the pilots' helmets are our own. [docs/people.md](docs/people.md) says how to change them or make more.
 
 ## Image credits
 

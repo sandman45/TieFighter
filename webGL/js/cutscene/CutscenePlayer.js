@@ -1,21 +1,28 @@
 import SettingsStore from "../settings/SettingsStore.js";
 import { updateVolumes } from "../utils/Audio.js";
+import PilotStore from "../pilot/PilotStore.js";
 import { pictureAt, textAt, lengthOf, shotAt } from "./cutsceneFrames.js";
+import { OWN, forPilot } from "./ownScenes.js";
 
-// Plays a cutscene (webGL/cutscenes/<key>, see cutscenes.js) over the whole
-// page. playCutscene resolves once it has ended or been skipped: true, or
+// Plays a cutscene (webGL/cutscenes/<key>, or one of our own, ownScenes.js: see
+// cutscenes.js) over the whole page. playCutscene resolves once it has ended or been skipped: true, or
 // false if there is no such cutscene here.
 //
 // Its painted shots are drawn on one canvas, its 3D ones (spaceShots.js, with
 // a renderer made for the scene and let go after it) on another beneath.
 
 const FADE_IN = 0.6, FADE_OUT = 1;
+const MUSIC_OUT = 2.5;    // one of our own ends before its music does
 const SKIP_KEYS = ['Escape', ' ', 'Enter'];
 const DRIFT = 0.12;       // seconds the picture may be off the voices before it is put right
 const WIDTH = 1440, HEIGHT = 1080;
 let playing = false;
 
-async function find(folder) {
+async function find(folder, key) {
+    if (OWN[key]) {
+        const pilot = PilotStore.getActivePilot();
+        return forPilot(OWN[key], { ...pilot, distinguished: PilotStore.getServiceRecord().distinguished });
+    }
     const found = await fetch(`${folder}/scene.json`).catch(() => null);
     if (!found || !found.ok) return null;
     const scene = await found.json().catch(() => null);
@@ -41,7 +48,7 @@ export async function playCutscene(key) {
     playing = true;
     try {
         const folder = `./cutscenes/${key}`;
-        const scene = await find(folder);
+        const scene = await find(folder, key);
         return scene ? await show(folder, scene) : false;
     } finally {
         playing = false;
@@ -79,9 +86,11 @@ async function show(folder, scene) {
     part('skip').addEventListener('click', skip);
 
     const settings = SettingsStore.getSettings();
-    const voices = track(`${folder}/voices.mp3`, settings.sfxEnabled, settings.sfxVolumePct * 1.6);
-    const music = scene.music ? track(`${folder}/music.mp3`, settings.musicEnabled, settings.musicVolumePct * 0.7) : null;
+    // (one of our own names its music, and has no voices: its sounds are played one by one)
+    const voices = scene.sounds ? null : track(`${folder}/voices.mp3`, settings.sfxEnabled, settings.sfxVolumePct * 1.6);
+    const music = scene.music ? track(scene.sounds ? scene.music : `${folder}/music.mp3`, settings.musicEnabled, settings.musicVolumePct * 0.7) : null;
     const sounds = [voices, music].filter(Boolean);
+    const cues = (scene.sounds || []).map(({ at, file, volume }) => ({ at, sound: track(file, settings.sfxEnabled, settings.sfxVolumePct * volume) }));
     // the game's own sounds wait
     updateVolumes({ ...SettingsStore.getAudioConfig(), music: false, sfx: false });
 
@@ -109,14 +118,14 @@ async function show(folder, scene) {
             if (skipped) return true;
         }
         part('wait').remove();
-        await run(scene, loaded, { sounds, voices, paint: part('paint'), under: part('space'), text: part('text'), stopWith: stop => { onSkip = stop; } });
+        await run(scene, loaded, { sounds, clock: voices || music, music: scene.sounds ? music : null, cues, paint: part('paint'), under: part('space'), text: part('text'), stopWith: stop => { onSkip = stop; } });
         return true;
     } catch (error) {
         console.warn('cutscene:', error);
         return false;
     } finally {
         window.removeEventListener('keydown', onKey, true);
-        sounds.forEach(sound => sound.pause());
+        [...sounds, ...cues.map(({ sound }) => sound)].forEach(sound => sound.pause());
         updateVolumes(SettingsStore.getAudioConfig());
         screen.remove();
         if (space) space.dispose();
@@ -136,23 +145,30 @@ async function load(folder, scene, canvas, progress, stopped) {
     return { pictures, space };
 }
 
-function run(scene, { pictures, space }, { sounds, voices, paint, under, text, stopWith }) {
+function run(scene, { pictures, space }, { sounds, clock, music, cues, paint, under, text, stopWith }) {
     const ctx = paint.getContext('2d');
     const scaleX = WIDTH / scene.width, scaleY = HEIGHT / scene.height;
     ctx.imageSmoothingQuality = 'high';
     sounds.forEach(sound => sound.play().catch(() => {}));      // a browser may refuse: then in silence
     return new Promise((resolve, reject) => {
         const length = lengthOf(scene);
-        let time = 0, last = null, request = null;
+        let time = 0, last = null, request = null, next = 0;
+        const loud = music ? music.volume : 0;
         const end = () => { cancelAnimationFrame(request); resolve(); };
         stopWith(end);
 
         const draw = now => {
             if (last !== null) time += Math.min((now - last) / 1000, 0.25);
             last = now;
-            // (voices that failed to load can say they are playing, at 0 for ever)
-            if (!voices.error && !voices.paused && !voices.ended && Math.abs(voices.currentTime - time) > DRIFT) time = voices.currentTime;
+            // (a sound that failed to load can say it is playing, at 0 for ever)
+            if (clock && !clock.error && !clock.paused && !clock.ended && Math.abs(clock.currentTime - time) > DRIFT) time = clock.currentTime;
             if (time >= length) return end();
+            // what sounds by now (not what a stall has left far behind)
+            while (next < cues.length && cues[next].at <= time) {
+                const { at, sound } = cues[next++];
+                if (time - at < 0.5) sound.play().catch(() => {});
+            }
+            if (music) music.volume = loud * Math.min(1, Math.max(0, (length - time) / MUSIC_OUT));
             const { shot, seconds } = shotAt(scene, time);
             const inSpace = !!(space && shot.space);
             under.style.visibility = inSpace ? 'visible' : 'hidden';

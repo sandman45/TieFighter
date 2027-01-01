@@ -1,22 +1,35 @@
 import { battleFinished } from "../campaignMenu/campaignProgress.js";
+import { OWN } from "./ownScenes.js";
 
 // The opening, before anything else, and the cutscene that follows each battle, as in the original (its battle
 // descriptions say which): battle id → folder of webGL/cutscenes. Those folders
 // are made on your own computer from your own copy of the original
 // (tools/cutscene-from-original.py) and never committed; without one the game
-// goes on as if the battle had no cutscene.
-export const OPENING = { key: 'opening', name: 'THE OPENING', when: 'SHOWN THE FIRST TIME THE GAME IS OPENED' };
+// goes on as if the battle had no cutscene. The prologue's two are our own
+// (ownScenes.js), and always here.
+export const OPENING = { key: 'opening', name: 'THE OPENING', when: 'SHOWN THE FIRST TIME THE GAME IS OPENED', button: 'WATCH OPENING ►' };
 export const CUTSCENES = {
+    P: { key: 'graduation', name: 'GRADUATION', when: 'SHOWN AFTER THE PROLOGUE', button: 'WATCH GRADUATION ►' },
     B1: { key: 'harkov', name: "HARKOV'S OFFER", when: 'SHOWN AFTER BATTLE 1' },
+};
+
+// and the one that comes before a battle's first mission, each pilot's first time
+export const INTROS = {
+    P: { key: 'arrival', name: 'ARRIVAL AT SKYSTRIKE', when: "SHOWN BEFORE A PILOT'S FIRST TRAINING MISSION", button: 'WATCH ARRIVAL ►' },
+};
+
+// one as only some pilots see it, for the DEVELOPER panel to play for any
+const VERSIONS = {
+    P: { key: 'distinguished', name: 'GRADUATION WITH DISTINCTION', when: 'SHOWN TO A DISTINGUISHED GRADUATE' },
 };
 
 // every cutscene there is, in story order, as the DEVELOPER panel lists them
 export const cutsceneList = () => [
     { ...OPENING, label: OPENING.name },
-    ...Object.entries(CUTSCENES)
-        .map(([id, cutscene]) => ({ ...cutscene, battle: Number(id.slice(1)) }))
+    ...[...Object.entries(INTROS), ...Object.entries(CUTSCENES), ...Object.entries(VERSIONS)]
+        .map(([id, cutscene]) => ({ ...cutscene, battle: Number(id.slice(1)) }))      // (the prologue is 0)
         .sort((a, b) => a.battle - b.battle)
-        .map(cutscene => ({ ...cutscene, label: `B${cutscene.battle} · ${cutscene.name}` })),
+        .map(cutscene => ({ ...cutscene, label: `${cutscene.battle ? `B${cutscene.battle}` : 'PROLOGUE'} · ${cutscene.name}` })),
 ];
 
 // the cutscene a mission just earned: its battle's, the first time every
@@ -26,13 +39,26 @@ export function cutsceneEarned(battle, before = [], after = []) {
     return !battleFinished(battle, before) && battleFinished(battle, after) ? CUTSCENES[battle.id].key : null;
 }
 
+// a graduate who has now met the last of the academy's bonus goals as well (two
+// service records, before the mission and after): the graduation again, with honours
+export const honoursEarned = (before, after) => (before.wings && !before.distinguished && after.distinguished ? CUTSCENES.P.key : null);
+
+// the one to show before a mission of this battle: its intro, to a pilot who
+// has neither seen it nor flown any of the battle
+export function introDue(battle, { completedMissions = [], cutscenesSeen = [] } = {}) {
+    const intro = battle && INTROS[battle.id];
+    if (!intro || cutscenesSeen.includes(intro.key)) return null;
+    return battle.missions.some(({ key }) => completedMissions.includes(key)) ? null : intro.key;
+}
+
 // the one a finished battle's mission list offers to play again, if it has one
 export function battleCutscene(battle, completed = []) {
     return battle && CUTSCENES[battle.id] && battleFinished(battle, completed) ? CUTSCENES[battle.id] : null;
 }
 
-// is a cutscene on this computer? (the live site has none)
+// is a cutscene on this computer? (the live site has only our own)
 export async function cutsceneHere(key) {
+    if (OWN[key]) return true;
     const found = await fetch(`./cutscenes/${key}/scene.json`, { method: 'HEAD' }).catch(() => null);
     return !!found && found.ok;
 }

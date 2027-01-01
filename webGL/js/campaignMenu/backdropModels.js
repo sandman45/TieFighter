@@ -1,5 +1,6 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { GLTFLoader } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/loaders/GLTFLoader.js';
+import { SkeletonUtils } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/utils/SkeletonUtils.js';
 import { glowTexture } from '../utils/glow.js';
 
 // Ship models for the campaign's backdrops (the galaxy map's fleet, each
@@ -16,6 +17,9 @@ export const URLS = {
     SHUTTLE: 'models/shuttle/shuttle.glb',
     ISD: 'models/destroyer/isd.glb',
     EXECUTOR: 'models/executor/executor.glb',
+    OFFICER: 'models/people/officer.glb',
+    CADET: 'models/people/cadet.glb',
+    TIE_PILOT: 'models/people/pilot.glb',
     A_WING: 'models/a-wing.glb',
     B_WING: 'models/b-wing.glb',
     X_WING: 'models/x-wing.glb',
@@ -46,7 +50,7 @@ export const URLS = {
 
 // the files' own noses: the Star Destroyer's is -Z already, the rest +Z (the
 // missions turn them with rotation.y 3.15)
-const FACING = { ISD: 0, VSD: 0, EXECUTOR: 0, PLATFORM: 0 };   // (the VSD's turned so, and the Executor made so, in Blender)
+const FACING = { ISD: 0, VSD: 0, EXECUTOR: 0, PLATFORM: 0, OFFICER: 0, CADET: 0, TIE_PILOT: 0 };   // (the VSD's turned so, and the Executor made so, in Blender)
 export const facing = name => (name in FACING ? FACING[name] : Math.PI);
 
 let load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail));
@@ -96,6 +100,89 @@ export function pose(model, animations, share) {
     return true;
 }
 
+// The academy's people (tools/imperial-people.py), made with a skeleton and clips
+// that each start from attention
+export const PEOPLE = ['OFFICER', 'CADET', 'TIE_PILOT'];
+// lighter ones, to fill the ranks behind
+const CROWD = ['cadet-a', 'cadet-b', 'cadet-c', 'pilot-a'];
+export const PERSONS = {
+    officer: URLS.OFFICER, cadet: URLS.CADET, pilot: URLS.TIE_PILOT,
+    'cadet-a': 'models/people/cadet-a.glb', 'cadet-b': 'models/people/cadet-b.glb', 'cadet-c': 'models/people/cadet-c.glb', 'pilot-a': 'models/people/pilot-a.glb',
+};
+// The menus draw colours as they come, with no gamma put back at the end: a
+// person's are given to them as they should look, or skin comes out dark and
+// orange. (The cutscenes do put it back, and take the file's own.)
+const painted = new Map();
+function asPainted(model) {
+    model.traverse(part => {
+        const { material } = part;
+        if (!material || !material.color) return;
+        if (!painted.has(material)) {
+            const made = material.clone();
+            made.color.convertLinearToSRGB();
+            if (made.map) {
+                made.map = made.map.clone();
+                made.map.encoding = THREE.LinearEncoding;
+                made.map.needsUpdate = true;
+            }
+            painted.set(material, made);
+        }
+        part.material = painted.get(material);
+    });
+}
+// acts(name, share): how far through a clip they are, 0 at attention
+function acting(model, animations) {
+    const mixer = new THREE.AnimationMixer(model), actions = {};
+    (animations || []).forEach(clip => {
+        const action = actions[clip.name] = mixer.clipAction(clip).play();
+        action.setLoop(THREE.LoopOnce);
+        action.clampWhenFinished = true;
+    });
+    const act = (name, share) => {
+        if (!actions[name]) return;
+        Object.values(actions).forEach(action => action.setEffectiveWeight(action === actions[name] ? 1 : 0));
+        actions[name].paused = false;
+        actions[name].time = actions[name].getClip().duration * Math.min(1, Math.max(0, share));
+        mixer.update(0);
+    };
+    act('salute', 0);
+    return act;
+}
+
+// Someone for a cutscene, as big as they are (in metres), standing on their
+// origin and looking along +Z: `who` is one of PERSONS. act(clip, share);
+// look(turn, nod) moves the head, speak(share) opens the mouth (the officer's).
+export async function person(who) {
+    const key = `people/${who}`;
+    if (!files.has(key)) files.set(key, load(PERSONS[who]));
+    const gltf = await files.get(key), model = SkeletonUtils.clone(gltf.scene), one = new THREE.Group();
+    one.name = `PERSON_${who}`;
+    one.add(model);
+    model.traverse(part => {
+        if (!part.isMesh) return;
+        part.castShadow = part.receiveShadow = true;
+        part.frustumCulled = false;       // (its box is where it stood when it was made)
+    });
+    const act = acting(model, gltf.animations);
+    // the clips leave these two still, so they can be turned from where they are
+    // (about the person's own axes, whichever way the bones' lie)
+    one.updateMatrixWorld(true);
+    const joint = name => {
+        const bone = model.getObjectByName(name);
+        if (!bone) return () => {};
+        const still = bone.quaternion.clone(), within = bone.parent.getWorldQuaternion(new THREE.Quaternion()).inverse();
+        const [x, y] = [[1, 0, 0], [0, 1, 0]].map(axis => new THREE.Vector3(...axis).applyQuaternion(within));
+        const by = new THREE.Quaternion();
+        return (turn, nod) => bone.quaternion.copy(still).premultiply(by.setFromAxisAngle(x, nod)).premultiply(by.setFromAxisAngle(y, turn));
+    };
+    const head = joint('head'), jaw = joint('jaw');
+    return Object.assign(one, { act, bone: name => model.getObjectByName(name),
+        look: (turn = 0, nod = 0) => head(turn, nod),
+        speak: share => jaw(0, share * JAW) });
+}
+const JAW = 0.12;        // radians
+export const crowd = kind => CROWD.filter(name => name.startsWith(kind));
+
 // a model scaled so its longest side is `length`, centred on its own origin
 export function fitModel(model, length) {
     const box = new THREE.Box3().setFromObject(model);
@@ -113,12 +200,14 @@ export function fitModel(model, length) {
 // shared); open: with its wings open (OPEN_POSE), for craft that move them
 export async function craft(name, length, { open = false } = {}) {
     const gltf = await file(name);
-    const model = gltf.scene.clone();
+    // (a person's skeleton has to be copied with it)
+    const model = PEOPLE.includes(name) ? SkeletonUtils.clone(gltf.scene) : gltf.scene.clone();
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
     model.scale.set(1, 1, 1);
     const set = name in OPEN_POSE ? wingClip(model, gltf.animations) : null;
     if (open && set) set(OPEN_POSE[name]);
+    if (PEOPLE.includes(name)) asPainted(model);
     const fitted = fitModel(model, length);
     fitted.rotation.y = facing(name);
     const ship = new THREE.Group();
@@ -126,6 +215,10 @@ export async function craft(name, length, { open = false } = {}) {
     ship.add(fitted);
     // wings(share): 0 closed (as the clip starts: the shuttle's up for
     // landing), 1 open as in flight; for craft whose wings move
+    if (PEOPLE.includes(name)) {
+        const act = acting(model, gltf.animations);
+        ship.userData.salute = share => act('salute', share);
+    }
     if (set) ship.userData.wings = share => set(OPEN_POSE[name] * Math.min(1, Math.max(0, share)));
     return ship;
 }

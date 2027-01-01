@@ -4,6 +4,8 @@ import { keyed, flyPath, aim, world, blast, seeded } from './spaceKit.js';
 import { space, several, quick, TIE_SPEED, seenFrom, deckAt, destroyer, COLD } from './shotKit.js';
 import { city } from './cityShot.js';
 import { logo } from './titleShot.js';
+import { ACADEMY_SHOTS } from './academyShots.js';
+import { CEREMONY_SHOTS, clearHalls } from './ceremonyShots.js';
 import { gunfire, flier, spot, emplacement } from './gunfire.js';
 import { GUNFIRE } from './gunfireTimes.js';
 
@@ -427,7 +429,7 @@ async function kill() {
     } };
 }
 
-export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo };
+export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo, ...ACADEMY_SHOTS, ...CEREMONY_SHOTS };
 
 // The renderer for a cutscene's 3D shots, on a canvas of its own. build() makes
 // every shot named and draws each a few times over, so that nothing is left to
@@ -437,6 +439,8 @@ export async function createSpace(canvas, { shots, pictures, onShot = () => {}, 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(canvas.width, canvas.height, false);
     renderer.outputEncoding = THREE.sRGBEncoding;      // as the missions
+    renderer.shadowMap.enabled = true;                 // for the lights that ask for it (the ceremony's)
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const built = new Map();
     const draw = (name, t) => {
         const { scene, camera, draw: place } = built.get(name);
@@ -456,6 +460,7 @@ export async function createSpace(canvas, { shots, pictures, onShot = () => {}, 
         dispose() {
             // what is only this renderer's; the models themselves are shared (backdropModels)
             built.clear();
+            clearHalls();
             renderer.dispose();
             renderer.forceContextLoss();
         },

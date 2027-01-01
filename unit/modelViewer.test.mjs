@@ -1,15 +1,17 @@
 // The MODEL VIEWER screen: every craft in the game, by kind, with its numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { element } from './support/page.mjs';
-import { URLS } from '../webGL/js/campaignMenu/backdropModels.js';
+import { URLS, PEOPLE, PERSONS } from '../webGL/js/campaignMenu/backdropModels.js';
 import { CRAFT_NAMES } from '../webGL/js/missionBriefing/craftRoster.js';
+import { saluteAt } from '../webGL/js/missionBriefing/craftViewer.js';
 import ModelViewer, { MODEL_GROUPS, ALL_MODELS, craftDetails } from '../webGL/js/modelViewer/ModelViewerScreen.js';
 
 test('the model viewer lists every model once, each with a name', () => {
     assert.deepEqual([...ALL_MODELS].sort(), Object.keys(URLS).sort());
     assert.equal(new Set(ALL_MODELS).size, ALL_MODELS.length);
-    ALL_MODELS.forEach(name => assert.ok(CRAFT_NAMES[name], name));
+    ALL_MODELS.forEach(name => assert.ok(PEOPLE.includes(name) || CRAFT_NAMES[name], name));
     assert.equal(MODEL_GROUPS[0].craft[0], 'TIE_FIGHTER');
 });
 
@@ -30,6 +32,25 @@ test('a craft\'s numbers: hull, shields, MGLT, agility, size class, hyperdrive, 
     // MGLT from the original's table: the VSD's 8.9, not the rounded game speed's 8
     assert.equal(Object.fromEntries(craftDetails('VSD').rows).SPEED, '9 MGLT');
     assert.equal(Object.fromEntries(craftDetails('ISD').rows).SPEED, '11 MGLT');
+});
+
+test('people: a name and no numbers, a skeleton and a salute, in textures the game can read', () => {
+    PEOPLE.forEach(name => {
+        assert.deepEqual(craftDetails(name), { title: `IMPERIAL ${name.replace('_', ' ')}`, group: 'PERSONNEL', rows: [] });
+    });
+    // those of the cutscenes' ranks too
+    Object.entries(PERSONS).forEach(([name, url]) => {
+        const file = readFileSync(new URL(`../webGL/${url}`, import.meta.url));
+        const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+        assert.deepEqual(gltf.animations.map(a => a.name).sort(), name === 'officer' ? ['pin', 'salute'] : ['salute'], name);
+        assert.equal(gltf.nodes.some(node => node.name === 'jaw'), name === 'officer', 'the officer speaks');
+        assert.equal(gltf.skins.length, 1, name);
+        // r119's loader knows no WebP
+        (gltf.images || []).forEach(image => assert.match(image.mimeType, /^image\/(png|jpeg)$/, name));
+    });
+    // at attention, up, held, and down again
+    assert.deepEqual([0, 1.9, 3, 4.9, 6, 7].map(saluteAt), [0, 0, 1, 1, 0, 0]);
+    assert.ok(saluteAt(2.2) > 0 && saluteAt(2.2) < 1);
 });
 
 test('the arrows step through every craft and wrap round; picking one shows its name and numbers', () => {
