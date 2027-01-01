@@ -151,6 +151,16 @@ function completeMission(key) {
     writePilots(pilots);
 }
 
+// the cutscenes shown to this pilot that come only once (cutscenes.js#INTROS)
+function sawCutscene(key) {
+    const pilots = getPilots();
+    const pilot = activeRecordOf(pilots);
+    const seen = pilot.cutscenesSeen || [];
+    if (seen.includes(key)) return;
+    pilot.cutscenesSeen = [...seen, key];
+    writePilots(pilots);
+}
+
 // a mission's secondary and bonus goals: kept as the best of every flight
 function recordMissionGoals(key, { secondary = false, bonus = false } = {}) {
     if (!key) return;
@@ -205,6 +215,7 @@ export default {
     incrementMissionsFlown,
     getCompletedMissions,
     completeMission,
+    sawCutscene,
     recordMissionGoals,
     recordFlightStats,
     getServiceRecord,

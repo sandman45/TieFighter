@@ -1,6 +1,6 @@
 import CraftViewer from '../missionBriefing/craftViewer.js';
 import { CRAFT_NAMES } from '../missionBriefing/craftRoster.js';
-import { URLS } from '../campaignMenu/backdropModels.js';
+import { URLS, PEOPLE } from '../campaignMenu/backdropModels.js';
 import { shipStats, sizeClass, hasHyperdrive, mglt, BASE_ROLL_SPEED } from '../data/shipStats.js';
 import { warheadLoadout } from '../data/warheadStats.js';
 
@@ -18,6 +18,7 @@ export const MODEL_GROUPS = [
     { title: 'FREIGHTERS & CARGO', craft: ['FREIGHTER', 'LITE_FREIGHTER', 'CARGO_FERRY', 'CONTAINER_TRANSPORT', 'MODULAR_CONVEYOR', 'CONTAINER'] },
     { title: 'CAPITAL SHIPS', craft: ['CORVETTE', 'MOD_CORVETTE', 'FRIGATE', 'ESCORT_CARRIER', 'LIGHT_CRUISER', 'VSD', 'ISD', 'EXECUTOR'] },
     { title: 'STATIONS & MINES', craft: ['PLATFORM', 'NAV_BUOY', 'MINE'] },
+    { title: 'PERSONNEL', craft: PEOPLE },
 ];
 export const ALL_MODELS = MODEL_GROUPS.flatMap(group => group.craft);
 
@@ -25,6 +26,7 @@ const words = name => String(name).replace(/_/g, ' ');
 
 // the rows of the stats panel for one craft (game units, speed in MGLT)
 export function craftDetails(name) {
+    if (PEOPLE.includes(name)) return { title: `IMPERIAL ${words(name)}`, group: 'PERSONNEL', rows: [] };
     const stats = shipStats(name);
     const warheads = warheadLoadout(name);
     const rows = [];

@@ -27,7 +27,7 @@ import { setAllMissionsOpen } from "./campaignMenu/campaignProgress.js";
 import MissionBuilderScreen from "./missionBuilder/MissionBuilderScreen.js";
 import customMissions from "./missionBuilder/customMissions.js";
 import { isCustomKey } from "./missionBuilder/missionDraft.js";
-import { cutsceneEarned, OPENING, openingDue, openingSeen } from "./cutscene/cutscenes.js";
+import { cutsceneEarned, honoursEarned, introDue, OPENING, openingDue, openingSeen } from "./cutscene/cutscenes.js";
 import { playCutscene } from "./cutscene/CutscenePlayer.js";
 import { loadOriginalSounds } from "./utils/originalSounds.js";
 import initMenuSounds from "./utils/menuSounds.js";
@@ -126,7 +126,8 @@ EventBus.subscribe(events.MISSION_COMPLETE, () => {
 	PilotStore.recordMissionGoals(activeMissionKey, { secondary: goals.secondary === true, bonus: goals.bonus === true });
 	const bonus = PilotStore.awardMissionCompleteBonus();
 	// the battle's last mission: its cutscene follows the debrief
-	const cutscene = cutsceneEarned(battleOfMission(activeMissionKey), doneBefore, PilotStore.getActivePilot().completedMissions);
+	const cutscene = cutsceneEarned(battleOfMission(activeMissionKey), doneBefore, PilotStore.getActivePilot().completedMissions)
+		|| honoursEarned(recordBefore, PilotStore.getServiceRecord());
 	showDebrief('success', null, getMissionScore() + bonus, { recordBefore, goals, cutscene });
 });
 
@@ -614,8 +615,18 @@ function onSubMenuItemClick(event) {
 		CampaignMenu.close();
 		loadingElem.style.visibility = "hidden";
 
-		showMissionBriefing(subMenuItem);
+		briefAfterIntro(subMenuItem);
 	}
+}
+
+// a battle's intro, if it has one and this pilot is new to it, then the briefing
+async function briefAfterIntro(missionKey) {
+	const intro = introDue(battleOfMission(missionKey), PilotStore.getActivePilot());
+	if (intro) {
+		PilotStore.sawCutscene(intro);
+		await playCutscene(intro);
+	}
+	showMissionBriefing(missionKey);
 }
 
 function showMissionBriefing(missionKey) {

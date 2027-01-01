@@ -8,6 +8,7 @@ import { bolts, blast, keyed, flyPath } from './spaceKit.js';
 // where each craft's guns are, as shares of its length, its nose to -Z
 const MUZZLES = {
     TIE_INTERCEPTOR: [[[-0.42, 0.14, -0.46], [0.42, 0.14, -0.46]], [[-0.42, -0.14, -0.46], [0.42, -0.14, -0.46]]],
+    TIE_FIGHTER: [[[-0.02, -0.03, -0.155], [0.02, -0.03, -0.155]], [[-0.02, -0.03, -0.155], [0.02, -0.03, -0.155]]],
     X_WING: [[[-0.41, 0.12, -0.2], [0.41, -0.12, -0.2]], [[-0.41, -0.12, -0.2], [0.41, 0.12, -0.2]]],
 };
 

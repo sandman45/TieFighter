@@ -78,6 +78,26 @@ Painted shots:
   (the title), not upscaled.
 - Check what a place is before building it (Coruscant is a city all over; the Rebel base's world is not).
 
+## One of our own
+
+The prologue's two (`arrival`, `graduation`) use nothing of the original's, so they need no tool and no
+ignored folder, and deploy. Their shots are in `academyShots.js`; their order, words, music and sounds in
+`ownScenes.js#OWN`; when they play, in `cutscenes.js` (`INTROS` before a battle, `CUTSCENES` after it).
+A shot with `honours` is only for a distinguished graduate (the DEVELOPER list's GRADUATION WITH DISTINCTION
+plays them for any pilot); what follows it moves up when it is left out.
+`shots.js` sheets and checks them too (`?gold` for the distinguished graduate's wings). A light from below
+(`over`'s) keeps undersides from being black over a bright planet, and a shot needs something moving in it
+to its last second.
+
+People of our own (an officer, cadets and TIE pilots) come from `tools/imperial-people.py` (to change or add one: [people.md](people.md)); the
+graduation's ceremony (`ceremonyShots.js`) shows how they are used: `person(who)`, then `act`, `look` and
+`speak` from the shot's own time. What it taught:
+- this renderer puts the gamma back, so a colour picked by eye needs `convertSRGBToLinear()`, or a dark hall comes out white;
+- a mouth has to open wider than seems right, and the camera be close, or nobody sees it move;
+- a glowing material of a model (the station's force field) comes out near white too: `academyShots.js#academy` dims copies of it;
+- for a crowd, use the light copies, with several faces, and none of them the lead's;
+- check hands from in front, above and below: a salute is palm down.
+
 ## What is left
 
 From the game's `RESOURCE/SCENEn.LFD`. That scene *n* is Battle *n*'s is from the names and what is

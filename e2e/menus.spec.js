@@ -431,6 +431,28 @@ test('the mission builder: open it from DEVELOPER, add craft, save, and find it 
     await expect(page.locator('#mission-briefing')).toContainText('Y-W GOLD');
 });
 
+test('a new pilot\'s first training mission starts with the arrival, once', async ({ page }) => {
+    // (a scene of half a second with nothing to draw)
+    await page.route('**/js/cutscene/ownScenes.js', route => route.fulfill({ contentType: 'text/javascript', body: `
+        const scene = { fps: 10, width: 320, height: 240, images: [], sounds: [], seconds: 0.5, shots: [{ name: 'a', from: 0, seconds: 0.5, cuts: [], text: [], frames: [[]] }] };
+        export const OWN = { arrival: scene, graduation: scene }; export const forPilot = scene => scene;` }));
+    await openMainMenu(page);
+    await page.evaluate(() => { window.shown = 0; new MutationObserver(list => list.forEach(({ addedNodes }) => addedNodes.forEach(({ id }) => { if (id === 'cutscene') window.shown++; }))).observe(document.body, { childList: true }); });
+    const intro = page.locator('#campaignIntroBtn'), briefing = page.locator('#mission-briefing');
+    await page.locator('.menu-item[name="campaign"]').click();
+    await expect(intro).toBeHidden();
+    await clickById(page, 'campaignEnterBtn');
+    await expect(intro).toHaveText('WATCH ARRIVAL ►');
+    await expect(page.locator('#campaignCutsceneBtn')).toBeHidden();     // not graduated yet
+    await clickById(page, 'campaignJoinBtn');
+    await expect(briefing).toBeVisible();
+    expect(await page.evaluate(() => window.shown)).toBe(1);
+    await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.openBattle(0));
+    await page.evaluate(() => document.getElementById('campaignJoinBtn').click());
+    await expect(briefing).toBeVisible();
+    expect(await page.evaluate(() => window.shown)).toBe(1);
+});
+
 test('cutscenes play again from the campaign: the opening from the galaxy, a finished battle\'s from its missions, and none that isn\'t here', async ({ page }) => {
     const B1 = ['missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser', 'missionDestroyLulsla'];
     const button = page.locator('#campaignCutsceneBtn');

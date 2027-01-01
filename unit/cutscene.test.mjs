@@ -7,7 +7,8 @@ import { setModelLoader } from '../webGL/js/campaignMenu/backdropModels.js';
 import { GUNFIRE } from '../webGL/js/cutscene/gunfireTimes.js';
 import { SHOTS } from '../webGL/js/cutscene/spaceShots.js';
 import { keyed, flyPath } from '../webGL/js/cutscene/spaceKit.js';
-import { CUTSCENES, cutsceneEarned, battleCutscene, cutsceneHere, cutsceneList } from '../webGL/js/cutscene/cutscenes.js';
+import { OWN, forPilot } from '../webGL/js/cutscene/ownScenes.js';
+import { CUTSCENES, INTROS, introDue, honoursEarned, cutsceneEarned, battleCutscene, cutsceneHere, cutsceneList } from '../webGL/js/cutscene/cutscenes.js';
 import { pictureAt, textAt, lengthOf, shotAt } from '../webGL/js/cutscene/cutsceneFrames.js';
 
 const image = (x, y, w, h, more) => ({ x, y, w, h, cx: x + w / 2, cy: y + h / 2, area: w * h, ...more });
@@ -20,15 +21,17 @@ test('a finished battle offers its cutscene again, an unfinished one doesn\'t', 
     const all = battle.missions.map(({ key }) => key);
     assert.equal(battleCutscene(battle, all), CUTSCENES.B1);
     assert.equal(battleCutscene(battle, all.slice(1)), null);
-    assert.equal(battleCutscene(battles[0], battles[0].missions.map(({ key }) => key)), null, 'the prologue has none');
+    assert.equal(battleCutscene(battles[0], battles[0].missions.map(({ key }) => key)), CUTSCENES.P, 'the prologue: the graduation');
+    assert.equal(battleCutscene(battles[0], [battles[0].missions[0].key]), null);
 });
 
 test('the DEVELOPER panel lists every cutscene, the opening first, then by battle', () => {
     CUTSCENES.B13 = { key: 'last', name: 'LAST' };
     CUTSCENES.B2 = { key: 'second', name: 'SECOND' };
     try {
-        assert.deepEqual(cutsceneList().map(({ key }) => key), ['opening', 'harkov', 'second', 'last']);
-        assert.equal(cutsceneList()[1].label, "B1 · HARKOV'S OFFER");
+        assert.deepEqual(cutsceneList().map(({ key }) => key), ['opening', 'arrival', 'graduation', 'distinguished', 'harkov', 'second', 'last']);
+        assert.equal(cutsceneList()[1].label, 'PROLOGUE · ARRIVAL AT SKYSTRIKE');
+        assert.equal(cutsceneList()[4].label, "B1 · HARKOV'S OFFER");
     } finally {
         delete CUTSCENES.B13;
         delete CUTSCENES.B2;
@@ -42,6 +45,7 @@ test('a cutscene is only offered where its files are', async t => {
     globalThis.fetch = async url => { asked.push(url); return { ok: url.includes('opening') }; };
     assert.equal(await cutsceneHere('opening'), true);
     assert.equal(await cutsceneHere('harkov'), false);
+    assert.equal(await cutsceneHere('arrival'), true, 'ours need no files');
     assert.deepEqual(asked, ['./cutscenes/opening/scene.json', './cutscenes/harkov/scene.json']);
     globalThis.fetch = async () => { throw new Error('offline'); };
     assert.equal(await cutsceneHere('opening'), false);
@@ -53,9 +57,62 @@ test('a battle\'s cutscene follows the mission that finishes it, once', () => {
     assert.equal(cutsceneEarned(battle, all.slice(0, -1), all), 'harkov');
     assert.equal(cutsceneEarned(battle, all.slice(0, -2), all.slice(0, -1)), null, 'a mission still to fly');
     assert.equal(cutsceneEarned(battle, all, all), null, 'flown again');
-    assert.equal(cutsceneEarned(battles[0], [], battles[0].missions.map(({ key }) => key)), null, 'no cutscene for the prologue');
+    assert.equal(cutsceneEarned(battles[0], [], battles[0].missions.map(({ key }) => key)), 'graduation');
     assert.equal(cutsceneEarned(null, [], []), null);
     Object.keys(CUTSCENES).forEach(id => assert.ok(battles.some(other => other.id === id), id));
+});
+
+test('the arrival comes before a pilot\'s first training mission, and only then', () => {
+    const [academy, next] = battles, key = academy.missions[0].key;
+    assert.equal(introDue(academy, {}), INTROS.P.key);
+    assert.equal(introDue(academy, { cutscenesSeen: ['arrival'] }), null, 'seen');
+    assert.equal(introDue(academy, { completedMissions: [key] }), null, 'a pilot already in training');
+    assert.equal(introDue(next, {}), null);
+    assert.equal(introDue(null, {}), null, 'a custom mission');
+});
+
+test('our own cutscenes: shots end to end, words long enough to read, and every sound is here', () => {
+    // (as written, and as each kind of graduate sees them)
+    const seen = Object.entries(OWN).flatMap(([key, scene]) => [[key, scene], [key, forPilot(scene, {})], [key, forPilot(scene, { distinguished: true })]]);
+    seen.forEach(([key, scene]) => {
+        scene.shots.forEach((shot, i) => {
+            near(shot.from, i ? scene.shots[i - 1].from + scene.shots[i - 1].seconds : 0);
+            shot.text.forEach(([from, to, line], n) => {
+                assert.ok(to <= shot.seconds * 10 && (!n || from >= shot.text[n - 1][1]), `${key}: ${line}`);
+                assert.ok((to - from) / 10 >= 1 + line.length * 0.045, `${key}: too quick to read: ${line}`);
+            });
+        });
+        near(scene.seconds, scene.shots.reduce((sum, { seconds }) => sum + seconds, 0));
+        [scene.music, ...scene.sounds.map(({ file }) => file)].forEach(file => assert.ok(fs.existsSync(new URL(`../webGL/${file}`, import.meta.url)), file));
+        scene.sounds.forEach(({ at }, i) => assert.ok(at < scene.seconds && (!i || at >= scene.sounds[i - 1].at)));
+    });
+});
+
+test('the graduation names the pilot, and gives a distinguished graduate gold wings', () => {
+    const wings = pilot => forPilot(OWN.graduation, pilot).shots.find(({ space }) => space === 'wings');
+    assert.equal(wings({ name: 'MAAREK', rank: 'FLT. OFFICER' }).text[0][2], 'FLT. OFFICER MAAREK');
+    assert.equal(wings({ name: 'MAAREK' }).gold, false);
+    assert.equal(wings({ distinguished: true }).gold, true);
+    assert.notEqual(wings({ distinguished: true }).text[1][2], wings({}).text[1][2]);
+    assert.ok(!JSON.stringify(forPilot(OWN.graduation, {})).includes('{'.concat('pilot}')));
+});
+
+test('a distinguished graduate alone has the guard of honour and the Executor', () => {
+    const seen = (key, pilot) => forPilot(OWN[key], pilot).shots.map(({ space }) => space);
+    const ceremony = ['assembly', 'goran', 'ranks', 'pinning', 'wings', 'formation'];
+    assert.deepEqual(seen('graduation', {}), ['parade', ...ceremony, 'salute', 'aboard', 'away']);
+    assert.deepEqual(seen('graduation', { distinguished: true }), ['parade', ...ceremony, 'salute', 'guard', 'executor', 'aboard', 'away']);
+    assert.deepEqual(seen('distinguished', {}), seen('graduation', { distinguished: true }), 'the DEVELOPER panel\'s, for any pilot');
+    // what follows them moves up, its sounds too
+    const jump = pilot => { const { sounds, shots } = forPilot(OWN.graduation, pilot); return sounds[sounds.length - 1].at - shots[shots.length - 1].from; };
+    near(jump({}), jump({ distinguished: true }));
+});
+
+test('meeting the last bonus goal after graduating brings the graduation again, once', () => {
+    const graduate = { wings: true, distinguished: false }, honoured = { wings: true, distinguished: true };
+    assert.equal(honoursEarned(graduate, honoured), 'graduation');
+    assert.equal(honoursEarned(honoured, honoured), null);
+    assert.equal(honoursEarned(graduate, graduate), null);
 });
 
 test('a part glides between the original\'s frames', () => {
@@ -136,11 +193,13 @@ test('a craft on a path flies nose first, and is seen only while on it', () => {
 test('every 3D shot the opening names is there, and plays through', async () => {
     const tool = fs.readFileSync(new URL('../tools/cutscene-from-original.py', import.meta.url), 'utf8');
     const named = [...tool.matchAll(/'space': '(\w+)'/g)].map(([, name]) => name);
-    assert.deepEqual([...named].sort(), Object.keys(SHOTS).sort());
+    const own = Object.values(OWN).flatMap(({ shots }) => shots);
+    assert.deepEqual([...new Set([...named, ...own.map(({ space }) => space)])].sort(), Object.keys(SHOTS).sort());
     setModelLoader(async () => ({ scene: new THREE.Group().add(new THREE.Mesh(new THREE.BoxBufferGeometry(1, 0.3, 1), new THREE.MeshBasicMaterial())), animations: [] }));
     const lasts = { fleet: 25.3, city: 10.1, swarm: 7, launch: 8.2, platform: 5.8, deck: 16.6, escape: 10.2, kill: 12.7, logo: 22.9 };      // the films' seconds
     // (the crawl writes on a canvas, which there is none of here)
-    for (const name of named.filter(shot => shot !== 'crawl')) {
+    own.forEach(({ space, seconds }) => { lasts[space] = seconds; });
+    for (const name of Object.keys(lasts)) {
         const { scene: built, camera, draw, fire } = await SHOTS[name]({ shot: {}, pictures: {} });
         // every bolt a craft fires goes out ahead of it
         if (fire) fire.flying.forEach(({ shooter, at, off }) => assert.ok(off < 0.62, `${name}: ${shooter} at ${at} fires ${Math.round(off * 57.3)} degrees off its nose`));
