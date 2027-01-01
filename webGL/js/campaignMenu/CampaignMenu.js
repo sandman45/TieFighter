@@ -1,15 +1,20 @@
-import battles, { BATTLE_COUNT } from "./battles.js";
+import battles, { BATTLE_COUNT, CUSTOM_SYSTEM } from "./battles.js";
 import { STATE, battleState, missionState, currentBattleIndex } from "./campaignProgress.js";
 import PilotStore from "../pilot/PilotStore.js";
 import GalaxyMap from "./galaxyMap.js";
+import { customScene } from "./customScene.js";
 import customMissions from "../missionBuilder/customMissions.js";
 import { CRAFT_NAMES } from "../missionBriefing/craftRoster.js";
+import { OPENING, CUTSCENES, battleCutscene, cutsceneHere } from "../cutscene/cutscenes.js";
+import { playCutscene } from "../cutscene/CutscenePlayer.js";
 
 // The campaign screen (#campaign-menu), in three modes over the galaxy map:
 //   galaxy: pick a battle (its system on the map, ◄ ► or the arrow keys)
 //   battle: the battle's missions, in order; BRIEFING ► opens the one picked
-//   custom: the missions made in the mission builder (customMissions.js),
-//           always open, apart from the campaign and the service record
+//   custom: the missions made in the mission builder (customMissions.js), the
+//           same way: their own stop on the map after the last battle (battleIndex
+//           battles.length), ENTER, then the list, each with a scene of its own
+//           (customScene.js). Always open, apart from the campaign and the record
 // BRIEFING ► is #campaignJoinBtn, a .sub-menu-item named after the mission's
 // campaign.js key: main.js's onSubMenuItemClick takes it to the briefing.
 
@@ -26,6 +31,7 @@ let wired = false;
 let mode = 'galaxy';
 let battleIndex = 0;
 let missionIndex = 0;
+const cutscenesHere = new Set();   // the cutscenes this computer has
 
 const $ = id => document.getElementById(id);
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -37,7 +43,11 @@ function ensureMap() {
     if (map) return;
     try {
         map = GalaxyMap($('galaxyCanvas'), $('galaxy-labels'), {
-            battles, states: battleStates(), onPick: index => mode === 'galaxy' ? selectBattle(index) : null,
+            battles, states: battleStates(), outposts: [CUSTOM_SYSTEM],
+            onPick: index => {
+                if (mode !== 'galaxy') return;
+                selectBattle(index);
+            },
         });
     } catch (error) {
         // no WebGL: the lists still work without the map
@@ -46,8 +56,12 @@ function ensureMap() {
     }
 }
 
+// the stops on the map: the battles, then the custom missions if there are any
+const CUSTOM = battles.length;
+const lastStop = () => customMissions.list().length ? CUSTOM : CUSTOM - 1;
+
 function selectBattle(index) {
-    battleIndex = Math.max(0, Math.min(battles.length - 1, index));
+    battleIndex = Math.max(0, Math.min(lastStop(), index));
     if (map) map.select(battleIndex);
     render();
 }
@@ -61,6 +75,7 @@ function selectMission(index) {
 }
 
 function enterBattle(index = battleIndex) {
+    if (index === CUSTOM) return enterCustom();
     if (!OPEN.includes(battleStates()[index])) return;
     battleIndex = index;
     mode = 'battle';
@@ -77,19 +92,58 @@ function enterBattle(index = battleIndex) {
 
 function backToGalaxy() {
     mode = 'galaxy';
+    if (map) map.showBattle(-1);
+    selectBattle(battleIndex);
+}
+
+// the mission builder's missions, any of them open
+function enterCustom(index = 0) {
+    mode = 'custom';
+    battleIndex = CUSTOM;
+    if (map) map.select(CUSTOM, { close: true });
+    selectCustom(index);
+}
+
+function selectCustom(index) {
+    const missions = customMissions.list();
+    missionIndex = Math.max(0, Math.min(missions.length - 1, index));
     if (map) {
-        map.select(battleIndex);
-        map.showBattle(-1);
+        if (missions.length) map.showSetting(customScene(missions[missionIndex].mission));
+        else map.showBattle(-1);
     }
     render();
 }
 
-// the mission builder's missions, any of them open
-function enterCustom() {
-    mode = 'custom';
-    missionIndex = 0;
-    if (map) map.showBattle(-1);
-    render();
+// The opening from the galaxy, a finished battle's own from its missions; no
+// button for one that isn't earned, or isn't on this computer
+function cutsceneOffered() {
+    const cutscene = mode === 'galaxy' ? OPENING : mode === 'battle' ? battleCutscene(battles[battleIndex], completed()) : null;
+    return cutscene && cutscenesHere.has(cutscene.key) ? cutscene : null;
+}
+
+function renderCutscene() {
+    const button = $('campaignCutsceneBtn'), cutscene = cutsceneOffered();
+    button.style.display = cutscene ? '' : 'none';
+    button.textContent = mode === 'galaxy' ? 'WATCH OPENING ►' : 'WATCH CUTSCENE ►';
+}
+
+async function findCutscenes() {
+    await Promise.all([OPENING, ...Object.values(CUTSCENES)].map(async ({ key }) => {
+        if (!cutscenesHere.has(key) && await cutsceneHere(key)) cutscenesHere.add(key);
+    }));
+    renderCutscene();
+}
+
+async function watchCutscene() {
+    const cutscene = cutsceneOffered();
+    if (!cutscene) return;
+    $('campaignCutsceneBtn').blur();     // or Enter would play it again afterwards
+    if (map) map.stop();                 // nothing of it shows meanwhile
+    try {
+        await playCutscene(cutscene.key);
+    } finally {
+        if (map && isOpen()) map.start();
+    }
 }
 
 function renderCustom() {
@@ -103,7 +157,6 @@ function renderCustom() {
     $('campaignJoinBtn').style.display = '';
     $('battlePanelTitle').textContent = 'CUSTOM MISSIONS';
     $('battlePanelSummary').textContent = 'Made in the mission builder (Settings · Developer). They don\'t count toward the campaign or your service record.';
-    missionIndex = Math.max(0, Math.min(missions.length - 1, missionIndex));
     const list = $('campaignMissionList');
     list.innerHTML = '';
     missions.forEach(({ title, mission, repo }, index) => {
@@ -115,7 +168,7 @@ function renderCustom() {
             <span class="campaign-mission-name">${escapeHtml(title)}</span>
             <span class="campaign-mission-craft">${escapeHtml(CRAFT_NAMES[flown] || flown)}</span>
             <span class="campaign-state state-available">${repo ? 'SHIPPED' : 'THIS BROWSER'}</span>`;
-        row.addEventListener('click', () => { missionIndex = index; render(); });
+        row.addEventListener('click', () => selectCustom(index));
         row.addEventListener('dblclick', () => $('campaignJoinBtn').click());
         list.appendChild(row);
     });
@@ -124,24 +177,46 @@ function renderCustom() {
     join.setAttribute('name', missions.length ? missions[missionIndex].key : 'none');
 }
 
+// the custom missions picked on the map, not yet entered
+function renderCustomStop() {
+    const count = customMissions.list().length;
+    showGalaxyPanel();
+    $('galaxyBattleNumber').textContent = 'MISSION BUILDER';
+    $('galaxyBattleTitle').textContent = CUSTOM_SYSTEM.title;
+    $('galaxyBattlePlace').textContent = CUSTOM_SYSTEM.place;
+    $('galaxyBattleSummary').textContent = CUSTOM_SYSTEM.summary;
+    $('galaxyBattleMissions').textContent = `${count} MISSION${count === 1 ? '' : 'S'}`;
+    $('galaxyBattleState').textContent = STATE_TEXT[STATE.AVAILABLE];
+    $('galaxyBattleState').className = `campaign-state state-${STATE.AVAILABLE}`;
+    $('campaignEnterBtn').textContent = 'ENTER ►';
+    $('campaignEnterBtn').disabled = false;
+}
+
+// what the galaxy shows whichever stop is picked
+function showGalaxyPanel() {
+    $('campaign-menu').dataset.mode = mode;
+    $('campaignBattleLabel').textContent = 'GALAXY MAP';
+    $('galaxyPanel').style.display = '';
+    $('battlePanel').style.display = 'none';
+    ['campaignBackBtn', 'campaignJoinBtn'].forEach(id => { $(id).style.display = 'none'; });
+    ['campaignMainMenuBtn', 'campaignBrowseRow', 'campaignEnterBtn'].forEach(id => { $(id).style.display = ''; });
+    $('campaignCustomBtn').style.display = lastStop() === CUSTOM ? '' : 'none';
+    $('campaignCustomBtn').disabled = battleIndex === CUSTOM;
+    $('campaignPageIndicator').textContent = `${battleIndex + 1} / ${lastStop() + 1}`;
+    $('campaignPrevBtn').disabled = battleIndex === 0;
+    $('campaignNextBtn').disabled = battleIndex === lastStop();
+}
+
 function render() {
+    renderCutscene();
     if (mode === 'custom') return renderCustom();
+    if (battleIndex === CUSTOM) return renderCustomStop();
     const battle = battles[battleIndex];
     const state = battleStates()[battleIndex];
     const galaxy = mode === 'galaxy';
 
-    $('campaign-menu').dataset.mode = mode;
-    $('campaignBattleLabel').textContent = galaxy ? 'GALAXY MAP' : battle.name;
-    $('galaxyPanel').style.display = galaxy ? '' : 'none';
-    $('battlePanel').style.display = galaxy ? 'none' : '';
-    $('campaignBackBtn').style.display = galaxy ? 'none' : '';
-    $('campaignMainMenuBtn').style.display = galaxy ? '' : 'none';
-    $('campaignBrowseRow').style.display = galaxy ? '' : 'none';
-    $('campaignEnterBtn').style.display = galaxy ? '' : 'none';
-    $('campaignJoinBtn').style.display = galaxy ? 'none' : '';
-    $('campaignCustomBtn').style.display = galaxy && customMissions.list().length ? '' : 'none';
-
     if (galaxy) {
+        showGalaxyPanel();
         $('galaxyBattleNumber').textContent = battle.prologue ? 'PROLOGUE · FLIGHT TRAINING' : `BATTLE ${battle.number} OF ${BATTLE_COUNT}`;
         $('galaxyBattleTitle').textContent = battle.title;
         $('galaxyBattlePlace').textContent = battle.place || '';
@@ -150,12 +225,17 @@ function render() {
         const status = $('galaxyBattleState');
         status.textContent = STATE_TEXT[state];
         status.className = `campaign-state state-${state}`;
-        $('campaignPageIndicator').textContent = `${battleIndex + 1} / ${battles.length}`;
-        $('campaignPrevBtn').disabled = battleIndex === 0;
-        $('campaignNextBtn').disabled = battleIndex === battles.length - 1;
+        $('campaignEnterBtn').textContent = 'ENTER BATTLE ►';
         $('campaignEnterBtn').disabled = !OPEN.includes(state);
         return;
     }
+
+    $('campaign-menu').dataset.mode = mode;
+    $('campaignBattleLabel').textContent = battle.name;
+    $('galaxyPanel').style.display = 'none';
+    $('battlePanel').style.display = '';
+    ['campaignMainMenuBtn', 'campaignBrowseRow', 'campaignEnterBtn', 'campaignCustomBtn'].forEach(id => { $(id).style.display = 'none'; });
+    ['campaignBackBtn', 'campaignJoinBtn'].forEach(id => { $(id).style.display = ''; });
 
     $('battlePanelTitle').textContent = battle.title;
     $('battlePanelSummary').textContent = [battle.place, battle.summary].filter(Boolean).join(' · ');
@@ -188,7 +268,8 @@ function wire() {
     $('campaignNextBtn').addEventListener('click', () => selectBattle(battleIndex + 1));
     $('campaignEnterBtn').addEventListener('click', () => enterBattle());
     $('campaignBackBtn').addEventListener('click', backToGalaxy);
-    $('campaignCustomBtn').addEventListener('click', enterCustom);
+    $('campaignCustomBtn').addEventListener('click', () => selectBattle(CUSTOM));
+    $('campaignCutsceneBtn').addEventListener('click', watchCutscene);
 }
 
 function show() {
@@ -196,9 +277,11 @@ function show() {
     ensureMap();
     if (map) {
         map.setStates(battleStates());
+        map.showOutposts(customMissions.list().length > 0);
         map.start();
     }
     $('campaign-menu').style.visibility = 'visible';
+    findCutscenes();
 }
 
 // from the main menu: the galaxy, on the furthest battle the pilot can fly
@@ -214,8 +297,7 @@ function open() {
 function openCustom(key) {
     show();
     const index = customMissions.list().findIndex(entry => entry.key === key);
-    enterCustom();
-    if (index >= 0) { missionIndex = index; render(); }
+    enterCustom(index);
 }
 
 // straight to a battle's missions (back from a briefing or a debrief)
@@ -242,8 +324,8 @@ function onKeyDown(keyCode) {
         if (keyCode === KEY.RIGHT) selectBattle(battleIndex + 1);
         if (keyCode === KEY.ENTER) enterBattle();
     } else if (mode === 'custom') {
-        if (keyCode === KEY.UP) { missionIndex = Math.max(0, missionIndex - 1); render(); }
-        if (keyCode === KEY.DOWN) { missionIndex += 1; render(); }
+        if (keyCode === KEY.UP) selectCustom(missionIndex - 1);
+        if (keyCode === KEY.DOWN) selectCustom(missionIndex + 1);
         if (keyCode === KEY.BACKSPACE) backToGalaxy();
         if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
     } else {

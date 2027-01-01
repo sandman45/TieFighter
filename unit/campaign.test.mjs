@@ -7,6 +7,10 @@ import battles, { battleOfMission, missionSetting, BATTLE_COUNT } from '../webGL
 import campaign from '../webGL/js/campaignMenu/campaign.js';
 import { STATE, battleState, missionState, currentBattleIndex, setAllMissionsOpen } from '../webGL/js/campaignMenu/campaignProgress.js';
 import { buildGalaxy, markerLook, viewOf, systemPosition } from '../webGL/js/campaignMenu/galaxyMap.js';
+import { customScene } from '../webGL/js/campaignMenu/customScene.js';
+import customMissions from '../webGL/js/missionBuilder/customMissions.js';
+import { newDraft } from '../webGL/js/missionBuilder/missionDraft.js';
+import { CUSTOM_SYSTEM } from '../webGL/js/campaignMenu/battles.js';
 import GalaxyFleet, { fleetSlots, sail, settle, stationOf, SHIP_LENGTH } from '../webGL/js/campaignMenu/galaxyFleet.js';
 import { URLS, craft, fitModel, setModelLoader, addEngines, flickerEngines } from '../webGL/js/campaignMenu/backdropModels.js';
 import { CAMERA, buildBattleScene, patrolRoute, patrolPoint, poseOnPatrol, poseFormation, wingSlot, LENGTHS, createFerry, trainingRings, lightRings, createGunfire } from '../webGL/js/campaignMenu/battleScene.js';
@@ -197,6 +201,17 @@ test('the galaxy map has a system for each battle, joined in order, lit by how f
     assert.ok(markerLook(battles[1], STATE.COMING_SOON).size < markerLook(battles[1], STATE.AVAILABLE).size);
     assert.equal(markerLook(battles[0], STATE.COMPLETED).color, 0xffd27a);
 
+    // the custom missions have a system too: after the battles, open, off the
+    // route, left of the core and clear of every battle's
+    const withCustom = buildGalaxy(battles, states, [CUSTOM_SYSTEM]);
+    const custom = withCustom.markers[14];
+    assert.equal(withCustom.markers.length, 15);
+    assert.equal(withCustom.route.geometry.attributes.position.count, 14);
+    assert.equal(custom.state, STATE.AVAILABLE);
+    assert.equal(custom.sprite.userData.index, 14);
+    assert.ok(custom.position.x < -40);
+    battles.forEach(battle => assert.ok(custom.position.distanceTo(systemPosition(battle)) > 40, battle.id));
+
     const { position, target } = viewOf(new THREE.Vector3(10, 0, 20));
     assert.ok(target.equals(new THREE.Vector3(10, 0, 20)));
     assert.ok(position.y > target.y && position.distanceTo(target) > 20);
@@ -386,13 +401,90 @@ test('Battle 1\'s scene shows the picked mission: its own ships under the battle
     assert.equal(missionSetting(battles[3], 2), battles[3].setting);
 });
 
+test('a custom mission\'s scene is made of its own: home ship, enemies, planet, sun and flights', async () => {
+    const { ships, planet, sun } = customScene(campaign.missionRedAlert);
+    assert.equal(ships[0].model, 'ISD');                                  // its home ship, close by
+    assert.ok(ships.some(ship => ship.model === 'CORVETTE'));
+    assert.deepEqual(ships.filter(ship => ship.behaviour === 'patrol').map(ship => ship.model).slice(0, 2), ['TIE_FIGHTER', 'Y_WING']);
+    assert.equal(planet.color, campaign.missionRedAlert.backdrop.planet.color);
+    assert.equal(sun.color, campaign.missionRedAlert.backdrop.sun.color);
+    // every mission there is makes one that builds; so does one with nothing in it
+    for (const mission of [...Object.values(campaign).filter(entry => entry.imperials), {}]) {
+        const setting = customScene(mission);
+        setting.ships.forEach(ship => assert.ok(URLS[ship.model] && LENGTHS[ship.model], ship.model));
+        const built = buildBattleScene(setting);
+        await built.ready;
+        built.update(1 / 60);
+        assert.ok(built.scene.children.some(child => URLS[child.name]), mission.key);
+    }
+});
+
+test('a custom mission\'s scene: whatever big ships stand in it, no flight goes through one, nor they into each other', () => {
+    const big = Object.keys(BOX_SHARE).filter(name => LENGTHS[name] > 9);
+    const craftOf = (name, faction, designation = name) => ({ name, faction, designation });
+    big.forEach(name => {
+        const friends = [1, 2].map(i => craftOf(name, 'IMPERIAL', `F${i}`)), foes = [1, 2].map(i => craftOf(name, 'REBELLION', `E${i}`));
+        for (const others of [foes.concat(friends[1]), [friends[1], craftOf(name, 'IMPERIAL', 'F3'), craftOf(name, 'IMPERIAL', 'F4')]]) {
+            const { ships } = customScene({
+                imperials: [friends[0], { ...craftOf('GUN_BOAT', 'IMPERIAL'), playerName: 'P' }, craftOf('GUN_BOAT', 'IMPERIAL', 'G2'), craftOf('GUN_BOAT', 'IMPERIAL', 'G3'),
+                    ...[1, 2, 3].map(i => craftOf('SHUTTLE', 'IMPERIAL', `S${i}`))],
+                rebels: [...others, ...[1, 2, 3].map(i => craftOf('Y_WING', 'REBELLION', `Y${i}`))],
+            });
+            const stations = ships.filter(ship => ship.behaviour !== 'patrol');
+            assert.equal(stations.length, 4);
+            const reach = station => LENGTHS[station.model] * 0.53 * Math.hypot(1, BOX_SHARE[station.model][0]);
+            stations.forEach((a, i) => stations.slice(i + 1).forEach(b =>
+                assert.ok(new THREE.Vector3(...a.at).distanceTo(new THREE.Vector3(...b.at)) > reach(a) + reach(b), `${name}: two together`)));
+            ships.filter(ship => ship.behaviour === 'patrol').forEach(entry => {
+                const length = LENGTHS[entry.model], patrol = { ...patrolRoute(entry), spacing: length * 1.6 };
+                const vee = Array.from({ length: entry.count }, () => new THREE.Object3D());
+                for (let i = 0; i < 300; i++) {
+                    poseFormation(vee, patrol, i / 300);
+                    vee.forEach(ship => stations.forEach(station => {
+                        const room = clearance(ship.position, station) - length / 2 - LENGTHS[name] * 0.03;
+                        assert.ok(room > 2, `a ${entry.model} through the ${name} at ${station.at} (${room.toFixed(1)}), at ${ship.position.toArray().map(Math.round)}`);
+                    }));
+                }
+            });
+        }
+    });
+});
+
+test('the custom missions are a stop on the map after the last battle: pick them, enter, back', t => {
+    t.mock.method(console, 'warn', () => {});
+    const mission = newDraft({ title: 'Ambush' });
+    customMissions.saveInBrowser(mission);
+    CampaignMenu.open();
+    for (let i = 0; i < 20; i++) CampaignMenu.onKeyDown(39);
+    assert.equal(element('galaxyBattleTitle').textContent, 'CUSTOM MISSIONS');
+    assert.equal(element('galaxyBattleMissions').textContent, '1 MISSION');
+    assert.equal(element('campaignPageIndicator').textContent, '15 / 15');
+    assert.equal(element('campaignEnterBtn').disabled, false);
+    CampaignMenu.onKeyDown(13);
+    assert.equal(element('campaign-menu').dataset.mode, 'custom');
+    assert.equal(element('campaignMissionList').children.length, 1);
+    CampaignMenu.onKeyDown(8);
+    assert.equal(element('campaign-menu').dataset.mode, 'galaxy');
+    assert.equal(element('galaxyBattleTitle').textContent, 'CUSTOM MISSIONS');
+    CampaignMenu.onKeyDown(37);
+    assert.equal(element('galaxyBattleNumber').textContent, 'BATTLE 13 OF 13');
+    // back from one's briefing: straight to its list
+    CampaignMenu.openCustom(mission.key);
+    assert.equal(element('campaign-menu').dataset.mode, 'custom');
+    // the last one deleted: the map ends at Battle 13 again
+    customMissions.removeFromBrowser(mission.key);
+    CampaignMenu.onKeyDown(8);
+    assert.equal(element('galaxyBattleNumber').textContent, 'BATTLE 13 OF 13');
+    CampaignMenu.close();
+});
+
 // a parked ship's box, as shares of its length (measured from the models:
 // fitModel makes the largest side the length)
 const BOX_SHARE = {
     ISD: [0.656, 0.297, 1], FRIGATE: [0.243, 0.557, 1], LIGHT_CRUISER: [0.446, 0.217, 1],
     CORVETTE: [0.323, 0.216, 1], PLATFORM: [1, 0.418, 0.932], SHUTTLE: [0.726, 1, 0.844],
     // (the X-wing with its S-foils open)
-    VSD: [0.608, 0.343, 1], MOD_CORVETTE: [0.422, 0.267, 1], PATROL_CRAFT: [0.51, 0.304, 1], ESCORT_CARRIER: [0.41, 0.33, 1], ASSAULT_TRANSPORT: [0.308, 0.201, 1],
+    VSD: [0.608, 0.343, 1], MOD_CORVETTE: [0.422, 0.267, 1], PATROL_CRAFT: [0.474, 0.509, 1], ESCORT_CARRIER: [0.41, 0.33, 1], ASSAULT_TRANSPORT: [0.485, 0.275, 1],
     X_WING: [0.906, 0.4, 1], Y_WING: [0.49, 0.143, 1], TRANSPORT: [0.307, 0.202, 1], FREIGHTER: [0.638, 0.287, 1], LITE_FREIGHTER: [1, 0.283, 0.624],
 };
 

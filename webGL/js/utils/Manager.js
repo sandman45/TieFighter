@@ -66,7 +66,7 @@ export default (modelConfig, callback) => {
             url: "models/light-cruiser/arquitens-class_light_cruiser.glb",
         },
         ASSAULT_TRANSPORT: {
-            url: "models/transport/star_wars_gr-75_medium_transport.glb",
+            url: "models/assault-transport/assault-transport.glb",
         },
         CONTAINER: {
             url: "models/container/container.glb",

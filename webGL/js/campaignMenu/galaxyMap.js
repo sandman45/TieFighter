@@ -111,7 +111,9 @@ export function systemPosition(battle) {
     return new THREE.Vector3(x, y, z);
 }
 
-export function buildGalaxy(battles, states) {
+// `outposts` are systems off the route (the custom missions'), always open; their
+// markers come after the battles'
+export function buildGalaxy(battles, states, outposts = []) {
     const map = glowTexture();
     const group = new THREE.Group();
     const disc = galaxyDisc(map);
@@ -131,8 +133,9 @@ export function buildGalaxy(battles, states) {
     route.name = 'ROUTE';
     group.add(route);
 
-    const markers = battles.map((battle, index) => {
-        const look = markerLook(battle, states[index]);
+    const markers = [...battles, ...outposts].map((battle, index) => {
+        const state = index < battles.length ? states[index] : STATE.AVAILABLE;
+        const look = markerLook(battle, state);
         const position = systemPosition(battle);
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
             map, color: look.color, blending: THREE.AdditiveBlending, transparent: true,
@@ -147,7 +150,7 @@ export function buildGalaxy(battles, states) {
             new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: look.glow * 0.7, side: THREE.DoubleSide }));
         ring.position.copy(position);
         group.add(sprite, ring);
-        return { battle, index, state: states[index], sprite, ring, position, size: look.size };
+        return { battle, index, state, sprite, ring, position, size: look.size };
     });
 
     return { group, disc, markers, route };
@@ -158,9 +161,9 @@ export function viewOf(position, offset = CLOSE) {
     return { position: position.clone().add(offset), target: position.clone() };
 }
 
-export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick }) {
+export default function GalaxyMap(canvas, labelLayer, { battles, states, outposts = [], onPick }) {
     const scene = new THREE.Scene();
-    const { group, disc, markers } = buildGalaxy(battles, states);
+    const { group, disc, markers } = buildGalaxy(battles, states, outposts);
     scene.add(group);
     const fleet = GalaxyFleet(scene);
 
@@ -186,7 +189,7 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     labelLayer.innerHTML = '';
     const labels = markers.map(({ battle, index }) => {
         const label = document.createElement('div');
-        label.innerHTML = `<span class="galaxy-label-number">${battle.number || 'P'}</span>${battle.title}`;
+        label.innerHTML = `<span class="galaxy-label-number">${battle.mark || battle.number || 'P'}</span>${battle.title}`;
         label.addEventListener('click', () => onPick && onPick(index));
         label.addEventListener('pointerenter', () => { hovered = index; });
         label.addEventListener('pointerleave', () => { if (hovered === index) hovered = -1; });
@@ -197,17 +200,23 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     // how each system looks for the pilot's progress (refreshed on each visit)
     function setStates(newStates) {
         markers.forEach((marker, index) => {
-            const look = markerLook(marker.battle, newStates[index]);
-            marker.state = newStates[index];
+            const state = index < battles.length ? newStates[index] : STATE.AVAILABLE;
+            const look = markerLook(marker.battle, state);
+            marker.state = state;
             marker.size = look.size;
             marker.sprite.material.color.setHex(look.color);
             marker.sprite.material.opacity = look.glow;
             marker.ring.material.color.setHex(look.color);
             marker.ring.material.opacity = look.glow * 0.7;
-            labels[index].className = `galaxy-label state-${newStates[index]}`;
+            labels[index].className = `galaxy-label state-${state}`;
         });
     }
     setStates(states);
+
+    // the outposts are on the map only while there is something at them
+    function showOutposts(shown) {
+        markers.slice(battles.length).forEach(({ sprite, ring }) => { sprite.visible = ring.visible = shown; });
+    }
 
     function resize() {
         const width = canvas.clientWidth || window.innerWidth;
@@ -221,20 +230,29 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     // one scene for each setting shown (a battle's, or a mission's own), made
     // the first time; the seed is the battle's, so its sky and planet don't
     // change from mission to mission
-    function battleSceneOf(index, missionIndex) {
-        const spec = missionSetting(battles[index], missionIndex);
-        if (!battleScenes.has(spec)) {
-            const setting = buildBattleScene(spec, { seed: index + 11 });
+    function sceneOf(name, spec, seed) {
+        if (!battleScenes.has(name)) {
+            const setting = buildBattleScene(spec, { seed });
             setting.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
-            battleScenes.set(spec, setting);
+            battleScenes.set(name, setting);
         }
-        return battleScenes.get(spec);
+        return battleScenes.get(name);
     }
 
     // fade to a battle's setting (index) with one of its missions picked, or
     // back to the galaxy (-1)
     function showBattle(index, missionIndex = 0) {
-        const next = index >= 0 && battles[index].setting ? battleSceneOf(index, missionIndex) : null;
+        const shown = index >= 0 && battles[index].setting;
+        const mission = shown && battles[index].missions[missionIndex];
+        fadeTo(shown ? sceneOf(mission && mission.setting ? `${index}/${missionIndex}` : `${index}`,
+            missionSetting(battles[index], missionIndex), index + 11) : null);
+    }
+
+    // fade to a setting that is not a battle's (a custom mission's, customScene.js);
+    // kept by what is in it, so a mission that has been edited gets a new one
+    const showSetting = spec => fadeTo(sceneOf(JSON.stringify(spec), spec, battles.length + 11));
+
+    function fadeTo(next) {
         if (next === battle && !fadeTimer) return;
         clearTimeout(fadeTimer);
         canvas.style.opacity = '0';
@@ -253,7 +271,7 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
         const rect = canvas.getBoundingClientRect();
         pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
         raycaster.setFromCamera(pointer, camera);
-        const hit = raycaster.intersectObjects(markers.map(marker => marker.sprite))[0];
+        const hit = raycaster.intersectObjects(markers.map(marker => marker.sprite).filter(sprite => sprite.visible))[0];
         return hit ? hit.object.userData.index : -1;
     }
     const onMove = event => {
@@ -273,7 +291,7 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
         markers.forEach((marker, index) => {
             point.copy(marker.position).project(camera);
             const label = labels[index];
-            const visible = point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
+            const visible = marker.sprite.visible && point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
             label.style.display = visible ? '' : 'none';
             if (!visible) return;
             label.style.transform = `translate(${(point.x + 1) / 2 * width}px, ${(1 - point.y) / 2 * height}px)`;
@@ -316,7 +334,7 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
     }
 
     return {
-        // look at a battle's system; close: the battle is being entered
+        // look at a system (a battle's, or an outpost's: they come after the battles); close: the battle is being entered
         select(index, { close = false } = {}) {
             selected = index;
             if (index >= 0) fleet.moveTo(markers[index].position);
@@ -336,6 +354,8 @@ export default function GalaxyMap(canvas, labelLayer, { battles, states, onPick 
             window.removeEventListener('resize', resize);
         },
         setStates,
+        showOutposts,
         showBattle,
+        showSetting,
     };
 }

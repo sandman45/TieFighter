@@ -139,6 +139,7 @@ Not yet: turrets (transports' batteries, capital ships' guns) don't spend charge
 | 3 | corvettes (modified ones too), frigates, escort carriers, bulk freighters | ¼ |
 | 4 | Star Destroyers (Imperial and Victory), cruisers (the Lt Calamari Cruiser) | 1/16 |
 | 5 | platforms, stations | 1/16 |
+| 6 | the Super Star Destroyer (a class of ours: the original's table lists one as a copy of the ISD, class 4, and never uses it; not in any mission yet) | 1/64 |
 
 So a torpedo does 1000 to a transport, 250 to a corvette and 62.5 to a Star Destroyer.
 

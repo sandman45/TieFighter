@@ -191,4 +191,5 @@
     text-shadow: 0 0 8px var(--green);
 }
 /* inside a battle only its own name stays up */
-#campaign-menu[data-mode="battle"] .galaxy-label:not(.selected) { display: none !important; }
+#campaign-menu[data-mode="battle"] .galaxy-label:not(.selected),
+#campaign-menu[data-mode="custom"] .galaxy-label:not(.selected) { display: none !important; }

@@ -94,6 +94,39 @@ agent of the Secret Order the Emperor's secret orders, on the SECONDARY OBJECTIV
 page. See [RULES.md](RULES.md) for how sides, withdrawals, distances,
 the pilots' ranks and the rest work.
 
+### Cutscenes
+
+The original's opening, and its cutscene after Battle 1 (Harkov's offer to the
+Rebellion), can be played remastered, once you have made them from your own copy of
+TIE Fighter CD (1995):
+
+```
+python tools/cutscene-from-original.py opening --game "D:/Games/Star Wars - TIE Fighter CD (1995)" --esrgan DIR --fluidsynth EXE
+python tools/cutscene-from-original.py harkov --game "D:/Games/Star Wars - TIE Fighter CD (1995)" --esrgan DIR --fluidsynth EXE
+```
+
+It needs Python with numpy and Pillow, ffmpeg, the
+[Real-ESRGAN ncnn-vulkan](https://github.com/xinntao/Real-ESRGAN/releases) portable build
+and, for the music, [FluidSynth](https://github.com/FluidSynth/fluidsynth/releases)
+(Windows only, as it plays with Windows' own instruments). The result goes to
+`webGL/cutscenes/`, which git ignores: the art and voices are LucasArts', so they
+aren't in this repo or on the live site, and the game skips a cutscene it doesn't
+have. Harkov's plays after the debrief when the battle is first finished, the opening
+the first time the game is opened in a browser (Esc, Space, Enter or SKIP ends either),
+and both again from the campaign screen: WATCH OPENING on the galaxy map, WATCH CUTSCENE in the
+mission list of a battle you have finished (neither button shows for a cutscene that isn't on your
+computer). Settings → DEVELOPER → CUTSCENE lists them all: pick one and PLAY, finished or not.
+
+The opening's space shots (the fleet at Coruscant, the armada, the launch, the attack on
+the Rebel platform and the chase) are built again in 3D with the game's own ships, timed to the
+original's sounds, and so are the Emperor's palace on Coruscant and the title; the Emperor,
+Vader, Thrawn and the cockpit are the original's art, upscaled (but for the Emperor's eye, painted anew). Three things differ from the original on purpose: Coruscant seen from space is a
+city planet, where the original drew a blue ocean world, the Super Star Destroyer is
+twelve times a Star Destroyer's length, where the original had about five, and the full title comes sooner. Who fires at whom is listed in
+`webGL/js/cutscene/gunfireTimes.js`; run the tool again after changing it, as it lays the sounds.
+
+[`docs/cutscenes.md`](docs/cutscenes.md) is how to make the next one, and which are left.
+
 ### Mission builder
 
 Settings → DEVELOPER (click the SETTINGS title five times quickly to show it)
@@ -154,7 +187,7 @@ Settings → DEVELOPER (click the SETTINGS title five times quickly to show it)
 
 Saved missions are kept in the browser, and in `webGL/missions/` when the
 server has `MISSION_FILES=1` (commit them to ship them). They're listed under
-**CUSTOM MISSIONS** on the campaign's galaxy map, and they never count toward
+**CUSTOM MISSIONS** on the campaign's galaxy map (their own system, left of the core, each mission with a scene of its own ships behind the list), and they never count toward
 the campaign or your service record.
 
 ### Model viewer
@@ -258,7 +291,7 @@ comments say how to choose it, and the other options.
 
 ## Model credits
 
-These models are used under CC BY 4.0:
+These models are used under CC BY 4.0 (the Z-95, Corellian Gunship, Heraklon-class Transport and Ministry-class Shuttle with their materials made brighter and less metallic too):
 
 - "[Star Wars: Alpha-class Xg-1 Star Wing](https://sketchfab.com/3d-models/star-wars-alpha-class-xg-1-star-wing-b07306d348a44991ae7d0bbcff95fe90)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/gun-boat/star_wars_alpha-class_xg-1_star_wing.glb`)
 - "[Star Wars: CR-90](https://sketchfab.com/3d-models/star-wars-cr-90-60e26a508ca84126b30f01461f60086e)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/corvette/star_wars_cr-90.glb`)
@@ -272,6 +305,8 @@ These models are used under CC BY 4.0:
 - "[Star Wars: Corellian Gunship](https://sketchfab.com/3d-models/star-wars-corellian-gunship-b3a5c7c7d60c4bcfb74f54794c803645)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/mod-corvette/mod-corvette.glb`, standing in for the modified corvette; fewer triangles)
 - "[Star Wars: Heraklon-class Transport](https://sketchfab.com/3d-models/star-wars-heraklon-class-transport-c1d686a791194ab680524094813cde17)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/modular-conveyor/modular-conveyor.glb`, standing in for the modular conveyor; fewer triangles)
 - "[Star Wars: Ministry-class Shuttle](https://sketchfab.com/3d-models/star-wars-ministry-class-shuttle-07051f10a58e48c087e433d50e0e7d29)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/civilian-shuttle/civilian-shuttle.glb`, for civilian shuttles; fewer triangles)
+- "[Star Wars: Y- Wing](https://sketchfab.com/3d-models/star-wars-y-wing-b8bb6476b1b14ba48987c7efc7b7087a)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/y-wing.glb`, with metal textures; its body brightened and its materials less metallic)
+- "[Star Wars: Gamma-class Assault Shuttle](https://sketchfab.com/3d-models/star-wars-gamma-class-assault-shuttle-1a0571dca4c0436d8faff6fdbb948c17)" by [Daniel](https://sketchfab.com/DanielAndersson), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`webGL/models/assault-transport/assault-transport.glb`, for the assault transport; fewer triangles, less metallic)
 - "[SW Victory Cruiser/Star Destroyer](https://www.thingiverse.com/thing:3912665)" by [MoffKalast](https://www.thingiverse.com/moffkalast), from the [Star Wars: Interregnum](http://www.moddb.com/mods/star-wars-interregnum) mod team's model (GoaFan77, Ahobgoblin, ERock72, Evillejedi, Maxloef, Warb_Null, Jeroenimo, Suk Munky), licensed under [CC BY](https://creativecommons.org/licenses/by/4.0/) (`webGL/models/vsd/vsd.glb`; converted from STL and textured with plating from the ISD model's own maps)
 
 This model is used under CC BY-NC, so the game must stay non-commercial while it's in use:
@@ -280,7 +315,7 @@ This model is used under CC BY-NC, so the game must stay non-commercial while it
 
 The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star Wing.
 
-The contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`) and the tug (`webGL/models/tug`) were made for this game in Blender, after the original's.
+The Super Star Destroyer (`webGL/models/executor/executor.glb`, plated with the ISD model's textures), the Emperor's palace (`webGL/models/palace/palace.glb`), the contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`, after LucasArts' own models of the ship) and the tug (`webGL/models/tug`, on the shape of the original game's) were made for this game in Blender, after the original's.
 
 ## Image credits
 

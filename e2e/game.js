@@ -87,6 +87,8 @@ const test = base.test.extend({
         await page.route('**/*.glb', route => route.fulfill({ contentType: 'model/gltf-binary', body: box }));
         await page.route('**/*.mp3', route => route.fulfill({ contentType: 'audio/wav', body: sound }));
         await page.route('**/images/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+        // no cutscenes: they are only on some computers, and the opening would cover the menus
+        await page.route('**/cutscenes/**', route => route.fulfill({ status: 404 }));
         await page.addInitScript(drawNothing);
         await use(page);
     },

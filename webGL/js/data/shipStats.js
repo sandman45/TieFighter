@@ -70,13 +70,13 @@ const SCALE = {
     CONTAINER_TRANSPORT: 0.22,   // (the BFF-1 model stands in)
     NAV_BUOY: 1,
     LIGHT_CRUISER: 5.5,      // the Arquitens model stands in, about 150 long
-    ASSAULT_TRANSPORT: 0.45, // (the GR-75 transport's model)
+    ASSAULT_TRANSPORT: 0.207, // the Gamma-class shuttle's model, 12.5 long: 1.95 of the shuttle, as in the original (3596 to 1842)
     CONTAINER: 2,            // about 12 long
     MINE: 1,                 // about 3 across
     Z_95: 0.32,              // about an X-wing's size (Daniel's Sketchfab model)
     CIVILIAN_SHUTTLE: 0.25,  // the Ministry-class shuttle's model, a Lambda's size
     PATROL_CRAFT: 4,         // about 40 long
-    TUG: 1.15,               // about 6 long
+    TUG: 0.7,                // about 2.6 long: its 9 m beside the TIE fighter
     MODULAR_CONVEYOR: 0.22,  // the Heraklon-class transport's model, about 60 long
     MOD_CORVETTE: 0.75,      // the Corellian Gunship's model, as long as the CR-90 (90)
     ESCORT_CARRIER: 5,       // about 110 long
@@ -155,12 +155,16 @@ export function laserDamage(shooterName) {
 // container class 1, as the transports)
 // (Battle 2's, ours by the same rule: the VSD 4 with the ISD, the modified
 // corvette and the escort carrier 3, the conveyor, patrol craft and tug 1)
-const SIZE_CLASS = { ISD: 4, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1, CONTAINER_TRANSPORT: 1,
+// (6 is ours, for the Super Star Destroyer, twelve times an ISD's length. The
+// original's craft table has one, 53 "Superstar", but only as a copy of the ISD
+// (class 4, 15000 / 15000, 11.1 MGLT), in no mission and with no model; its
+// classes end at the platforms' 5. A hit does a quarter of what it does to an ISD)
+const SIZE_CLASS = { ISD: 4, EXECUTOR: 6, TRANSPORT: 1, PLATFORM: 5, FREIGHTER: 3, LITE_FREIGHTER: 1, CORVETTE: 3, FRIGATE: 3, CARGO_FERRY: 1, CONTAINER_TRANSPORT: 1,
     LIGHT_CRUISER: 4, ASSAULT_TRANSPORT: 1, CONTAINER: 1,
     VSD: 4, MOD_CORVETTE: 3, ESCORT_CARRIER: 3, MODULAR_CONVEYOR: 1, PATROL_CRAFT: 1, TUG: 1 };
-const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16 };
+const CLASS_DIVISOR = { 3: 4, 4: 16, 5: 16, 6: 64 };
 
-// the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships
+// the original's size class: 0 fighters and shuttles, 1 transports, 3-5 capital ships (and our 6)
 export function sizeClass(name) {
     return SIZE_CLASS[name] || 0;
 }

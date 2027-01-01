@@ -25,6 +25,8 @@ test('a craft\'s numbers: hull, shields, MGLT, agility, size class, hyperdrive, 
     assert.equal(platform.SPEED, 'NONE');
     assert.equal(platform.AGILITY, undefined);
     assert.equal(Object.fromEntries(craftDetails('VSD').rows)['SIZE CLASS'], 4);
+    // the Super Star Destroyer is in a class of her own, above the ISD and the platforms
+    assert.equal(Object.fromEntries(craftDetails('EXECUTOR').rows)['SIZE CLASS'], 6);
     // MGLT from the original's table: the VSD's 8.9, not the rounded game speed's 8
     assert.equal(Object.fromEntries(craftDetails('VSD').rows).SPEED, '9 MGLT');
     assert.equal(Object.fromEntries(craftDetails('ISD').rows).SPEED, '11 MGLT');

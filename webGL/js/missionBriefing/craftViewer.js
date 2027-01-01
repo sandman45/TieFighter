@@ -85,7 +85,11 @@ export default function CraftViewer(canvas, { interactive = false } = {}) {
     async function seatFor(name) {
         const ship = await craft(name, SHOW_LENGTH, { open: true });   // wings out, as in flight
         // engines first: they are placed from the unscaled hull, then grow with it
-        if (['ISD', 'VSD', 'ESCORT_CARRIER'].includes(name)) addEngines(ship, name);
+        if (['ISD', 'VSD', 'ESCORT_CARRIER', 'EXECUTOR', 'ASSAULT_TRANSPORT', 'PATROL_CRAFT', 'TUG'].includes(name)) {
+            const engines = addEngines(ship, name);
+            // hers are slung under the hull, so it must hide their halos from above
+            if (name === 'EXECUTOR') engines.forEach(glow => { glow.material.depthTest = true; });
+        }
         ship.scale.multiplyScalar(showScale(new THREE.Box3().setFromObject(ship.children[0]).getSize(new THREE.Vector3())));
         const seat = new THREE.Group();
         seat.add(ship);

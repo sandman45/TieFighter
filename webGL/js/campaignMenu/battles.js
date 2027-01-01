@@ -610,6 +610,14 @@ battles.forEach(battle => {
     battle.system.position = place(ARM_START + i * ARM_STEP, i * TURN, i);
 });
 
+// The custom missions' own system on the map: off the route, in the open space
+// left of the core. Not a battle; shown while there are missions of theirs.
+export const CUSTOM_SYSTEM = {
+    id: 'CUSTOM', title: 'CUSTOM MISSIONS', mark: '★', place: 'UNCHARTED SECTOR',
+    summary: 'Missions made in the mission builder. They don\'t count toward the campaign or your service record.',
+    system: { color: 0xc08bff, position: { x: -56, y: 3, z: -12 } },
+};
+
 // how many numbered battles there are (the prologue is not one)
 export const BATTLE_COUNT = numbered;
 
