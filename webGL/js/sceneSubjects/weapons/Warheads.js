@@ -9,6 +9,7 @@ import { sizeClassDivisor } from '../../data/shipStats.js';
 import { firstHit } from '../../utils/meshRaycast.js';
 import { FX_LAYER, glowTexture } from '../../utils/glow.js';
 import { boxOf } from "../../utils/shipBox.js";
+import { warheadEffect } from "../../utils/originalSounds.js";
 
 // Concussion missiles and proton torpedoes in flight, for every ship in the
 // scene. Like LaserCannons it is a scene subject (update(elapsedTime)) and a
@@ -245,7 +246,7 @@ export default (scene, audio) => {
         mesh.warhead = warhead;
         active.push(warhead);
 
-        if (audio) audio.playSound(shooter.faction && shooter.faction !== 'IMPERIAL' && shooter.faction !== 'NEUTRAL' ? 'REBEL_BLAST' : 'BLAST', mesh);
+        if (audio) audio.playSound(shooter.faction && shooter.faction !== 'IMPERIAL' && shooter.faction !== 'NEUTRAL' ? 'REBEL_BLAST' : 'BLAST', mesh, warheadEffect(type));
         if (warhead.target && warhead.quality > 0) {
             eventBus.post(eventBusEvents.WARHEAD_INCOMING, {
                 targetUserId: warhead.target.userId,

@@ -1,5 +1,6 @@
 // import * as THREE from '../../node_modules/three/build/three.module.js'
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
+import { here, playEffect } from './originalSounds.js';
 
 const AudioType = {
     BLAST: {
@@ -247,7 +248,13 @@ export function warningTone(frequency = 880, seconds = 0.12) {
     osc.stop(ctx.currentTime + seconds);
 }
 
-export function playSound(type, obj) {
+// effect: what the original plays here (originalSounds.js#EFFECTS), played
+// instead wherever its sounds are here
+export function playSound(type, obj, effect) {
+    if(effect && here(effect)) {
+        playEffect(effect, obj);
+        return;
+    }
     if(audioReady) {
         if(AudioType[type].sound && AudioType[type].sound.isPlaying) {
             // MUSIC types have no "2"/"3" round-robin variants (only SFX do) — a
@@ -316,12 +323,16 @@ const REBEL_FLYBYS = ["REBEL_FLYBY", "REBEL_FLYBY2", "REBEL_FLYBY3", "REBEL_FLYB
 const TIE_FLYBYS = ["TIE_FLYBY1", "TIE_FLYBY2", "TIE_FLYBY3", "TIE_FLYBY4", "TIE_FLYBY5"];
 // craft that scream as TIEs do, whoever flies them; the rest sound as X-wings
 export const TIE_CRAFT = ['TIE_FIGHTER', 'TIE_INTERCEPTOR', 'TIE_BOMBER', 'TIE_ADVANCED', 'TIE_DEFENDER'];
+// the original's own for each craft; any other sounds as an X-wing, as there
+const FLYBY_EFFECTS = { Y_WING: 'FLYBY_Y_WING', A_WING: 'FLYBY_A_WING', SHUTTLE: 'FLYBY_SHUTTLE', CIVILIAN_SHUTTLE: 'FLYBY_SHUTTLE' };
 const FLYBY_REF_DISTANCE = 20;   // the camera sits about this far behind the player's ship
 
 // A fighter going past: one of its kind's recordings at random (a TIE's, or the
 // X-wing's for rebel craft). Returns the sound, for moveSound to keep with the
 // ship, or null if none is free.
 export function playFlyby(ship) {
+    const effect = TIE_CRAFT.includes(ship.name) ? 'FLYBY_TIE' : FLYBY_EFFECTS[ship.name] || 'FLYBY_X_WING';
+    if (here(effect)) return playEffect(effect, ship);
     if (!audioReady) return null;
     const recordings = TIE_CRAFT.includes(ship.name) ? TIE_FLYBYS : REBEL_FLYBYS;
     const free = recordings.map(type => AudioType[type]).filter(({ sound }) => sound && !sound.isPlaying);

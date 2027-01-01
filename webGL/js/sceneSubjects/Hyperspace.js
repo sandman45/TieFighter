@@ -89,7 +89,7 @@ export default (scene, audio) => {
         jump.streaks = buildStreaks(jump.radius);
         jump.streaks.quaternion.copy(jump.ship.quaternion);
         scene.add(jump.streaks);
-        if (audio) audio.playSound('REBEL_FLYBY', jump.ship);
+        if (audio) audio.playSound('REBEL_FLYBY', jump.ship, jump.arriving ? 'JUMP_IN' : 'JUMP_OUT');
     }
 
     function finish(jump) {

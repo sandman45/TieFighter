@@ -4,6 +4,7 @@ import NpcControls, { combatOf } from "../controls/NpcControls.js";
 import { flightOf, steerClear } from "../controls/pilot.js";
 import { noseOf } from "../controls/flight.js";
 import { perSecond } from "../data/handling.js";
+import { NO_FOILS, FOILS_RANGE, enemiesAbout } from "./foils.js";
 import { showToast } from "../HUD/hud.js";
 import { faceToward } from "../sceneSubjects/Hyperspace.js";
 import createWarheadAttack, { warheadTarget } from "./warheadAttack.js";
@@ -28,7 +29,7 @@ const WITHDRAW_ARRIVE_THRESHOLD = 30;
 // enough for the player to be looking
 const ARRIVE_DELAY = 2;
 
-export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, warheads, hyperspace }) => {
+export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio, laser, foils = NO_FOILS, warheads, hyperspace }) => {
     const cm = collisionManager;
     const runId = (latestRunIdByDesignation.get(modelGroup.designation) || 0) + 1;
     latestRunIdByDesignation.set(modelGroup.designation, runId);
@@ -305,6 +306,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     // nothing to attack: the player's side goes to the dock ship (ai/home.js),
     // anyone else back to where it started
     function holdStation() {
+        if(!enemiesAbout(scene, modelGroup)) foils.fold();
         const dock = homeShip(scene, modelGroup);
         if(dock) { fly(stationBy(dock, modelGroup, scene), 0.5); return; }
         const home = modelConfiguration.position;
@@ -340,6 +342,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
     let evadeTimer = 0;
     let evadeCooldownUntil = 0;
     let jumpAt = 0;
+    let leaving = false;   // at its hyperspace point
 
     fsm = new FiniteStateMachine({
 
@@ -433,6 +436,7 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                     return;
                 }
 
+                if(distanceTo(modelGroup, isd) < FOILS_RANGE) foils.open();
                 // make the run at the hull, then break off and carry on past it
                 let target = attackWaypoint || getISDCenter(isd);
                 if(!egressing && hullAim && !brokeOff) {
@@ -587,6 +591,8 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
         // in, and jump to hyperspace (see the SHIP_DESTROYED subscription)
         withdraw: {
             enter: () => {
+                foils.fold();   // (never into hyperspace with them open: jumpOut waits)
+                leaving = false;
                 if(escaping) {
                     // a moment apart, not all at once
                     logEvent('entering WITHDRAW — target destroyed, jumping out');
@@ -606,13 +612,14 @@ export default ({ scene, modelGroup, modelConfiguration, collisionManager, audio
                 if(handleShipCollision(null)) return;
                 if(escaping) {
                     fly(modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 100));
-                    if(Date.now() >= jumpAt) jumpOut();
+                    if(Date.now() >= jumpAt && foils.folded()) jumpOut();
                     return;
                 }
                 const home = modelConfiguration.position;
                 const target = new THREE.Vector3(home.x, home.y, home.z);
-                fly(target);
-                if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) jumpOut();
+                if(modelGroup.position.distanceTo(target) < WITHDRAW_ARRIVE_THRESHOLD) leaving = true;
+                fly(leaving ? modelGroup.position.clone().addScaledVector(noseOf(modelGroup), 100) : target);
+                if(leaving && foils.folded()) jumpOut();
 
                 function jumpOut() {
                     logEvent('departed — jumping to hyperspace');

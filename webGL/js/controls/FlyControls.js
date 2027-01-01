@@ -11,6 +11,7 @@ import { WARHEADS } from "../data/warheadStats.js";
 import { handling } from "../data/handling.js";
 import { easing, gainSpeed, steer, turn } from "./flight.js";
 import { boxOf } from "../utils/shipBox.js";
+import { playEffect, sustain, stopEffect } from "../utils/originalSounds.js";
 
 // craft with ion cannons beside their lasers (the original's craft table: GUN,
 // Y-W, B-W), switched with X; ion bolts drain shields and knock out systems
@@ -234,6 +235,7 @@ export default class FlyControls {
     toggleIon = () => {
         if(!ION_CRAFT.includes(this.object.name)) return;
         this.object.ionCannons = !this.object.ionCannons;
+        playEffect('KEY');
         logMessage(this.object.ionCannons ? 'ION CANNONS SELECTED' : 'LASER CANNONS SELECTED');
         showToast(this.object.ionCannons ? 'ION CANNONS' : 'LASER CANNONS', 1500);
     };
@@ -248,6 +250,7 @@ export default class FlyControls {
         }
         this.setThrottle(fraction * this.topSpeed());
         this.updatePowerReadout();
+        playEffect('KEY');
         logMessage(`${label} RECHARGE ${setting} OF 4`);
     };
 
@@ -296,7 +299,11 @@ export default class FlyControls {
     };
 
     // steps of 0.1, rounded so that repeated steps don't drift
-    stepThrottle = (step) => this.setThrottle(Number((this.throttle + step).toFixed(2)));
+    stepThrottle = (step) => {
+        const before = this.throttle;
+        this.setThrottle(Number((this.throttle + step).toFixed(2)));
+        if(this.throttle !== before) sustain('KEY');   // (held down, one beep after another)
+    };
 
     throttleDown = () => this.stepThrottle(-0.1);
 
@@ -419,6 +426,7 @@ export default class FlyControls {
     targetable = () => this.ships.filter(ship => ship.arrived !== false && ship !== this.object);
 
     selectTarget = (target) => {
+        playEffect('TARGET');
         this.hud.acquireNewTarget(target);
         eventBus.post(eventBusEvents.TARGET_CHANGED, {
             mesh: target,
@@ -560,7 +568,12 @@ export default class FlyControls {
         if(state !== this._lockState) {
             this._lockState = state;
             eventBus.post(eventBusEvents.WARHEAD_LOCK, { state });
+            stopEffect('LOCKING');
+            stopEffect('LOCKED');
         }
+        // the original's tones: one while it locks on, another once it has
+        if(state === 'locking') sustain('LOCKING');
+        if(state === 'locked') sustain('LOCKED');
     };
 
     updateServer = function(mesh, type){
