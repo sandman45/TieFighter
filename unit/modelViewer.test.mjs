@@ -42,8 +42,8 @@ test('people: a name and no numbers, a skeleton and a salute, in textures the ga
     Object.entries(PERSONS).forEach(([name, url]) => {
         const file = readFileSync(new URL(`../webGL/${url}`, import.meta.url));
         const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
-        assert.deepEqual(gltf.animations.map(a => a.name).sort(), name === 'officer' ? ['pin', 'salute'] : ['salute'], name);
-        assert.equal(gltf.nodes.some(node => node.name === 'jaw'), name === 'officer', 'the officer speaks');
+        assert.deepEqual(gltf.animations.map(a => a.name).sort(), name.startsWith('officer') ? ['pin', 'salute'] : ['salute'], name);
+        assert.equal(gltf.nodes.some(node => node.name === 'jaw'), name.startsWith('officer'), 'an officer speaks');
         assert.equal(gltf.skins.length, 1, name);
         // r119's loader knows no WebP
         (gltf.images || []).forEach(image => assert.match(image.mimeType, /^image\/(png|jpeg)$/, name));

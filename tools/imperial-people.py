@@ -49,6 +49,11 @@ PEOPLE['cadet-b'] = dict(PEOPLE['cadet'], crowd=0.17, skin='young_caucasian_male
                          macro=dict(PEOPLE['cadet']['macro'], height=0.58), details={'head-rectangular': 0.5, 'chin-prominent-incr': 0.3, 'nose-scale-vert-incr': 0.3})
 PEOPLE['cadet-c'] = dict(PEOPLE['cadet'], crowd=0.17, skin='young_caucasian_male2', eyes='grey', hair='short01',
                          macro=dict(PEOPLE['cadet']['macro'], height=0.54), details={'head-oval': 0.5, 'l-cheek-volume-decr': 0.5, 'r-cheek-volume-decr': 0.5, 'nose-hump-incr': 0.3})
+# and two more officers, to stand by
+PEOPLE['officer-a'] = dict(PEOPLE['officer'], crowd=0.25, skin='young_caucasian_male2', eyes='brown', hair='short04',
+                           macro=dict(PEOPLE['officer']['macro'], age=0.6, height=0.58, weight=0.5), details={'head-square': 0.5, 'chin-width-incr': 0.4, 'nose-scale-horiz-incr': 0.3, 'head-age-incr': 0.3})
+PEOPLE['officer-b'] = dict(PEOPLE['officer'], crowd=0.25, skin='middleage_caucasian_male', eyes='grey', hair='short01',
+                           macro=dict(PEOPLE['officer']['macro'], age=0.68, height=0.54, weight=0.56), details={'head-oval': 0.6, 'chin-prominent-incr': 0.2, 'nose-scale-vert-incr': 0.3, 'head-age-incr': 0.4})
 PEOPLE['pilot-a'] = dict(PEOPLE['pilot'], crowd=0.16)
 LOOK, KIND = PEOPLE[WHO], WHO.split('-')[0]
 
@@ -1112,6 +1117,12 @@ def attention():
         curl(side, 0.55)
 
 
+def shrug(side, lift):
+    """the shoulder goes up with the arm, as a real one does (the collarbone and the blade
+    turn about a third of the way): without it an arm held up hangs from the armpit"""
+    point(f'clavicle_{side}', ((1 if side == 'l' else -1) * 0.97, 0.04, lift))
+
+
 def arm(side, wrist, way, edge, bend, thumb, flat=True):
     """a hand at `wrist`, pointing `way`, its forefinger's edge toward `edge`, the elbow out toward `bend`"""
     shoulder = pose[f'upperarm_{side}'].head.copy()
@@ -1136,6 +1147,7 @@ def rising():
     attention()
     update()
     curl('r', 0.0)
+    shrug('r', 0.02)
     arm('r', Vector((-0.20, -0.25, pose['upperarm_r'].head.z - 0.09)), Vector((0.30, -0.22, 0.93)).normalized(), (-0.9, 0.35, 0.2), (-0.75, 0.15, -1), (0, 0.1, 0))
 
 
@@ -1144,11 +1156,12 @@ def saluting():
     attention()
     update()
     curl('r', 0.0)
+    shrug('r', 0.22)
     brow = Vector((-0.098, -0.125, pose['head'].head.z + (0.085 if KIND == 'officer' else 0.078)))
     if KIND == 'pilot':
         brow = Vector((-0.118, -0.150, pose['head'].head.z + 0.088))
     way = Vector((0.74, -0.16, 0.60)).normalized()
-    arm('r', brow - way * 0.185, way, (-0.06, 0.9, 0.3), (-1, -0.12, -0.35), (0, 0.1, -0.05))
+    arm('r', brow - way * 0.185, way, (-0.06, 0.9, 0.3), (-1, -0.12, 0.02), (0, 0.1, -0.05))
 
 
 PIN = Vector((-0.085, -0.600, SHOULDERS - 0.062 + SOLE))      # a badge on the breast of someone 0.75 m in front

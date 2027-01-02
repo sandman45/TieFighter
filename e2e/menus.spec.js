@@ -438,12 +438,12 @@ test('a new pilot\'s first training mission starts with the arrival, once', asyn
         export const OWN = { arrival: scene, graduation: scene }; export const forPilot = scene => scene;` }));
     await openMainMenu(page);
     await page.evaluate(() => { window.shown = 0; new MutationObserver(list => list.forEach(({ addedNodes }) => addedNodes.forEach(({ id }) => { if (id === 'cutscene') window.shown++; }))).observe(document.body, { childList: true }); });
-    const intro = page.locator('#campaignIntroBtn'), briefing = page.locator('#mission-briefing');
+    const scenes = page.locator('.campaign-mission-row.cutscene'), briefing = page.locator('#mission-briefing');
+    const watch = page.locator('#campaignWatchBtn'), join = page.locator('#campaignJoinBtn');
     await page.locator('.menu-item[name="campaign"]').click();
-    await expect(intro).toBeHidden();
     await clickById(page, 'campaignEnterBtn');
-    await expect(intro).toHaveText('WATCH ARRIVAL ►');
-    await expect(page.locator('#campaignCutsceneBtn')).toBeHidden();     // not graduated yet
+    await expect(page.locator('.campaign-mission-row')).toHaveCount(6);
+    await expect(scenes).toHaveCount(0);       // none unlocked yet
     await clickById(page, 'campaignJoinBtn');
     await expect(briefing).toBeVisible();
     expect(await page.evaluate(() => window.shown)).toBe(1);
@@ -451,11 +451,26 @@ test('a new pilot\'s first training mission starts with the arrival, once', asyn
     await page.evaluate(() => document.getElementById('campaignJoinBtn').click());
     await expect(briefing).toBeVisible();
     expect(await page.evaluate(() => window.shown)).toBe(1);
+    // seen: in the list from now on, above the missions, picked and played like one
+    await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.openBattle(0));
+    await expect(scenes).toHaveCount(1);
+    await expect(page.locator('.campaign-mission-row').first()).toContainText('ARRIVAL AT SKYSTRIKE');
+    await expect(watch).toBeHidden();
+    await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.onKeyDown(38));
+    await expect(scenes).toHaveClass(/selected/);
+    await expect(page.locator('.campaign-mission-row.selected')).toHaveCount(1);
+    await expect(join).toBeHidden();
+    await clickById(page, 'campaignWatchBtn');
+    await expect.poll(() => page.evaluate(() => window.shown)).toBe(2);
+    await expect(page.locator('#cutscene')).toHaveCount(0);
+    await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.onKeyDown(40));
+    await expect(join).toBeVisible();
+    await expect(watch).toBeHidden();
 });
 
 test('cutscenes play again from the campaign: the opening from the galaxy, a finished battle\'s from its missions, and none that isn\'t here', async ({ page }) => {
     const B1 = ['missionOne', 'missionRedAlert', 'missionCounterAttack', 'missionOutpostFallen', 'missionAttackCruiser', 'missionDestroyLulsla'];
-    const button = page.locator('#campaignCutsceneBtn');
+    const button = page.locator('#campaignCutsceneBtn'), scenes = page.locator('.campaign-mission-row.cutscene');
     await openMainMenu(page);
     await graduate(page);
     // (game.js says there are no cutscenes)
@@ -470,7 +485,8 @@ test('cutscenes play again from the campaign: the opening from the galaxy, a fin
     await expect(button).toBeVisible();
     await clickById(page, 'campaignEnterBtn');
     await expect(page.locator('#campaign-menu')).toHaveAttribute('data-mode', 'battle');
-    await expect(button).toBeHidden();      // Battle 1 is still to be finished
+    await expect(button).toBeHidden();
+    await expect(scenes).toHaveCount(0);      // Battle 1 is still to be finished
     await clickById(page, 'campaignBackBtn');
     await clickById(page, 'campaignMainMenuBtn');
     await page.evaluate(async keys => {
@@ -478,6 +494,8 @@ test('cutscenes play again from the campaign: the opening from the galaxy, a fin
         keys.forEach(key => store.default.completeMission(key));
     }, B1);
     await page.evaluate(async () => (await import('/js/campaignMenu/CampaignMenu.js')).default.openBattle(1));
-    await expect(button).toHaveText('WATCH CUTSCENE ►');
-    await expect(button).toBeVisible();
+    await expect(page.locator('.campaign-mission-row').last()).toContainText("HARKOV'S OFFER");
+    await expect(scenes).toHaveCount(1);
+    await scenes.click();
+    await expect(page.locator('#campaignWatchBtn')).toBeVisible();
 });

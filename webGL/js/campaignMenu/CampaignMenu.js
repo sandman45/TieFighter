@@ -5,12 +5,14 @@ import GalaxyMap from "./galaxyMap.js";
 import { customScene } from "./customScene.js";
 import customMissions from "../missionBuilder/customMissions.js";
 import { CRAFT_NAMES } from "../missionBriefing/craftRoster.js";
-import { OPENING, CUTSCENES, INTROS, battleCutscene, cutsceneHere } from "../cutscene/cutscenes.js";
+import { OPENING, CUTSCENES, INTROS, battleCutscene, battleIntro, cutsceneHere } from "../cutscene/cutscenes.js";
 import { playCutscene } from "../cutscene/CutscenePlayer.js";
 
 // The campaign screen (#campaign-menu), in three modes over the galaxy map:
 //   galaxy: pick a battle (its system on the map, ◄ ► or the arrow keys)
-//   battle: the battle's missions, in order; BRIEFING ► opens the one picked
+//   battle: the battle's missions, in order; BRIEFING ► opens the one picked. The
+//           cutscenes this pilot has unlocked are in the list too, the intro before
+//           the missions and the battle's own after them: WATCH ► plays the one picked
 //   custom: the missions made in the mission builder (customMissions.js), the
 //           same way: their own stop on the map after the last battle (battleIndex
 //           battles.length), ENTER, then the list, each with a scene of its own
@@ -31,6 +33,7 @@ let wired = false;
 let mode = 'galaxy';
 let battleIndex = 0;
 let missionIndex = 0;
+let pickedCutscene = null;         // the cutscene picked in a battle's list, else the mission is
 const cutscenesHere = new Set();   // the cutscenes this computer has
 
 const $ = id => document.getElementById(id);
@@ -68,6 +71,7 @@ function selectBattle(index) {
 
 function selectMission(index) {
     const count = battles[battleIndex].missions.length;
+    pickedCutscene = null;
     missionIndex = Math.max(0, Math.min(count - 1, index));
     // the scene behind the list shows the picked mission's ships
     if (map && mode === 'battle') map.showBattle(battleIndex, missionIndex);
@@ -79,6 +83,7 @@ function enterBattle(index = battleIndex) {
     if (!OPEN.includes(battleStates()[index])) return;
     battleIndex = index;
     mode = 'battle';
+    pickedCutscene = null;
     // start on the first mission still to fly, else the first
     const states = missionStates(battleIndex);
     const next = states.indexOf(STATE.AVAILABLE);
@@ -114,33 +119,39 @@ function selectCustom(index) {
     render();
 }
 
-// The opening from the galaxy; from a battle's missions its intro, if it has
-// one, and once it is finished its own cutscene. No button for one that isn't earned, or isn't on this computer
-function cutsceneOffered() {
-    const cutscene = mode === 'galaxy' ? OPENING : mode === 'battle' ? battleCutscene(battles[battleIndex], completed()) : null;
-    return cutscene && cutscenesHere.has(cutscene.key) ? cutscene : null;
+// A battle's list in story order: its intro, the missions (their indexes) and its own
+// cutscene. None that isn't unlocked, or isn't on this computer
+function battleRows() {
+    const battle = battles[battleIndex], here = cutscene => (cutscene && cutscenesHere.has(cutscene.key) ? [cutscene] : []);
+    return [...here(battleIntro(battle, PilotStore.getActivePilot())), ...battle.missions.keys(), ...here(battleCutscene(battle, completed()))];
 }
 
-function introOffered() {
-    const intro = mode === 'battle' && battles[battleIndex] ? INTROS[battles[battleIndex].id] : null;
-    return intro && cutscenesHere.has(intro.key) ? intro : null;
+const pickRow = row => (typeof row === 'number' ? selectMission(row) : selectCutscene(row));
+
+function selectCutscene(cutscene) {
+    pickedCutscene = cutscene;          // (the scene behind stays the last mission's)
+    render();
 }
 
-function renderCutscene() {
-    [['campaignIntroBtn', introOffered()], ['campaignCutsceneBtn', cutsceneOffered()]].forEach(([id, cutscene]) => {
-        $(id).style.display = cutscene ? '' : 'none';
-        if (cutscene) $(id).textContent = cutscene.button || 'WATCH CUTSCENE ►';
-    });
+// up or down the list
+function stepRow(by) {
+    const rows = battleRows(), at = rows.indexOf(pickedCutscene || missionIndex);
+    pickRow(rows[Math.max(0, Math.min(rows.length - 1, at + by))]);
+}
+
+// the opening's button, on the galaxy map
+function renderOpening() {
+    $('campaignCutsceneBtn').style.display = mode === 'galaxy' && cutscenesHere.has(OPENING.key) ? '' : 'none';
 }
 
 async function findCutscenes() {
     await Promise.all([OPENING, ...Object.values(CUTSCENES), ...Object.values(INTROS)].map(async ({ key }) => {
         if (!cutscenesHere.has(key) && await cutsceneHere(key)) cutscenesHere.add(key);
     }));
-    renderCutscene();
+    if (isOpen()) render();
 }
 
-async function watchCutscene(event, cutscene = cutsceneOffered()) {
+async function watchCutscene(event, cutscene) {
     if (!cutscene) return;
     event.currentTarget.blur();          // or Enter would play it again afterwards
     if (map) map.stop();                 // nothing of it shows meanwhile
@@ -213,7 +224,8 @@ function showGalaxyPanel() {
 }
 
 function render() {
-    renderCutscene();
+    renderOpening();
+    $('campaignWatchBtn').style.display = 'none';
     if (mode === 'custom') return renderCustom();
     if (battleIndex === CUSTOM) return renderCustomStop();
     const battle = battles[battleIndex];
@@ -240,25 +252,38 @@ function render() {
     $('galaxyPanel').style.display = 'none';
     $('battlePanel').style.display = '';
     ['campaignMainMenuBtn', 'campaignBrowseRow', 'campaignEnterBtn', 'campaignCustomBtn'].forEach(id => { $(id).style.display = 'none'; });
-    ['campaignBackBtn', 'campaignJoinBtn'].forEach(id => { $(id).style.display = ''; });
+    $('campaignBackBtn').style.display = '';
+    $('campaignJoinBtn').style.display = pickedCutscene ? 'none' : '';
+    $('campaignWatchBtn').style.display = pickedCutscene ? '' : 'none';
 
     $('battlePanelTitle').textContent = battle.title;
     $('battlePanelSummary').textContent = [battle.place, battle.summary].filter(Boolean).join(' · ');
     const states = missionStates(battleIndex);
     const list = $('campaignMissionList');
     list.innerHTML = '';
-    battle.missions.forEach((mission, index) => {
+    battleRows().forEach(index => {
         const row = document.createElement('div');
-        row.className = `campaign-mission-row state-${states[index]}${index === missionIndex ? ' selected' : ''}`;
+        list.appendChild(row);
+        row.addEventListener('click', () => pickRow(index));
+        if (typeof index !== 'number') {
+            row.className = `campaign-mission-row cutscene${index === pickedCutscene ? ' selected' : ''}`;
+            row.innerHTML = `
+            <span class="campaign-mission-number">►</span>
+            <span class="campaign-mission-name">${escapeHtml(index.name)}</span>
+            <span class="campaign-mission-craft"></span>
+            <span class="campaign-state state-cutscene">CUTSCENE</span>`;
+            row.addEventListener('dblclick', () => $('campaignWatchBtn').click());
+            return;
+        }
+        const mission = battle.missions[index];
+        row.className = `campaign-mission-row state-${states[index]}${!pickedCutscene && index === missionIndex ? ' selected' : ''}`;
         row.dataset.index = index;
         row.innerHTML = `
             <span class="campaign-mission-number">${index + 1}</span>
             <span class="campaign-mission-name">${escapeHtml(mission.title)}</span>
             <span class="campaign-mission-craft">${mission.craft}</span>
             <span class="campaign-state state-${states[index]}">${STATE_TEXT[states[index]]}</span>`;
-        row.addEventListener('click', () => selectMission(index));
         row.addEventListener('dblclick', () => { if (OPEN.includes(states[index])) $('campaignJoinBtn').click(); });
-        list.appendChild(row);
     });
     const mission = battle.missions[missionIndex];
     const join = $('campaignJoinBtn');
@@ -274,8 +299,8 @@ function wire() {
     $('campaignEnterBtn').addEventListener('click', () => enterBattle());
     $('campaignBackBtn').addEventListener('click', backToGalaxy);
     $('campaignCustomBtn').addEventListener('click', () => selectBattle(CUSTOM));
-    $('campaignCutsceneBtn').addEventListener('click', event => watchCutscene(event));
-    $('campaignIntroBtn').addEventListener('click', event => watchCutscene(event, introOffered()));
+    $('campaignCutsceneBtn').addEventListener('click', event => watchCutscene(event, OPENING));
+    $('campaignWatchBtn').addEventListener('click', event => watchCutscene(event, pickedCutscene));
 }
 
 function show() {
@@ -335,10 +360,11 @@ function onKeyDown(keyCode) {
         if (keyCode === KEY.BACKSPACE) backToGalaxy();
         if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
     } else {
-        if (keyCode === KEY.UP) selectMission(missionIndex - 1);
-        if (keyCode === KEY.DOWN) selectMission(missionIndex + 1);
+        if (keyCode === KEY.UP) stepRow(-1);
+        if (keyCode === KEY.DOWN) stepRow(1);
         if (keyCode === KEY.BACKSPACE) backToGalaxy();
-        if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
+        if (keyCode === KEY.ENTER && pickedCutscene) $('campaignWatchBtn').click();
+        else if (keyCode === KEY.ENTER && !$('campaignJoinBtn').disabled) $('campaignJoinBtn').click();
     }
 }
 

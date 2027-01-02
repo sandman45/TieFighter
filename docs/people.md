@@ -53,10 +53,15 @@ bone the game moves (`speak`).
 
 ## What was learnt
 
+- **The shoulder goes up with the arm** (`shrug`, before `arm`): with the collarbone left as at attention, an arm held up
+  hung from the armpit and the shoulder seemed to drop. Upper arm level, the shoulder a little raised; too much and the
+  officer's rank cylinders sink into the cloth. Do the same for any new pose with a hand above the chest.
 - A salute is **palm down**, the back of the hand outward, and the hand comes up in front of the chest. Check hands from
   in front, above and below.
 - The cadets and officers are white European men, of different heights (the user's choice for the Empire here).
-- Hair: `short01`, `short02` and `short04` suit; `short03` hangs over an eye.
+- Hair: `short01`, `short02` and `short04` suit; `short03` hangs over an eye. Under an officer's cap only `short01` and
+  `short04`: `short02` comes through it.
+- `officer-a` and `officer-b` stand by on the dais at the graduation: nobody else should have Goran's face.
 - Nobody in the ranks should have the graduate's face.
 - Cutscenes put the gamma back and the menus don't: `person()` uses the file's colours, `craft()` lightens copies.
 - Thinning a mesh tears where two colours meet unless the edge is split there first; and the lenses are pieces of their own.

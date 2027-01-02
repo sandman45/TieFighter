@@ -100,7 +100,7 @@ const drawnUp = (set, floor, places) => several(places.length, async i => {
     return s;
 });
 
-// Down among the academy's TIEs: the shuttle folds its wings and lands
+// Low over the academy's deck and its TIEs, in to the hangar (welcomeShots.js lands it there)
 async function landing() {
     const set = over({ near: 0.5, sun: [0.55, 0.6, 0.75], shadeLight: 0.75 });
     const { scene, camera } = set;
@@ -109,18 +109,12 @@ async function landing() {
     await drawnUp(set, floor, [-1, 1].flatMap(side => [0, 1, 2, 3].map(i => [side * (30 + i * 17), 322 - i * 13, -side * 0.45])));
     const shuttle = await shuttleOf(set, 30);
     const wingsTo = shuttle.userData.wings || (() => {});
-    // what it stands on, its wings folded
-    wingsTo(0);
-    shuttle.updateMatrixWorld(true);
-    const under = -new THREE.Box3().setFromObject(shuttle).min.y;
-    const rest = floor + under + 0.4;
-    const height = [[0, rest + 52], [2.5, rest + 34], [5, rest + 22], [7.6, rest + 15], [10, rest + 1.5], [10.8, rest]];
-    const back = [[0, 386], [2.5, 352], [5, 330], [7, 322]];
+    const way = [[0, [6, floor + 37, 376]], [2, [3, floor + 30, 330]], [4, [0, floor + 23, 275]], [6, [0, floor + 20, 215]]];
     return { scene, camera, draw(t) {
-        aim(camera, [[0, [-27, floor + 5, 398]], [13, [-22, floor + 6.5, 392]]], [[0, [6, floor + 44, 330]], [3, [2, floor + 31, 320]], [8, [-1, floor + 19, 318]], [13, [-2, floor + 14, 318]]], t);
-        shuttle.position.set(keyed([[0, 14], [2.5, 6], [5, 0]], t), keyed(height, t), keyed(back, t));
-        shuttle.rotation.set(keyed([[0, 0.05], [4, 0.09], [6.5, 0]], t), keyed([[0, 0.1], [5, 0]], t), keyed([[0, 0.1], [4, -0.04], [6, 0]], t), 'YXZ');
-        wingsTo(keyed([[4.6, 1], [8, 0]], t));
+        aim(camera, [[0, [-27, floor + 5, 398]], [6, [-23, floor + 6.5, 390]]], [[0, [-3, floor + 30, 330]], [2.5, [-4, floor + 25, 300]], [6, [-5, floor + 19, 260]]], t);
+        shuttle.position.set(...keyed(way, t));
+        shuttle.rotation.set(keyed([[0, -0.03], [4, 0.03]], t), keyed([[0, 0.1], [5, 0]], t), keyed([[0, 0.1], [3, -0.04], [5, 0]], t), 'YXZ');
+        wingsTo(keyed([[2.6, 1], [5.4, 0]], t));
         set.done(t);
     } };
 }

@@ -127,16 +127,16 @@ and, for the music, [FluidSynth](https://github.com/FluidSynth/fluidsynth/releas
 aren't in this repo or on the live site, and the game skips a cutscene it doesn't
 have. Harkov's plays after the debrief when the battle is first finished, the opening
 the first time the game is opened in a browser (Esc, Space, Enter or SKIP ends either),
-and both again from the campaign screen: WATCH OPENING on the galaxy map, WATCH CUTSCENE in the
-mission list of a battle you have finished (neither button shows for a cutscene that isn't on your
+and both again from the campaign screen: WATCH OPENING on the galaxy map, and Harkov's in the
+battle's mission list, below the last mission, once you have finished the battle (neither shows if it isn't on your
 computer). Settings → DEVELOPER → CUTSCENE lists them all: pick one and PLAY, finished or not.
 
 The prologue has two of our own, made with the game's ships and music, so the live site has
 them too: a pilot's arrival at Skystrike Academy, before their first training mission, and
 the graduation, after the last debrief, with the pilot's name and their wings. A
 distinguished graduate (every academy bonus goal met) gets gold ones, a guard of honour flown
-by the instructors, and a visit from the Executor, even if the last goal is met after graduating. WATCH ARRIVAL and WATCH GRADUATION in the prologue's mission list
-play them again.
+by the instructors, and a visit from the Executor, even if the last goal is met after graduating. Once seen, both are in the prologue's mission list, the arrival above the missions and the graduation below:
+pick one and WATCH plays it again.
 
 The opening's space shots (the fleet at Coruscant, the armada, the launch, the attack on
 the Rebel platform and the chase) are built again in 3D with the game's own ships, timed to the
@@ -145,6 +145,11 @@ Vader, Thrawn and the cockpit are the original's art, upscaled (but for the Empe
 city planet, where the original drew a blue ocean world, the Super Star Destroyer is
 twelve times a Star Destroyer's length, where the original had about five, and the full title comes sooner. Who fires at whom is listed in
 `webGL/js/cutscene/gunfireTimes.js`; run the tool again after changing it, as it lays the sounds.
+
+Both are shot as a film is, in widescreen, with focus and close-ups. In the arrival the shuttle sets down in a landing bay, where Instructor Goran meets the cadets at its ramp. The graduation is in Skystrike's own hangar; two more Imperial ones are ready to set scenes in, a Star Destroyer's landing bay and a hall where TIEs hang, ours
+from nothing (`tools/imperial-hangars.py`): Settings → DEVELOPER → CUTSCENE has a walk round each. The shuttle's landing legs and
+boarding ramp are ours too (`tools/shuttle-gear.py`).
+[`docs/hangars.md`](docs/hangars.md) is how they were built, and how to make more.
 
 [`docs/cutscenes.md`](docs/cutscenes.md) is how to make the next one, and which are left.
 

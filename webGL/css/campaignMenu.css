@@ -95,6 +95,7 @@
 }
 .campaign-state.state-available  { color: var(--green); text-shadow: 0 0 6px var(--green); }
 .campaign-state.state-completed  { color: #ffd27a; }
+.campaign-state.state-cutscene   { color: var(--amber); }
 .campaign-state.state-locked     { color: var(--text-dim); }
 .campaign-state.state-comingSoon { color: #5a6a78; border-style: dashed; }
 

@@ -9,8 +9,8 @@
 }
 .cutscene-picture {
     position: relative;
-    width: min(100vw, 133.333vh);
-    aspect-ratio: 4 / 3;
+    width: min(100vw, calc(100vh * var(--shape)));
+    aspect-ratio: var(--shape);
 }
 .cutscene-picture canvas {
     position: absolute;
