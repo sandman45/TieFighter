@@ -23,3 +23,6 @@ crash.log
 
 # cutscenes made from the original game (tools/cutscene-from-original.py): its art and voices
 /webGL/cutscenes/
+
+# Python's own leavings
+__pycache__/

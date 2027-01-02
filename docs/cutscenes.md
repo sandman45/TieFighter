@@ -19,6 +19,11 @@ git ignores: **never commit or deploy it.** The game plays on without it.
 | `wrk-frames.py OS1-V3 [n]` | stills of a pre-rendered stream |
 | `compare.py <key> <shot> x0,y0,x1,y1 out.png <frames>` | our painted shot above the original's, the same crop |
 | `shots.js <shots> s\|o [times]` | a sheet of our 3D shots (`s`), or which hulls overlap (`o`); needs the game's server on 3000 |
+| `shots.js <shots> sw [times]` | the same through the lens, for a `wide` scene (`swg`: the gold version) |
+| `angles.js <shot> <looking at> <degrees> "<eye> <eye>" <times>` | camera angles side by side, to find one nothing gets in the way of |
+| `play-own.js <key> <folder>` | plays one of our own through in a browser, with stills, its sounds and how it ended |
+| `frame-time.js` | how long the ceremony's frames take, through the lens and not |
+| `salutes.js OUT.jpg [folder of .glb]` | everyone saluting, to compare before and after |
 | `hull-gap.js` | how near ships come to the biggest one's real hull |
 | `camera-fit-example.py` | how the fleet shot's camera was worked out from the original's frames |
 
@@ -109,6 +114,7 @@ blur, and its camera comes in a little, as the picture is less tall. In `ceremon
 What it taught:
 - put the camera low and close with a narrow lens (17 to 25 degrees), something out of focus in front, and move it slowly;
 - cut within a shot (`pinning`: the two of them, his hands, the salute), and check every angle at several moments: an arm or a back gets in the way;
+- go easy on the blur: the user had it turned down twice, to half (`WIDEST` in `lens.js`), and most on the cadets (`ranks`, `open: 0.4`), as the people behind are meant to be seen;
 - a face needs a lamp of its own (`keyFrom`), and a mouth seen that close opens about half as far;
 - with the lens on, the renderer's `outputEncoding` has to be linear. Otherwise a mirror deck and the picture want different shaders, and three.js makes every one again each frame (115 ms, where it is now about 30);
 - it is drawn at twice the size, and smaller by itself on a computer that can't keep up. `shots.js NAME sw` sheets it (`swg` gold), and `bench` in `_shots.html?big&wide` times it.
