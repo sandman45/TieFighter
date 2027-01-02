@@ -1,10 +1,13 @@
-"""Three Imperial hangars for cutscenes, ours from nothing, in headless Blender:
+"""Three Imperial hangars for cutscenes and the main menu's concourse, ours from nothing, in headless Blender:
 
   landing-bay   a Star Destroyer's main bay, after Return of the Jedi's: a black
                 mirror of a deck, a wide mouth framed in light, leaning ribs with lamps
   tie-bay       a closed hall where TIEs hang from racks over a hatch in the deck
   ceremony-hall Skystrike's, for the graduation (ceremonyShots.js): the landing bay's
                 walls and deck in a smaller room, with a dais
+  concourse     the main menu's: a round well of a room with walkways, after the
+                original's; its doors' leaves are nodes of their own (`door_0_l`)
+  registry      where the pilots register, behind the pilot screen, after the original's too
 
   blender -b --factory-startup --python tools/imperial-hangars.py -- OUT_DIR WHICH [SIZE] [SAMPLES]
 
@@ -31,10 +34,13 @@ scene = bpy.context.scene
 PAINT = {
     'pale': (0.40, 0.44, 0.50), 'grey': (0.20, 0.225, 0.26), 'rib': (0.30, 0.335, 0.39), 'dark': (0.045, 0.05, 0.06), 'black': (0.012, 0.013, 0.016),
     'deck': (0.020, 0.022, 0.027), 'mark': (0.42, 0.44, 0.47), 'redpaint': (0.28, 0.022, 0.016), 'bluebox': (0.055, 0.115, 0.19), 'rust': (0.17, 0.05, 0.035),
+    'bronze': (0.30, 0.245, 0.175), 'umber': (0.15, 0.13, 0.11), 'door': (0.60, 0.61, 0.60), 'slate': (0.10, 0.115, 0.15), 'steel': (0.15, 0.18, 0.30), 'navy': (0.07, 0.085, 0.15), 'yellow': (0.62, 0.38, 0.02),
 }
 GLOW = {
     'lamp': ((0.90, 0.95, 1.0), 15.0), 'strip': ((0.90, 0.95, 1.0), 12.0), 'mouth': ((0.92, 0.96, 1.0), 16.0), 'blue': ((0.10, 0.42, 1.0), 14.0),
     'red': ((1.0, 0.07, 0.03), 5.0), 'window': ((0.75, 0.88, 1.0), 2.5),
+    'ice': ((0.22, 0.55, 1.0), 9.0), 'sun': ((1.0, 0.80, 0.55), 11.0), 'indigo': ((0.016, 0.024, 0.36), 2.5), 'violet': ((0.045, 0.06, 0.55), 3.0), 'teal': ((0.015, 0.16, 0.17), 0.8),
+    'dome': ((0.86, 0.90, 1.0), 2.6), 'halo': ((0.20, 0.25, 0.72), 1.3), 'column': ((0.62, 0.74, 1.0), 4.0),
 }
 
 
@@ -51,7 +57,9 @@ class Part:
 
 
 ROOM, THIN, GLOWS, DECK = Part(), Part(), Part(), Part()
-where = lambda name, thin: GLOWS if name in GLOW else THIN if thin else ROOM
+POOLS = []                      # lights with no lamp to be seen, only for the bake: from, to, colour, watts, degrees
+LEAVES, LEAF = {}, None         # what moves: parts of the room with a node each; and the one being made
+where = lambda name, thin: GLOWS if name in GLOW else THIN if thin else LEAF or ROOM
 
 
 def toned(name, by=0.10):
@@ -685,7 +693,511 @@ def ceremony_hall():
         crate(x, y, w, d, h, name, turn)
 
 
-{'landing-bay': landing_bay, 'tie-bay': tie_bay, 'ceremony-hall': ceremony_hall}[WHICH]()
+# ── a Star Destroyer's concourse, which the main menu stands in ────────────────
+# After the original's main menu: a round well of a room, a great column up its middle,
+# walkways at three heights with lit edges and striped rails, doors with teeth. Round
+# about the column: `a` is degrees from straight ahead (+Y here), clockwise; `r` from
+# the middle. concourse.js has the doors' places and the walkways' too: keep them alike.
+DOORS = ((-60, 0.0, True), (-35, 0.0, True), (-15, 5.6, False), (35, 5.6, False), (55, 5.6, False))     # where, how high, round-headed or not
+def facing(points, toward, name, tone=None, thin=False):
+    """one flat piece, its face to `toward`"""
+    p = [Vector(q) for q in points]
+    n = (p[1] - p[0]).cross(p[2] - p[0])
+    order = list(range(len(p)))
+    where(name, thin).add(p, [order if n.dot(Vector(toward) - p[0]) > 0 else order[::-1]], tone or toned(name))
+
+
+
+def blast_door(number, foot, out, round_, hub_=True):
+    """a door in a wall at `foot`, `out` the way through it: its frame, the passage behind, its two leaves (nodes `door_N_l/_r`)"""
+    global LEAF
+    foot, out = Vector(foot), Vector(out).normalized()
+    side = Vector((out.y, -out.x, 0))
+    place = lambda u, v, t: foot + out * t + side * u + Vector((0, 0, v))
+    wide, high = 1.9, 3.3
+    hole = [(-wide, 0), (-wide, high * 0.35), (-wide, high * 0.7), (-wide, high - 0.45), (-wide + 0.45, high), (-0.6, high), (0.6, high), (wide - 0.45, high), (wide, high - 0.45), (wide, high * 0.7), (wide, high * 0.35), (wide, 0)]
+    if round_:
+        rim_ = [(-2.9, 0), (-3.12, 1.0), (-3.02, 1.9), (-2.6, 2.85), (-1.95, 3.55), (-0.75, 4.15), (0.75, 4.15), (1.95, 3.55), (2.6, 2.85), (3.02, 1.9), (3.12, 1.0), (2.9, 0)]
+    else:
+        rim_ = [(-2.75, 0), (-2.75, 1.3), (-2.75, 2.6), (-2.75, 3.5), (-2.1, 4.1), (-0.6, 4.1), (0.6, 4.1), (2.1, 4.1), (2.75, 3.5), (2.75, 2.6), (2.75, 1.3), (2.75, 0)]
+    near, far = -0.55, 0.6
+    for i in range(len(hole) - 1):
+        p, q, r, s = hole[i], hole[i + 1], rim_[i + 1], rim_[i]
+        tone = toned('door', 0.07)
+        front = Vector(place(0, 1.6, -9))
+        facing([place(*p, near), place(*q, near), place(*r, near + 0.12), place(*s, near + 0.12)], front, 'door', tone)
+        facing([place(*p, near), place(*q, near), place(*q, far), place(*p, far)], place(0, 1.5, 0), 'grey')
+        mid = Vector(place((r[0] + s[0]) / 2 * 1.6, 1 + (r[1] + s[1]) / 2 * 1.3, near))
+        facing([place(*s, near + 0.12), place(*r, near + 0.12), place(*r, 0.3), place(*s, 0.3)], mid, 'grey')
+    # its lights: a line inside the frame, a lamp over it
+    for s in (-1, 1):
+        prism([(s * (wide + 0.16), 0.5), (s * (wide + 0.24), 0.5), (s * (wide + 0.24), high - 0.7), (s * (wide + 0.16), high - 0.7)], place, near - 0.03, near + 0.05, 'ice')
+    lamp_on(place(0, high + 0.38, near + 0.07), side, -out, 1.5, 0.2, 'lamp', 0.07)
+    # the wall close about it
+    for s in (-1, 1):
+        facing([place(s * 2.5, 0, 0.1), place(s * 3.4, 0, 0.1), place(s * 3.4, 4.5, 0.1), place(s * 2.5, 4.5, 0.1)], place(0, 2, -9), 'umber')
+    facing([place(-3.4, 3.6, 0.12), place(3.4, 3.6, 0.12), place(3.4, 4.6, 0.12), place(-3.4, 4.6, 0.12)], place(0, 2, -9), 'umber')
+    # what is behind: a passage, its ribs and lights
+    deep, w, h = 7.0, wide + 0.25, high + 0.15
+    for i in range(5):
+        t0, t1 = far + (deep - far) * i / 5, far + (deep - far) * (i + 1) / 5
+        inside = place(0, 1.5, (t0 + t1) / 2)
+        for p, q, name in (((-w, 0), (w, 0), 'grey'), ((-w, h), (w, h), 'dark'), ((-w, 0), (-w, h), 'pale'), ((w, 0), (w, h), 'pale')):
+            facing([place(*p, t0), place(*q, t0), place(*q, t1), place(*p, t1)], inside, name)
+        for s in (-1, 1):
+            prism([(s * w, 0), (s * (w - 0.3), 0), (s * (w - 0.16), h), (s * w, h)], place, t1 - 0.25, t1, 'rib')
+            lamp_on(place(s * (w - 0.02), 1.7, (t0 + t1) / 2 - 0.1), (0, 0, 1), -side * s, 1.5, 0.22, 'window' if number % 2 else 'lamp', 0.06)
+    facing([place(-w, 0, deep), place(w, 0, deep), place(w, h, deep), place(-w, h, deep)], place(0, 1, 0), 'grey')
+    for s in (-1, 1):
+        prism([(s * 0.05, 0), (s * 1.0, 0), (s * 1.0, 2.5), (s * 0.05, 2.5)], place, deep - 0.15, deep, 'rib')
+    lamp_on(place(0, 2.85, deep), side, -out, 1.6, 0.16, 'red', 0.05)
+    # its two leaves: teeth that close on each other, spokes from a hub
+    TEETH, bite = 6, 0.13
+    teeth = [(bite * (1 if k % 2 else -1), high * k / TEETH) for k in range(TEETH + 1)]
+    for s in (-1, 1):
+        LEAF = LEAVES.setdefault(f"door_{number}_{'l' if s < 0 else 'r'}", Part())
+        edge = [(wide * s, 0), *teeth, (wide * s, high)]
+        prism(edge, place, 0.02, 0.18, 'slate')
+        # (the pale work on it follows the teeth)
+        prism([*teeth, *[(u + s * 0.3, v) for u, v in teeth[::-1]]], place, -0.03, 0.03, 'door')
+        for v0, v1 in ((0, 0.24), (high - 0.24, high)):
+            prism([(s * 0.16, v0), (s * wide, v0), (s * wide, v1), (s * 0.16, v1)], place, -0.03, 0.03, 'door')
+        if round_ or not hub_:
+            spokes = ((1.05, 0.62), (2.15, 2.35))
+            for v0, v1 in spokes:
+                prism([(s * 0.3, v0 - 0.1), (s * wide, v1 - 0.1), (s * wide, v1 + 0.1), (s * 0.3, v0 + 0.1)], place, -0.03, 0.03, 'door')
+        else:
+            hub = [(s * max(0.16, math.cos(k / 8 * math.pi - math.pi / 2) * 1.05), high * 0.47 + math.sin(k / 8 * math.pi - math.pi / 2) * 0.82) for k in range(9)]
+            prism(hub, place, -0.05, 0.03, 'door')
+            for v0, v1 in ((1.1, 0.35), (1.55, 1.55), (2.0, 2.9)):
+                prism([(s * 0.7, v0 - 0.11), (s * wide, v1 - 0.11), (s * wide, v1 + 0.11), (s * 0.7, v0 + 0.11)], place, -0.03, 0.03, 'door')
+        LEAF = None
+
+
+LOW, MIDDLE, TOP, PIT, WALL = 0.0, 5.6, 10.6, -8.0, 20.0
+RISE = 2.4                               # how much higher the roof is than the gallery's wall once was, for a taller window
+VIEW = (TOP + 0.45, 15.5 + RISE)         # the gallery's window, all the way round: its sill and head
+
+
+def concourse():
+    def at(a, r, z):
+        a = math.radians(a)
+        return Vector((math.sin(a) * r, math.cos(a) * r, z))
+
+    def swept(profile, a0, a1, name, step=2.5, thin=False, tone=None):
+        """an outline of (r, z)s taken round from a0 to a1"""
+        count, n = max(1, round((a1 - a0) / step)), len(profile)
+        whole = abs(a1 - a0 - 360) < 1e-6
+        rows = count if whole else count + 1
+        points = [at(a0 + (a1 - a0) * i / count, r, z) for i in range(rows) for r, z in profile]
+        faces = [[i * n + k, i * n + (k + 1) % n, ((i + 1) % rows) * n + (k + 1) % n, ((i + 1) % rows) * n + k] for i in range(count) for k in range(n)]
+        if not whole:
+            faces += [list(range(n))[::-1], [(rows - 1) * n + k for k in range(n)]]
+        if sum(points[f[0]].dot(points[f[i]].cross(points[f[i + 1]])) for f in faces for i in range(1, len(f) - 1)) < 0:
+            faces = [f[::-1] for f in faces]
+        where(name, thin).add(points, faces, tone or toned(name))
+
+    def striped(points, every=0.34):
+        """the top rail, in black and yellow, and its posts"""
+        left = 0
+        for a, b in zip(points, points[1:]):
+            a, b = Vector(a), Vector(b)
+            count = max(1, round((b - a).length / every))
+            for i in range(count):
+                bar(a.lerp(b, i / count) + Vector((0, 0, 1.08)), a.lerp(b, (i + 1) / count) + Vector((0, 0, 1.08)), 0.055, 'yellow' if (i + left) % 2 else 'black')
+            left += count
+            bar(a + Vector((0, 0, 0.55)), b + Vector((0, 0, 0.55)), 0.022, 'grey')
+        run = 0
+        for i, p in enumerate(points):
+            p = Vector(p)
+            run += (p - Vector(points[i - 1])).length if i else 9
+            if run > 1.9 or i == len(points) - 1:
+                bar(p, p + Vector((0, 0, 1.08)), 0.045, 'dark')
+                run = 0
+    arc = lambda a0, a1, r, z, step=2.5: [at(a0 + (a1 - a0) * i / max(1, round(abs(a1 - a0) / step)), r, z) for i in range(max(1, round(abs(a1 - a0) / step)) + 1)]
+
+    # the wall: plates, with pillars of pipes, and holes where the doors and the gallery's window are
+    def open_at(a0, a1, z0, z1):
+        if any(a0 < a + 7.4 and a1 > a - 7.4 and z0 < z + 4.3 and z1 > z + 0.05 for a, z, _ in DOORS):
+            return True
+        return z0 < VIEW[1] - 0.1 and z1 > VIEW[0] + 0.1
+    bands = (PIT, -4.2, LOW - 0.35, 2.2, 4.35, MIDDLE - 0.35, 7.8, 9.95, TOP - 0.3, *VIEW, 16.2 + RISE)
+    for z0, z1 in zip(bands, bands[1:]):
+        a = -180.0
+        while a < 180 - 1e-6:
+            seen = -125 < a < 125
+            for wide in ((7.5, 5.0, 2.5) if random.random() < 0.3 else (5.0, 2.5)) if seen else (15.0, 5.0, 2.5):
+                if a + wide <= 180 and not any(open_at(a + k * 2.5, a + (k + 1) * 2.5, z0, z1) for k in range(round(wide / 2.5))):
+                    break
+            else:
+                a += 2.5
+                continue
+            deep = random.choice((0, 0.06, 0.12, 0.2)) if seen else 0
+            name = random.choice(('bronze', 'bronze', 'bronze', 'bronze', 'grey', 'umber') if z0 < TOP - 1 else ('umber', 'grey', 'umber'))
+            gap = 0.12
+            swept([(WALL - deep, z0 + 0.04), (WALL - deep, z1 - 0.04), (WALL + 0.25, z1), (WALL + 0.25, z0)], a + gap, a + wide - gap, name, 2.5)
+            # a raised strip or two on some
+            if seen and wide >= 5 and random.random() < 0.45 and z1 - z0 > 1.5:
+                for k in range(random.choice((1, 2, 3))):
+                    c = a + wide * (0.25 + 0.22 * k)
+                    swept([(WALL - deep - 0.1, z0 + 0.3), (WALL - deep - 0.1, z1 - 0.3), (WALL - deep + 0.02, z1 - 0.3), (WALL - deep + 0.02, z0 + 0.3)], c, c + 0.55, 'umber', 2.5)
+            a += wide
+    # (dark behind the gaps)
+    a = -180.0
+    while a < 180:
+        for z0, z1 in zip(bands, bands[1:]):
+            if not open_at(a, a + 2.5, z0, z1):
+                facing([at(a, WALL + 0.24, z0), at(a + 2.5, WALL + 0.24, z0), at(a + 2.5, WALL + 0.24, z1), at(a, WALL + 0.24, z1)], (0, 0, 5), 'black')
+        a += 2.5
+    for a in (-112, -95, -76, -47.5, -24.5, -4, 10, 25, 45, 66, 80, 95, 112):
+        for z0, z1 in ((PIT, LOW - 0.4), (LOW, MIDDLE - 0.3), (MIDDLE, TOP - 0.3)):
+            if open_at(a - 1, a + 1, z0 + 0.1, z1 - 0.1):
+                continue
+            for off, r in ((0, 0.34), (1.35, 0.16)):
+                c = at(a + off, WALL - 0.42, 0)
+                count = 3
+                for k in range(count):
+                    lo, hi = z0 + (z1 - z0) * k / count, z0 + (z1 - z0) * (k + 1) / count
+                    prism([(math.cos(math.tau * i / 9) * r, math.sin(math.tau * i / 9) * r) for i in range(9)], lambda u, v, t: (c.x + u, c.y + v, t), lo + 0.03, hi - 0.03, 'grey')
+                    prism([(math.cos(math.tau * i / 9) * r * 1.18, math.sin(math.tau * i / 9) * r * 1.18) for i in range(9)], lambda u, v, t: (c.x + u, c.y + v, t), hi - 0.16, hi + 0.02, 'dark')
+
+    # the roof: long curved slats turning about the column, lit from a ledge round the wall's head
+    raised = lambda outline: [(r, z + RISE) for r, z in outline]
+    swept(raised([(WALL - 0.75, 15.95), (WALL - 0.75, 16.3), (WALL - 0.62, 16.3), (WALL - 0.62, 16.1), (WALL + 0.2, 16.1), (WALL + 0.2, 15.95)]), 0, 360, 'umber', 5)
+    swept(raised([(WALL - 0.45, 16.1), (WALL - 0.45, 16.17), (WALL - 0.2, 16.17), (WALL - 0.2, 16.1)]), 0, 360, 'sun', 5)
+    vault = raised([(WALL + 0.1, 16.1), (19.6, 17.6), (18.5, 18.9), (16.6, 19.8), (14.2, 20.2), (11.6, 20.15), (9.2, 19.7), (7.2, 19.1), (5.6, 18.4), (4.4, 17.5), (3.75, 16.5)])
+    SLATS, TURN = 40, 3.2
+    for j in range(SLATS):
+        lift, tone = 0.16 * (j % 2), toned(random.choice(('bronze', 'umber', 'bronze', 'grey')), 0.16)
+        for i, ((r0, z0), (r1, z1)) in enumerate(zip(vault, vault[1:])):
+            wide = 360 / SLATS
+            a0, a1 = j * wide + i * TURN, j * wide + (i + 1) * TURN
+            down0, down1 = (lift * min(1, r / 8) for r in (r0, r1))
+            n = Vector((z1 - z0, r0 - r1)).normalized()
+            p = [(a0 + 0.35, r0, z0, down0), (a0 + wide - 0.35, r0, z0, down0), (a1 + wide - 0.35, r1, z1, down1), (a1 + 0.35, r1, z1, down1)]
+            inside = [at(a, r - n.x * d, z - abs(n.y) * d) for a, r, z, d in p]
+            shell = [at(a, r + 0.2, z + 0.25) for a, r, z, d in p]
+            facing(inside[:3], (at(a0, 9, 8)), 'bronze', tone)
+            facing([inside[0], inside[2], inside[3]], (at(a0, 9, 8)), 'bronze', tone)
+            for k, m in ((3, 0), (1, 2)):
+                side = at(a0 + (-20 if k == 3 else wide + 20), (r0 + r1) / 2, z0)
+                facing([inside[k], inside[m], shell[m]], side, 'dark')
+                facing([inside[k], shell[m], shell[k]], side, 'dark')
+            back = [at(a0 - 1, r0 + 0.3, z0 + 0.3), at(a0 + wide + 1, r0 + 0.3, z0 + 0.3), at(a1 + wide + 1, r1 + 0.3, z1 + 0.3), at(a1 - 1, r1 + 0.3, z1 + 0.3)]
+            facing(back[:3], at(a0, 9, 8), 'black')
+            facing([back[0], back[2], back[3]], at(a0, 9, 8), 'black')
+
+    # the column, and the collar the roof comes down to
+    swept(raised([(2.4, 13.9), (3.1, 13.9), (3.45, 14.3), (3.45, 14.7), (3.9, 15.1), (3.95, 16.3), (4.3, 17.2), (2.4, 17.2)]), 0, 360, 'umber', 7.5)
+    swept(raised([(3.45, 14.42), (3.45, 14.58), (3.53, 14.58), (3.53, 14.42)]), 0, 360, 'ice', 7.5)
+    z = PIT
+    while z < 14.6 + RISE:
+        high = 1.3 if z < 0.2 else 1.72
+        r = 2.55 + (0.1 if round(z * 7) % 2 else 0)
+        swept([(r - 0.25, z), (r, z + 0.05), (r, z + high - 0.05), (r - 0.25, z + high)], 0, 360, random.choice(('grey', 'umber', 'dark')), 7.5)
+        z += high
+    swept([(2.2, PIT), (2.3, PIT), (2.3, 16 + RISE), (2.2, 16 + RISE)], 0, 360, 'black', 15)
+    for h, name in ((0.0, 'sun'), (MIDDLE - 0.62, 'sun')):
+        swept([(2.66, h + 0.02), (2.66, h + 0.1), (2.9, h + 0.1), (2.9, h + 0.02)], 0, 360, name, 7.5)
+        swept([(2.9, h), (2.9, h + 0.16), (3.05, h + 0.16), (3.05, h)], 0, 360, 'pale', 7.5)
+
+    # a floor to walk on, from r0 to r1, its edges lit
+    def walkway(r0, r1, a0, a1, z, top='grey', inner=True, outer=False):
+        swept([(r0, z - 0.28), (r1, z - 0.28), (r1, z - 0.02), (r0, z - 0.02)], a0, a1, 'dark')
+        a = a0
+        while a < a1 - 1e-6:
+            for k in range(3):
+                q0, q1 = r0 + (r1 - r0) * k / 3 + 0.03, r0 + (r1 - r0) * (k + 1) / 3 - 0.03
+                facing([at(a + 0.08, q0, z), at(a + 2.42, q0, z), at(a + 2.42, q1, z), at(a + 0.08, q1, z)], at(a, r0, z + 9), 'teal' if top == 'teal' and k == 1 else 'grey' if top == 'grey' else 'dark')
+            a += 2.5
+        for edge, out in ((r0, -1),) * inner + ((r1, 1),) * outer:
+            swept([(edge, z - 0.17), (edge, z - 0.05), (edge + out * 0.06, z - 0.05), (edge + out * 0.06, z - 0.17)], a0, a1, 'ice')
+
+    def bridge(a, r0, r1, z, wide=2.3, top='teal'):
+        """straight, from one ring to the other, along a"""
+        out, side = at(a, 1, 0), at(a + 90, 1, 0)
+        place = lambda u, v, t: out * t + side * u + Vector((0, 0, v))
+        h = wide / 2
+        prism([(-h, z - 0.28), (h, z - 0.28), (h, z - 0.02), (-h, z - 0.02)], place, r0, r1, 'dark')
+        count = round((r1 - r0) / 1.1)
+        for i in range(count):
+            t0, t1 = r0 + (r1 - r0) * i / count + 0.03, r0 + (r1 - r0) * (i + 1) / count - 0.03
+            for u0, u1, name in ((-h, -h * 0.45, 'dark'), (-h * 0.4, h * 0.4, top), (h * 0.45, h, 'dark')):
+                facing([place(u0 + 0.02, z, t0), place(u1 - 0.02, z, t0), place(u1 - 0.02, z, t1), place(u0 + 0.02, z, t1)], place(0, z + 9, t0), name)
+        for s in (-1, 1):
+            prism([(s * h, z - 0.17), (s * (h + 0.06), z - 0.17), (s * (h + 0.06), z - 0.05), (s * h, z - 0.05)], place, r0, r1, 'ice')
+            n = round((r1 - r0) / 1.0)
+            striped([place(s * (h - 0.08), z, r0 + (r1 - r0) * i / n) for i in range(n + 1)])
+
+    # low: the round floor about the column, with the Empire's cog in light; the walk before the two round-headed doors
+    FLOOR, INNER = 8.2, 3.05
+    rings = (INNER, 3.5, 4.1, 4.75, 5.25, 5.9, 6.5, 7.1, 7.7, FLOOR)
+    for i, (r0, r1) in enumerate(zip(rings, rings[1:])):
+        for j in range(72):
+            a0, a1 = j * 5, j * 5 + 5
+            spoke, tooth = (j + 1) % 12 < 3, (j + 1) % 6 < 3
+            lit = spoke if i in (1, 2) else i in (3, 4) or (i in (5, 6) and tooth)
+            quad = lambda c0, c1, q0, q1, z=0: [at(c0, q0, z), at(c0, q1, z), at(c1, q1, z), at(c1, q0, z)]
+            DECK.add(quad(a0, a1, r0, r1), [[3, 2, 1, 0]], tuple(c * random.uniform(0.8, 1.6) for c in PAINT['deck']))
+            if lit:
+                # small panes, a dark line between them
+                m, q = (a0 + a1) / 2, (r0 + r1) / 2
+                for c0, c1 in ((a0, m), (m, a1)):
+                    for q0, q1 in ((r0, q), (q, r1)):
+                        e = 0.022
+                        d = math.degrees(e / q)
+                        GLOWS.add(quad(c0 + d, c1 - d, q0 + e, q1 - e, 0.002), [[3, 2, 1, 0]], 'indigo' if random.random() < 0.8 else 'violet')
+    swept([(INNER, -0.5), (FLOOR, -0.5), (FLOOR + 0.12, -0.35), (FLOOR + 0.12, 0), (FLOOR, 0), (FLOOR, -0.02), (INNER, -0.02)], 0, 360, 'bronze', 5)
+    swept([(FLOOR + 0.12, -0.2), (FLOOR + 0.12, -0.07), (FLOOR + 0.18, -0.07), (FLOOR + 0.18, -0.2)], 0, 360, 'ice', 5)
+    swept([(5.6, PIT), (5.6, -1.6), (7.4, -0.5), (7.2, -0.5), (5.3, -1.7), (5.3, PIT)], 0, 360, 'bronze', 7.5)
+    LINKS = {LOW: (-47.5, -118), MIDDLE: (45, 118)}
+    def rim(r, gaps, z, step=5, half=10):
+        """a round rail, open where the bridges come in"""
+        edges = sorted(g % 360 for g in gaps)
+        for g, nxt in zip(edges, edges[1:] + [edges[0] + 360]):
+            striped(arc(g + half, nxt - half, r, z, step))
+    rim(FLOOR - 0.1, LINKS[LOW], LOW, half=math.degrees(1.15 / FLOOR))
+    ring_low, ring_mid, ring_top = (-140, -20), (-25, 140), (-130, 130)
+    walkway(16.3, WALL, *ring_low, LOW)
+    walkway(16.6, WALL, *ring_mid, MIDDLE)
+    walkway(17.3, WALL, *ring_top, TOP)
+    for a in LINKS[LOW]:
+        bridge(a, FLOOR, 16.35, LOW, top='grey')
+    # middle: a collar about the column, its bridges
+    walkway(2.6, 5.0, 0, 360, MIDDLE, top='teal', inner=False, outer=True)
+    rim(4.9, LINKS[MIDDLE], MIDDLE, 7.5, half=math.degrees(1.2 / 4.9))
+    for a in LINKS[MIDDLE]:
+        bridge(a, 4.95, 16.65, MIDDLE)
+    for (a0, a1), r, z, gaps in ((ring_low, 16.4, LOW, LINKS[LOW]), (ring_mid, 16.7, MIDDLE, LINKS[MIDDLE]), (ring_top, 17.4, TOP, ())):
+        start = a0
+        for g in (*sorted(gaps), None):
+            half = math.degrees(1.15 / r)
+            striped(arc(start, a1 if g is None else g - half, r, z))
+            if g is not None:
+                start = g + half
+        for end in (a0, a1):
+            striped([at(end, r, z), at(end, WALL - 0.1, z)])
+    # lights under the walkways, for who is below; brackets
+    for (a0, a1), r, z in ((ring_mid, 18.2, MIDDLE), (ring_top, 18.6, TOP)):
+        for i in range(int((a1 - a0) // 6)):
+            a = a0 + 3 + i * 6
+            lamp_on(at(a, r, z - 0.29), at(a + 90, 1, 0), (0, 0, -1), 0.9, 0.3, 'sun' if i % 3 else 'lamp', 0.06)
+            prism([(WALL - 2.2, z - 0.28), (WALL, z - 0.28), (WALL, z - 1.3)], lambda u, v, t, a=a: at(a + 3, u, v) + at(a + 93, t, 0), -0.1, 0.1, 'umber')
+    for i in range(14):
+        a = -138 + i * 8.5
+        if all(abs(a - door) > 10.5 for door, z, _ in DOORS if z == LOW):          # (not across a door)
+            lamp_on(at(a, WALL - 0.24, LOW + 0.3), at(a + 90, 1, 0), at(a, -1, 0), 0.7, 0.12, 'ice', 0.04)
+        prism([(WALL - 2.2, LOW - 0.28), (WALL, LOW - 0.28), (WALL, LOW - 1.6)], lambda u, v, t, a=a: at(a, u, v) + at(a + 90, t, 0), -0.12, 0.12, 'umber')
+
+    # the pit: its floor, machinery in the dark, a glow from below
+    facing([at(a * 15, WALL + 0.2, PIT) for a in range(24)], (0, 0, 9), 'black')
+    for i in range(30):
+        a, r = random.uniform(-180, 180), random.uniform(9, 17.5)
+        p = at(a, r, 0)
+        box(p.x, p.y, PIT, random.uniform(1.2, 3.4), random.uniform(1.2, 3), random.uniform(0.5, 2.4), random.choice(('dark', 'umber', 'grey')), turn=random.uniform(0, 3))
+    for i in range(18):
+        lamp_on(at(i * 20, WALL - 0.3, PIT + 1.6), (0, 0, 1), at(i * 20, -1, 0), 1.8, 0.3, 'sun' if i % 2 else 'blue', 0.08)
+    for i in range(6):
+        a = i * 60 + 20
+        swept([(8.6 + i * 1.3, PIT + 0.1), (8.6 + i * 1.3, PIT + 0.5), (9.0 + i * 1.3, PIT + 0.5), (9.0 + i * 1.3, PIT + 0.1)], a, a + 70, 'grey', 5)
+
+    # the gallery's window, all the way round: its sill and head, and the posts between the panes
+    sill, head = VIEW
+    pale = [(WALL - 0.55, 0), (WALL + 0.35, 0), (WALL + 0.35, 0.3), (WALL - 0.35, 0.3)]
+    swept([(r, sill - 0.2 + z) for r, z in pale], 0, 360, 'door', 5)
+    swept([(r, head + 0.2 - z) for r, z in pale], 0, 360, 'door', 5)
+    for z0, z1 in ((sill + 0.1, sill + 0.18), (head - 0.18, head - 0.1)):
+        swept([(WALL - 0.2, z0), (WALL - 0.2, z1), (WALL - 0.1, z1), (WALL - 0.1, z0)], 0, 360, 'ice', 5)
+    def strut(a, z, b, y, wide, r0=WALL - 0.42, r1=WALL + 0.3, name='door', count=5):
+        """a bar across the window, from (a, z) to (b, y)"""
+        long, high = math.radians(b - a) * WALL, y - z
+        u, v = -high / math.hypot(long, high), long / math.hypot(long, high)
+        da, dz = math.degrees(u * wide / 2 / WALL), v * wide / 2
+        points = []
+        for i in range(count + 1):
+            c, e = a + (b - a) * i / count, z + (y - z) * i / count
+            points += [at(c + da, r0, e + dz), at(c - da, r0, e - dz), at(c - da, r1, e - dz), at(c + da, r1, e + dz)]
+        faces = [[i * 4 + k, i * 4 + (k + 1) % 4, i * 4 + 4 + (k + 1) % 4, i * 4 + 4 + k] for i in range(count) for k in range(4)]
+        for f in faces:
+            p = [points[i] for i in f]
+            c, i = sum(p, Vector()) / 4, f[0] // 4
+            core = sum(points[i * 4:i * 4 + 8], Vector()) / 8
+            where(name, False).add(p, [[0, 1, 2, 3] if (p[1] - p[0]).cross(p[2] - p[0]).dot(c - core) > 0 else [3, 2, 1, 0]], toned(name, 0.04))
+    # (they lean by turns, as the original's window does)
+    for i in range(18):
+        a, lean = i * 20 + 6, 2.2 if i % 2 else -2.2
+        strut(a - lean, sill, a + lean, head, 0.34, WALL - 0.45)
+        strut(a - lean + 0.9, sill + 0.15, a + lean + 0.9, head - 0.15, 0.07, WALL - 0.24, WALL - 0.14, 'ice')
+
+    # pools of light, as the original has: on the roof, the doors, about the column, along the walls
+    warm, cold = (1.0, 0.80, 0.55), (0.72, 0.86, 1.0)
+    for a, power in ((-50, 9000), (-15, 15000), (25, 9000), (60, 12000), (105, 7000), (-100, 7000), (180, 9000)):
+        POOLS.append((at(a, 12.5, 12.0 + RISE), at(a + 8, 15.5, 20 + RISE), warm, power, 80))
+    for a, z, _ in DOORS:
+        POOLS.append((at(a, 14.2, z + 4.6), at(a, WALL, z + 1.3), cold, 1500, 75))
+    for a in range(-165, 180, 30):
+        POOLS.append((at(a, 11, 15.5), at(a, 19.5, TOP - 1 if a % 60 else MIDDLE), warm if a % 60 else cold, 5200, 62))
+        POOLS.append((at(a, 9.5, MIDDLE - 1), at(a, WALL, -2.5), warm, 2200, 80))
+    for a in (165, 205, 100, -75):
+        POOLS.append((at(a, 11, 13.5), at(a, 3, 4.0), warm if a > 0 else cold, 5200, 46))
+        POOLS.append((at(a + 15, 9, 12), at(a, 6, 0), cold, 3600, 50))
+
+    # the doors
+    for number, (a, z, round_) in enumerate(DOORS):
+        blast_door(number, at(a, WALL, z), at(a, 1, 0), round_)
+
+
+def registry():
+    """where the pilots register, after the original's: a round hall seen from low down, before a tall desk with two
+    screens (the pilot screen's own are laid over them), and a guarded door. The eye is at 0, 0, EYE and looks along
+    +Y; what stands where on the screen is registry.js's, which has the same numbers."""
+    MID, WALL, EYE, DESK = 5.5, 8.5, 1.25, 2.0
+    def at(a, r, z):
+        a = math.radians(a)
+        return Vector((math.sin(a) * r, MID + math.cos(a) * r, z))
+
+    def swept(profile, a0, a1, name, step=3.0, tone=None):
+        """an outline of (r, z)s taken round"""
+        n, count = len(profile), max(1, round((a1 - a0) / step))
+        points = [at(a0 + (a1 - a0) * i / count, r, z) for i in range(count + 1) for r, z in profile]
+        faces = [[i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k] for i in range(count) for k in range(n)]
+        faces += [list(range(n))[::-1], [count * n + k for k in range(n)]]
+        c = Vector((0, MID, 0))
+        if sum((points[f[0]] - c).dot((points[f[i]] - c).cross(points[f[i + 1]] - c)) for f in faces for i in range(1, len(f) - 1)) < 0:
+            faces = [f[::-1] for f in faces]
+        where(name, False).add(points, faces, tone or toned(name))
+    GATE, HALF = 45.0, 23.0                      # where the door is, and how much of the wall it has
+    door_ = lambda a0, a1: a0 < GATE + HALF - 0.1 and a1 > GATE - HALF + 0.1
+
+    # the wall: tall plates between posts with a light down them
+    POSTS = [GATE + s * (HALF + k * 26) for s in (-1, 1) for k in range(8)]
+    a = -180.0 + (GATE - HALF) % 4
+    angles = []
+    while a < 180 + (GATE - HALF) % 4 - 1e-6:
+        angles.append(a)
+        a += 4.0
+    for a in angles:
+        for z0, z1, name in ((0.42, 2.05, 'steel'), (2.05, 3.75, 'steel')):
+            if door_(a, a + 4) :
+                continue
+            deep = random.choice((0, 0.03, 0.07))
+            swept([(WALL - deep, z0 + 0.02), (WALL - deep, z1 - 0.02), (WALL + 0.2, z1), (WALL + 0.2, z0)], a + 0.14, a + 3.86, name, 4)
+            if random.random() < 0.3:
+                swept([(WALL - deep - 0.05, z0 + 0.25), (WALL - deep - 0.05, z1 - 0.25), (WALL - deep + 0.02, z1 - 0.25), (WALL - deep + 0.02, z0 + 0.25)], a + 1.4, a + 2.3, 'navy', 4)
+        if not door_(a, a + 4):
+            facing([at(a, WALL + 0.15, 0), at(a + 4, WALL + 0.15, 0), at(a + 4, WALL + 0.15, 3.8), at(a, WALL + 0.15, 3.8)], (0, MID, 2), 'black')
+            swept([(WALL - 0.22, 0), (WALL - 0.22, 0.34), (WALL - 0.12, 0.42), (WALL + 0.2, 0.42), (WALL + 0.2, 0)], a, a + 4, 'navy', 4)
+        else:
+            # over the door, and beside it
+            swept([(WALL + 0.05, 4.05), (WALL + 0.05, 4.4), (WALL + 0.3, 4.4), (WALL + 0.3, 4.05)], a, a + 4, 'steel', 4)
+    out, side = at(GATE, 1, 0) - Vector((0, MID, 0)), None
+    out.z = 0
+    side = Vector((out.y, -out.x, 0))
+    gate = at(GATE, WALL, 0)
+    for s in (-1, 1):
+        u0, u1 = s * 2.55, s * 3.45
+        facing([gate + side * u0 - out * 0.15, gate + side * u1 - out * 0.50, gate + side * u1 - out * 0.50 + Vector((0, 0, 4.4)), gate + side * u0 - out * 0.15 + Vector((0, 0, 4.4))], (0, MID, 2), 'pale')
+    for a in POSTS:
+        if door_(a - 0.5, a + 0.5) and abs(abs(a - GATE) - HALF) > 1:
+            continue
+        for off, wide, deep, name in ((0, 1.9, 0.34, 'pale'), (0, 0.9, 0.42, 'rib')):
+            swept([(WALL - deep, 0), (WALL - deep, 3.72), (WALL + 0.1, 3.72), (WALL + 0.1, 0)], a + off - wide, a + off + wide, name, 2)
+        swept([(WALL - 0.455, 0.7), (WALL - 0.455, 3.3), (WALL - 0.40, 3.3), (WALL - 0.40, 0.7)], a - 0.28, a + 0.28, 'column', 1)
+    # the dark frieze over it, leaning in; the stepped rings up to the light
+    swept([(WALL + 0.2, 3.72), (WALL - 0.55, 3.72), (WALL - 0.80, 3.95), (WALL - 0.80, 4.25), (WALL - 0.25, 4.75), (WALL + 0.2, 4.75)], -180, 180, 'dark')
+    swept([(WALL - 0.815, 4.05), (WALL - 0.815, 4.10), (WALL - 0.78, 4.10), (WALL - 0.78, 4.05)], -180, 180, 'ice')
+    for a in range(-180, 180, 6):
+        swept([(WALL - 0.30, 4.72), (WALL - 0.12, 5.62), (WALL + 0.3, 5.62), (WALL + 0.3, 4.72)], a + 0.2, a + 5.8, random.choice(('steel', 'navy', 'navy')), 3)
+    swept([(WALL + 0.3, 5.6), (WALL - 0.45, 5.6), (WALL - 0.75, 5.78), (WALL - 0.75, 6.02), (WALL + 0.3, 6.02)], -180, 180, 'dark')
+    for i in range(20):
+        # slots in the ring, two lit to every dark one
+        a = i * 18 + 4
+        swept([(7.68, 5.985), (7.62, 6.02), (7.15, 6.17), (7.12, 6.13)], a, a + 9, 'black', 3)
+    swept([(7.80, 5.98), (7.80, 6.1), (6.45, 6.50), (6.45, 6.38)], -180, 180, 'navy')
+    for r0, r1, z0, z1, name in ((6.45, 5.75, 6.40, 6.50, 'halo'), (5.72, 5.05, 6.52, 6.60, 'halo')):
+        for a in range(-180, 180, 9):
+            facing([at(a + 0.35, r0, z0), at(a + 8.65, r0, z0), at(a + 8.65, r1, z1), at(a + 0.35, r1, z1)], (0, MID, 0), name)
+    swept([(6.6, 6.56), (4.9, 6.70), (4.9, 6.74), (6.6, 6.62)], -180, 180, 'dark')
+    swept([(5.05, 6.50), (5.05, 6.72), (4.85, 6.72), (4.85, 6.50)], -180, 180, 'pale')
+    facing([at(a * 9, 4.86, 6.66) for a in range(40)], (0, MID, 0), 'dome')
+
+    # the floor: dark glass in rings, a line of light round the middle of it
+    rings = (0.0, 2.2, 4.3, 5.35, 5.50, 6.9, WALL)
+    for i, (r0, r1) in enumerate(zip(rings, rings[1:])):
+        for a in range(-180, 180, 12):
+            lit = i == 3
+            quad = [at(a, r0, 0), at(a, r1, 0), at(a + 12, r1, 0), at(a + 12, r0, 0)]
+            quad = quad[1:] if r0 == 0 else quad
+            DECK.add(quad, [list(range(len(quad)))[::-1]], tuple(c * random.uniform(0.8, 1.5) for c in PAINT['deck']))
+            if lit:
+                GLOWS.add([at(q, r, 0.003) for q, r in ((a + 0.3, r0 + 0.03), (a + 0.3, r1 - 0.03), (a + 11.7, r1 - 0.03), (a + 11.7, r0 + 0.03))], [[3, 2, 1, 0]], 'ice')
+
+    # the desk. Across its front, from the left: a jamb, a screen, the post, a screen, a jamb
+    X = (-1.39, -1.30, -0.50, -0.39, 0.41, 0.50)
+    FOOT, HEAD, LID = 0.916, 1.866, 1.90
+    B = DESK + 0.34                                              # its back
+    along = lambda u, v, t: (t, u, v)                            # an outline of (y, z) pushed along x
+    for x0, x1, name in ((X[0], X[1], 'umber'), (X[2], X[3], 'dark'), (X[4], X[5], 'umber')):
+        prism([(DESK - 0.06, 0), (DESK - 0.06, LID), (B, LID), (B, 0)], along, x0, x1, name)
+        prism([(DESK - 0.075, 0.5), (DESK - 0.075, LID - 0.05), (DESK - 0.05, LID - 0.05), (DESK - 0.05, 0.5)], along, x0 + 0.022, x1 - 0.022, 'bronze' if name == 'umber' else 'black')
+        for k in range(4):
+            z = 0.70 + k * 0.31
+            prism([(DESK - 0.082, z), (DESK - 0.082, z + 0.012), (DESK - 0.06, z + 0.012), (DESK - 0.06, z)], along, x0 + 0.004, x1 - 0.004, 'dark')
+    lamp_on((-0.445, DESK - 0.078, 1.50), (0, 0, 1), (0, -1, 0), 0.36, 0.020, 'ice', 0.014, 'black')
+    for k, name in enumerate(('red', 'sun', 'ice')):
+        lamp_on((-0.445, DESK - 0.078, 1.20 - k * 0.055), (1, 0, 0), (0, -1, 0), 0.030, 0.018, name, 0.008, 'black')
+    for x0, x1 in ((X[1], X[2]), (X[3], X[4])):
+        # the glass, sunk a little, its bevel; the shelf of keys under it
+        y = DESK + 0.02
+        facing([(x0, y, FOOT), (x1, y, FOOT), (x1, y, HEAD), (x0, y, HEAD)], (0, 0, 1), 'black')
+        for p, q in (((x0, FOOT), (x1, FOOT)), ((x1, FOOT), (x1, HEAD)), ((x1, HEAD), (x0, HEAD)), ((x0, HEAD), (x0, FOOT))):
+            facing([(p[0], DESK - 0.06, p[1]), (q[0], DESK - 0.06, q[1]), (q[0], y, q[1]), (p[0], y, p[1])], ((x0 + x1) / 2, DESK - 0.06, 1.4), 'navy')
+        prism([(DESK - 0.06, HEAD), (DESK - 0.06, LID), (B, LID), (B, HEAD)], along, x0, x1, 'dark')
+        prism([(DESK - 0.06, 0), (DESK - 0.14, 0.60), (DESK - 0.10, 0.76), (DESK - 0.06, FOOT - 0.012), (B, FOOT), (B, 0)], along, x0, x1, 'umber')
+        for k in range(2):
+            # two rows of keys, a few lit
+            for n in range(13):
+                z, x = 0.655 + k * 0.045, x0 + 0.06 + n * 0.0567
+                y = DESK - 0.14 + 0.04 * (z - 0.60) / 0.16
+                name = 'ice' if random.random() < 0.10 else 'red' if random.random() < 0.05 else 'sun' if random.random() < 0.05 else 'slate'
+                prism([(y - 0.010, z), (y - 0.003, z + 0.030), (y + 0.02, z + 0.030), (y + 0.02, z)], along, x - 0.021, x + 0.021, name)
+    # its hood: out over the screens and wider than they are
+    near, back = 1.50, DESK + 0.30
+    ring = lambda x0, x1, y, z: [(x0, y, z), (x1, y, z)]
+    levels = [ring(-1.43, 0.55, DESK - 0.05, LID - 0.01), ring(-1.10, 0.42, near, 1.838), ring(-1.12, 0.44, near - 0.02, 1.86), ring(-1.12, 0.44, near - 0.02, 1.905), ring(-1.09, 0.41, near + 0.03, 1.925), ring(-1.30, 0.45, DESK + 0.1, 2.10), ring(-1.30, 0.45, back, 2.10)]
+    sides = {1: [], -1: []}
+    for lower, upper in zip(levels, levels[1:]):
+        facing([lower[0], lower[1], upper[1], upper[0]], (-0.44, 0.2, 1.3 if upper is levels[1] else 3.2), 'dark', tuple(c * 0.8 for c in PAINT['dark']))
+    for k, s in ((0, -1), (1, 1)):
+        fan = [level[k] for level in levels] + [(levels[0][k][0], back, LID)]
+        middle = (fan[0][0] - s * 0.12, DESK, 1.97)
+        for p, q in zip(fan, fan[1:] + fan[:1]):
+            facing([p, q, middle], (s * 9 - 0.44, 1, 2), 'dark')
+    for k in range(3):
+        # ribs under it, toward the eye
+        y = near + 0.12 + k * 0.13
+        t = (y - near) / (DESK - 0.05 - near)
+        z = 1.838 + (LID - 0.01 - 1.838) * t
+        prism([(y, z - 0.010), (y + 0.02, z - 0.010), (y + 0.02, z + 0.01), (y, z + 0.01)], along, -1.06 - 0.28 * t, 0.38 + 0.11 * t, 'black')
+    swept_ = [(-1.06, near - 0.024), (0.38, near - 0.024)]
+    prism([(near - 0.026, 1.878), (near - 0.026, 1.886), (near - 0.015, 1.886), (near - 0.015, 1.878)], along, -1.04, 0.36, 'ice')
+    # what its keeper stands on
+    box(-0.5, 2.95, 0, 1.3, 1.1, 1.0, 'dark')
+    rail([(-1.10, 2.45, 1.0), (-1.10, 3.45, 1.0), (0.10, 3.45, 1.0), (0.10, 2.45, 1.0)], 'grey', 0.95, 0.6)
+    for k in range(3):
+        hose([(0.49, DESK + 0.12 + k * 0.07, 1.4), (0.53, DESK + 0.12 + k * 0.07, 1.3), (0.53, DESK + 0.12 + k * 0.07, 0.03)], 0.018)
+
+    blast_door(0, gate, out, False, False)
+
+    warm, cold = (1.0, 0.84, 0.66), (0.66, 0.76, 1.0)
+    POOLS.append((at(GATE - 6, 4.2, 5.6), at(GATE, WALL, 1.6), (0.93, 0.95, 1.0), 1500, 62))
+    POOLS.append(((-0.2, 0.3, 3.4), (-0.45, 2.0, 1.2), cold, 190, 70))
+    POOLS.append(((1.4, 0.6, 2.2), (0.3, 2.0, 1.4), warm, 130, 60))
+    for a in (-95, -60, -25, 0):
+        POOLS.append((at(a, 4.5, 5.4), at(a, WALL, 1.5), cold, 500, 75))
+
+
+{'landing-bay': landing_bay, 'tie-bay': tie_bay, 'ceremony-hall': ceremony_hall, 'concourse': concourse, 'registry': registry}[WHICH]()
 
 # ── meshes ────────────────────────────────────────────────────────────────────
 def made(part, name):
@@ -758,6 +1270,7 @@ room, room_mesh = made(ROOM, 'room')
 thin, thin_mesh = made(THIN, 'thin')
 glow, glow_mesh = made(GLOWS, 'glow')
 floor, floor_mesh = made(DECK, 'deck')
+leaves = [(*made(part, name), part) for name, part in LEAVES.items()]
 
 # each face's own colour while baking, and in the file
 def coloured(mesh, paint):
@@ -787,10 +1300,11 @@ def projected(mesh, name='UVMap', size=8.0):
     layer.data.foreach_set('uv', out.ravel())
 
 
-for mesh, part in ((room_mesh, ROOM), (thin_mesh, THIN), (floor_mesh, DECK)):
+LIT = [room_mesh, floor_mesh, *[mesh for _, mesh, _ in leaves]]      # what shares the light map
+for mesh, part in ((room_mesh, ROOM), (thin_mesh, THIN), (floor_mesh, DECK), *[(mesh, part) for _, mesh, part in leaves]):
     mesh.update()
     coloured(mesh, part.paint)
-for mesh in (room_mesh, floor_mesh):
+for mesh in LIT:
     projected(mesh)
     mesh.uv_layers.new(name='light')
     mesh.uv_layers.active = mesh.uv_layers['light']
@@ -798,7 +1312,7 @@ for mesh in (room_mesh, floor_mesh):
 bounce = look('bounce', lambda tree, shader: tree.links.new(
     (lambda n: (setattr(n, 'layer_name', 'paint'), n)[1])(tree.nodes.new('ShaderNodeVertexColor')).outputs['Color'], shader.inputs['Base Color']))
 next(n for n in bounce.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Roughness'].default_value = 1
-for mesh in (room_mesh, thin_mesh, floor_mesh):
+for mesh in (thin_mesh, *LIT):
     mesh.materials.append(bounce)
 burning = {}
 for name, (colour, power) in GLOW.items():
@@ -837,13 +1351,20 @@ next(n for n in scene.world.node_tree.nodes if n.type == 'BACKGROUND').inputs[0]
 
 # the second UVs: the room and the deck share the one map
 bpy.ops.object.select_all(action='DESELECT')
-for thing in (room, floor):
+for thing in (room, floor, *[thing for thing, _, _ in leaves]):
     thing.select_set(True)
 bpy.context.view_layer.objects.active = room
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=1.2 / SIZE, margin_method='ADD', area_weight=0, correct_aspect=False, scale_to_bounds=False)
 bpy.ops.object.mode_set(mode='OBJECT')
+
+for start, end, colour, watts, wide in POOLS:
+    lamp = bpy.data.lights.new('pool', 'SPOT')
+    lamp.energy, lamp.color, lamp.spot_size, lamp.spot_blend, lamp.shadow_soft_size = watts, colour, math.radians(wide), 0.8, 0.5
+    thing = bpy.data.objects.new('pool', lamp)
+    thing.location, thing.rotation_euler = start, (Vector(end) - Vector(start)).to_track_quat('-Z', 'Y').to_euler()
+    scene.collection.objects.link(thing)
 
 baked = bpy.data.images.new('light', SIZE, SIZE, float_buffer=True)
 node = bounce.node_tree.nodes.new('ShaderNodeTexImage')
@@ -900,7 +1421,7 @@ def painted_look(tree, shader):
 
 
 room_look = look('lit', painted_look)
-for mesh in (room_mesh, floor_mesh):
+for mesh in LIT:
     mesh.materials.clear()
     mesh.materials.append(room_look)
 thin_mesh.materials.clear()

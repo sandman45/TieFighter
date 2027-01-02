@@ -71,7 +71,8 @@ const FILM = `${SANE} uniform sampler2D picture, soft, lamps, depths; uniform fl
     }`;
 
 // draws a shot through the lens, or null where a browser can't
-export function lensFor(renderer, width, height) {
+// `finest`: which of SCALES it starts at
+export function lensFor(renderer, width, height, finest = 0) {
     if (!renderer.capabilities.isWebGL2 || !renderer.extensions.get('EXT_color_buffer_float')) return null;
     // (the film puts the gamma back itself. With the renderer set to as well, a mirror in the scene and
     // the picture want different shaders of every material, and three.js makes them anew every frame)
@@ -92,7 +93,7 @@ export function lensFor(renderer, width, height) {
     soft.texture.generateMipmaps = true;
     soft.texture.minFilter = THREE.LinearMipmapLinearFilter;
     const lamps = [target(width / 4, height / 4), target(width / 4, height / 4)];
-    let scale = 0, full = target(width * SCALES[0], height * SCALES[0], true);
+    let scale = finest, full = target(width * SCALES[scale], height * SCALES[scale], true);
     const through = (material, to, values) => {
         Object.entries(values).forEach(([name, value]) => { material.uniforms[name].value = value; });
         sheet.material = material;

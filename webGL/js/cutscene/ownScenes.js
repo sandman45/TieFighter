@@ -35,7 +35,7 @@ export const OWN = {
                 sounds: [[3.1, TIE, 1], [3.5, TIE, 0.8]] },
             { space: 'landing', seconds: 5.5, text: [], sounds: [[0.3, SHUTTLE, 1], [2.6, `${EFFECTS}/door-1a.wav`, 0.5]] },
             { space: 'docking', seconds: 6.5, text: [[12, 50, '"Welcome to Skystrike."']], sounds: [[4.9, `${EFFECTS}/dr-cls-1.wav`, 0.6]] },
-            { space: 'welcome', seconds: 11.5, text: [[6, 42, '"The Rebels do not fly drills. They shoot back."'], [46, 80, '"When I have finished with you, so will you."']],
+            { space: 'welcome', seconds: 17.7, text: [[34, 76, '"The Rebels do not fly drills. They shoot back."'], [109, 141, '"When I have finished with you, so will you."']],
                 sounds: [[0.3, `${EFFECTS}/door-1a.wav`, 0.6], [2.8, `${EFFECTS}/dr-cls-1.wav`, 0.4]] },
             { space: 'rings', seconds: 6.9, text: [[4, 30, '"Ten rings, cadet."'], [33, 66, '"Show me that you belong here."']],
                 sounds: [...[1.7, 3, 4.3, 5.5].map(at => [at, `${EFFECTS}/tgt-02.wav`, 0.5]), [5.6, TIE, 1]] },

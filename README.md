@@ -75,7 +75,8 @@ Fighter's pilot record screen) — name your pilot, pick a portrait, and it
 tracks Rank/Score/Missions Flown as you play. Pilot data is stored in your
 browser's `localStorage`, so it's local to that browser/device (no accounts,
 nothing sent to the server) — you can keep multiple pilots and cycle between
-them with the arrows. Hit **CONTINUE ►** to reach the main menu.
+them with the arrows. It is the original's registration hall, rebuilt: your record is on the
+desk's two screens, under its keeper's eye. Hit **CONTINUE ►** (or the guarded door) to go through to the main menu: the concourse of a Star Destroyer, rebuilt after the original's, where each door is a part of the game.
 
 ### The campaign
 
@@ -107,6 +108,9 @@ python tools/sounds-from-original.py --game "D:/Games/Star Wars - TIE Fighter CD
 
 It needs only Python, and is only run again when a sound is added. Without the files the
 game plays its own sounds, and the menus and cockpit keys are silent.
+
+The same command takes the line the officer at the pilot screen's desk speaks
+(`webGL/assets/original-voices/`).
 
 ### Cutscenes
 
@@ -146,10 +150,10 @@ city planet, where the original drew a blue ocean world, the Super Star Destroye
 twelve times a Star Destroyer's length, where the original had about five, and the full title comes sooner. Who fires at whom is listed in
 `webGL/js/cutscene/gunfireTimes.js`; run the tool again after changing it, as it lays the sounds.
 
-Both are shot as a film is, in widescreen, with focus and close-ups. In the arrival the shuttle sets down in a landing bay, where Instructor Goran meets the cadets at its ramp. The graduation is in Skystrike's own hangar; two more Imperial ones are ready to set scenes in, a Star Destroyer's landing bay and a hall where TIEs hang, ours
+Both are shot as a film is, in widescreen, with focus and close-ups. In the arrival the shuttle sets down in a landing bay, and the cadets walk down its ramp to where Instructor Goran is waiting. The graduation is in Skystrike's own hangar; two more Imperial ones are ready to set scenes in, a Star Destroyer's landing bay and a hall where TIEs hang, ours
 from nothing (`tools/imperial-hangars.py`): Settings → DEVELOPER → CUTSCENE has a walk round each. The shuttle's landing legs and
 boarding ramp are ours too (`tools/shuttle-gear.py`).
-[`docs/hangars.md`](docs/hangars.md) is how they were built, and how to make more.
+[`docs/hangars.md`](docs/hangars.md) is how they, the main menu's concourse and the pilot screen's registry were built, and how to make more.
 
 [`docs/cutscenes.md`](docs/cutscenes.md) is how to make the next one, and which are left.
 
@@ -344,7 +348,7 @@ The Assault Gunboat's file is named after its class, the Alpha-class Xg-1 Star W
 
 The Super Star Destroyer (`webGL/models/executor/executor.glb`, plated with the ISD model's textures), the Emperor's palace (`webGL/models/palace/palace.glb`), the contact mine (`webGL/models/mine/mine.glb`), Container C (`webGL/models/container/container.glb`), the nav buoy (`webGL/models/nav-buoy/nav-buoy.glb`), the System Patrol Craft (`webGL/models/patrol-craft`, after LucasArts' own models of the ship) and the tug (`webGL/models/tug`, on the shape of the original game's) were made for this game in Blender, after the original's.
 
-The Imperial officer, cadets and TIE pilots (`webGL/models/people`) were made for this game in Blender with [MPFB](https://static.makehumancommunity.org/mpfb.html), on [MakeHuman](https://static.makehumancommunity.org/about/license.html)'s body, skin, eyes and hair, which are CC0; their uniforms and the pilots' helmets are our own. [docs/people.md](docs/people.md) says how to change them or make more.
+The Imperial officers, cadets, TIE pilots and stormtrooper (`webGL/models/people`) were made for this game in Blender with [MPFB](https://static.makehumancommunity.org/mpfb.html), on [MakeHuman](https://static.makehumancommunity.org/about/license.html)'s body, skin, eyes and hair, which are CC0; their uniforms, armour and helmets are our own. [docs/people.md](docs/people.md) says how to change them or make more.
 
 ## Image credits
 

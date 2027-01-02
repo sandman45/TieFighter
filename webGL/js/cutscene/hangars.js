@@ -36,6 +36,8 @@ const ROOMS = {
     LANDING_BAY: { shine: 0x8f959e, lights: [[0xeaf3ff, 1.5, [-26, 30, 30]], [0xeaf3ff, 1.1, [10, 14, -50]], [0xd4e4ff, 0.45, [44, 12, 6]]], shade: 0.22 },
     TIE_BAY: { shine: 0x5a606a, lights: [[0xeaf3ff, 0.95, [5, 30, 12]], [0xc6dcff, 0.5, [-30, 9, 4]], [0xc6dcff, 0.4, [30, 9, -6]]], shade: 0.2 },
     CEREMONY_HALL: { shine: 0x6a707a, lights: [], shade: 0, dim: 0.72 },         // (kept low: it was too bright once)
+    CONCOURSE: { shine: 0x5a606a, lights: [[0xffe6c8, 1.0, [-8, 20, 12]], [0xbcd6ff, 0.7, [14, 12, 6]]], shade: 0.8, dim: 1.3 },         // the main menu's (concourse.js)
+    REGISTRY: { shine: 0x6a707c, lights: [[0xe6ecff, 1.1, [3, 9, 4]], [0x8fa8ff, 0.5, [-8, 5, 2]]], shade: 0.55, dim: 1 },         // the pilot screen's (registry.js)
 };
 
 // puts a hangar in a shot's scene (shotKit.js#space), with its lights

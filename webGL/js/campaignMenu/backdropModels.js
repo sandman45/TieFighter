@@ -2,6 +2,7 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import { GLTFLoader } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/loaders/GLTFLoader.js';
 import { SkeletonUtils } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/utils/SkeletonUtils.js';
 import { glowTexture } from '../utils/glow.js';
+import { unwalk } from '../cutscene/peopleMoves.js';
 
 // Ship models for the campaign's backdrops (the galaxy map's fleet, each
 // battle's setting): each file is fetched once and shared, and every craft
@@ -20,6 +21,7 @@ export const URLS = {
     OFFICER: 'models/people/officer.glb',
     CADET: 'models/people/cadet.glb',
     TIE_PILOT: 'models/people/pilot.glb',
+    TROOPER: 'models/people/trooper.glb',
     A_WING: 'models/a-wing.glb',
     B_WING: 'models/b-wing.glb',
     X_WING: 'models/x-wing.glb',
@@ -50,7 +52,7 @@ export const URLS = {
 
 // the files' own noses: the Star Destroyer's is -Z already, the rest +Z (the
 // missions turn them with rotation.y 3.15)
-const FACING = { ISD: 0, VSD: 0, EXECUTOR: 0, PLATFORM: 0, OFFICER: 0, CADET: 0, TIE_PILOT: 0 };   // (the VSD's turned so, and the Executor made so, in Blender)
+const FACING = { ISD: 0, VSD: 0, EXECUTOR: 0, PLATFORM: 0, OFFICER: 0, CADET: 0, TIE_PILOT: 0, TROOPER: 0 };   // (the VSD's turned so, and the Executor made so, in Blender)
 export const facing = name => (name in FACING ? FACING[name] : Math.PI);
 
 let load = url => new Promise((done, fail) => new GLTFLoader().load(url, done, undefined, fail));
@@ -73,7 +75,7 @@ function file(name) {
 const PLACES = {
     PALACE: 'models/palace/palace.glb',
     SHUTTLE_GEAR: 'models/shuttle/shuttle-gear.glb',      // landingGear
-    LANDING_BAY: 'models/hangars/landing-bay.glb', TIE_BAY: 'models/hangars/tie-bay.glb', CEREMONY_HALL: 'models/hangars/ceremony-hall.glb',      // hangars.js puts these together
+    LANDING_BAY: 'models/hangars/landing-bay.glb', TIE_BAY: 'models/hangars/tie-bay.glb', CEREMONY_HALL: 'models/hangars/ceremony-hall.glb', CONCOURSE: 'models/hangars/concourse.glb', REGISTRY: 'models/hangars/registry.glb',      // hangars.js puts these together
 };
 export async function modelOf(name) {
     if (!files.has(name)) files.set(name, load(PLACES[name]));
@@ -106,11 +108,12 @@ export function pose(model, animations, share) {
 
 // The academy's people (tools/imperial-people.py), made with a skeleton and clips
 // that each start from attention
-export const PEOPLE = ['OFFICER', 'CADET', 'TIE_PILOT'];
+export const PEOPLE = ['OFFICER', 'CADET', 'TIE_PILOT', 'TROOPER'];
 // lighter ones, to fill the ranks behind, and two officers to stand by
 const CROWD = ['officer-a', 'officer-b', 'cadet-a', 'cadet-b', 'cadet-c', 'pilot-a'];
 export const PERSONS = {
     officer: URLS.OFFICER, cadet: URLS.CADET, pilot: URLS.TIE_PILOT,
+    trooper: URLS.TROOPER, 'officer-c': 'models/people/officer-c.glb',      // the registry's (scenes/menu/registry.js); a trooper's salute brings the rifle up
     'officer-a': 'models/people/officer-a.glb', 'officer-b': 'models/people/officer-b.glb',
     'cadet-a': 'models/people/cadet-a.glb', 'cadet-b': 'models/people/cadet-b.glb', 'cadet-c': 'models/people/cadet-c.glb', 'pilot-a': 'models/people/pilot-a.glb',
 };
@@ -156,7 +159,8 @@ function acting(model, animations) {
 
 // Someone for a cutscene, as big as they are (in metres), standing on their
 // origin and looking along +Z: `who` is one of PERSONS. act(clip, share);
-// look(turn, nod) moves the head, speak(share) opens the mouth (the officer's).
+// look(turn, nod) moves the head, speak(share) opens the mouth (the officer's), and
+// blink(share) shuts the eyes (peopleMoves.js says when, and walks them).
 export async function person(who) {
     const key = `people/${who}`;
     if (!files.has(key)) files.set(key, load(PERSONS[who]));
@@ -180,12 +184,13 @@ export async function person(who) {
         const by = new THREE.Quaternion();
         return (turn, nod) => bone.quaternion.copy(still).premultiply(by.setFromAxisAngle(x, nod)).premultiply(by.setFromAxisAngle(y, turn));
     };
-    const head = joint('head'), jaw = joint('jaw');
-    return Object.assign(one, { act, bone: name => model.getObjectByName(name),
+    const head = joint('head'), jaw = joint('jaw'), lids = joint('lids');
+    return Object.assign(one, { act: (clip, share) => { unwalk(one); act(clip, share); }, bone: name => model.getObjectByName(name),
         look: (turn = 0, nod = 0) => head(turn, nod),
-        speak: share => jaw(0, share * JAW) });
+        speak: share => jaw(0, share * JAW),
+        blink: share => lids(0, share * LIDS) });
 }
-const JAW = 0.12;        // radians
+const JAW = 0.12, LIDS = 0.62;        // radians (the lids' as the tool has it)
 export const crowd = kind => CROWD.filter(name => name.startsWith(kind));
 
 // a model scaled so its longest side is `length`, centred on its own origin

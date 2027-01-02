@@ -49,7 +49,16 @@ changed or added to and built again. Nobody was modelled by hand: there is no .b
 MPFB makes the body and its game skeleton. The tunic, trousers, boots and gloves are cut from the body's own
 clothing shell, so they bend with it; the cap, the helmet and the chest box are built from numbers. Shading is
 baked into the vertex colours. Clips start from attention: `salute` for all, `pin` for the officer, whose `jaw`
-bone the game moves (`speak`).
+bone the game moves (`speak`). All but the pilots have a `lids` bone too, hinged through the eyes, which takes the
+upper lids and lashes as far as MakeHuman's own shut eye has them (`blink(share)`; `blinkAt(t, seed)` says when).
+
+**Walking is no clip.** `js/cutscene/peopleMoves.js` plants each foot somewhere along the way, holds it there and bends the
+legs to reach, so feet don't slide, and slopes and steps work: `walk(one, wayThrough([[x, z], …]), goneBy(t, length))`, after
+`act('salute', 0)` and before `look`. Any `act` after it in the same
+frame puts the legs and arms back, and they glide: `node limbs.js` in the kit measures the swing in the real scenes.
+**Or they stomp**: a foot has to have stopped falling when it lands, the hips rise and fall a few centimetres in a smooth
+curve, turn, dip and go over to the foot that is down, and strides are short. `node gait.js cadet` measures it.
+`node walk.js cadet` in the kit draws one and says how far a planted foot moves.
 
 ## What was learnt
 
@@ -63,6 +72,12 @@ bone the game moves (`speak`).
   `short04`: `short02` comes through it.
 - `officer-a` and `officer-b` stand by on the dais at the graduation: nobody else should have Goran's face.
 - Nobody in the ranks should have the graduate's face.
+- `officer-c` keeps the registry's desk (the pilot screen), and `trooper` guards its door.
+- The **trooper** is the pilot's body in armour: `MASKED` kinds have no face, lids or jaw. Plates are shells pushed out from the body
+  (`plate`, `panel`): too close to it and the suit shows through. The helmet is one shape (`head_at`), its eyes, frown and
+  stripes pieces laid on it (`mark`), as colouring its own faces gave ragged edges. The rifle has a bone of its own in the right
+  hand, and his `salute` goes from the guard's stance to the rifle brought up. He isn't made to walk: his arms hold the rifle.
 - Cutscenes put the gamma back and the menus don't: `person()` uses the file's colours, `craft()` lightens copies.
 - Thinning a mesh tears where two colours meet unless the edge is split there first; and the lenses are pieces of their own.
-- Still rough: nobody blinks, the officer's sideburns have a hard edge, his code cylinders are partly sunk.
+- A tunic's skirt goes with the part of the leg under it, or the trousers come through as a knee rises.
+- Still rough: the lids of the lighter people are dark when shut (seen only close to); the officer's sideburns have a hard edge, his code cylinders are partly sunk.

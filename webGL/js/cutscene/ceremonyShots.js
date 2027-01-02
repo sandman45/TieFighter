@@ -1,6 +1,7 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import { person, crowd } from '../campaignMenu/backdropModels.js';
 import { keyed, aim } from './spaceKit.js';
+import { blinkAt } from './peopleMoves.js';
 import { space, several } from './shotKit.js';
 import { hangar } from './hangars.js';
 import { montross, wingsBadge } from './academyShots.js';
@@ -121,6 +122,7 @@ async function gathered(gold) {
             one.act('salute', 0);
             one.look(Math.sin(t * 0.7 + i * 2.1) * 0.012, Math.sin(t * 0.9 + i * 1.3) * 0.008);
             one.speak(0);
+            one.blink(blinkAt(t, i * 3 + 2));
         });
         goran.position.set(0, FLOOR, -APART);
         goran.rotation.y = 0;

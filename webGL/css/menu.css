@@ -156,6 +156,56 @@
     pointer-events: none;
 }
 
+/* ── THE CONCOURSE'S DOORS (scenes/menu/concourse.js) ────────────────────────── */
+/* the main menu's items lie over the doors, each with its name above it */
+#menu.doors {
+    --shade: linear-gradient(rgba(0,6,3,0.85) 0%, rgba(0,6,3,0.6) 10%, transparent 17%);
+}
+
+#menu.doors .menu-title {
+    position: absolute;
+    top: 54px;
+    left: 0; right: 0;
+    margin: 0;
+}
+
+#menu.doors .menu-item {
+    --name: clamp(22px, 2.3vw, 38px);
+    position: absolute;
+    display: block;
+    box-sizing: content-box;
+    padding: 0 0 var(--name);
+    margin-top: calc(-1 * var(--name) - 3px);
+    border: none;
+    clip-path: none;
+    box-shadow: none;
+    background: linear-gradient(rgba(2,10,6,0.82), rgba(2,10,6,0.82)) no-repeat center top / 100% calc(var(--name) - 2px);
+    color: #c4e6cc;
+    font-size: clamp(12px, 1.02vw, 18px);
+    letter-spacing: 1px;
+    line-height: calc(var(--name) - 2px);
+    white-space: nowrap;
+    text-shadow: 0 0 4px #000, 0 0 10px #000;
+}
+
+#menu.doors .menu-item::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(var(--name) - 2px);
+    height: 2px;
+    background: var(--green);
+    opacity: 0.35;
+    transition: opacity 0.15s;
+}
+
+#menu.doors .menu-item:hover {
+    color: #7dffab;
+    text-shadow: 0 0 4px #000, 0 0 10px var(--green), 0 0 18px var(--green);
+}
+
+#menu.doors .menu-item:hover::before { opacity: 1; }
+
 /* ── SUB MENU ITEMS ──────────────────────────────────────────────────────────── */
 .sub-menu-items {
     visibility: hidden;
