@@ -6,6 +6,8 @@ import { city } from './cityShot.js';
 import { logo } from './titleShot.js';
 import { ACADEMY_SHOTS } from './academyShots.js';
 import { CEREMONY_SHOTS, clearHalls } from './ceremonyShots.js';
+import { HANGAR_SHOTS } from './hangars.js';
+import { lensFor } from './lens.js';
 import { gunfire, flier, spot, emplacement } from './gunfire.js';
 import { GUNFIRE } from './gunfireTimes.js';
 
@@ -429,29 +431,38 @@ async function kill() {
     } };
 }
 
-export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo, ...ACADEMY_SHOTS, ...CEREMONY_SHOTS };
+export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo, ...ACADEMY_SHOTS, ...CEREMONY_SHOTS, ...HANGAR_SHOTS };
 
 // The renderer for a cutscene's 3D shots, on a canvas of its own. build() makes
 // every shot named and draws each a few times over, so that nothing is left to
 // load or compile once it plays (`stopped` says to leave off); draw() shows
-// one at a moment.
-export async function createSpace(canvas, { shots, pictures, onShot = () => {}, stopped = () => false }) {
+// one at a moment. `wide`: through the lens (lens.js), and as wide as the canvas is.
+export async function createSpace(canvas, { shots, pictures, wide = false, onShot = () => {}, stopped = () => false }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(canvas.width, canvas.height, false);
     renderer.outputEncoding = THREE.sRGBEncoding;      // as the missions
     renderer.shadowMap.enabled = true;                 // for the lights that ask for it (the ceremony's)
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const lens = wide ? lensFor(renderer, canvas.width, canvas.height) : null;
     const built = new Map();
-    const draw = (name, t) => {
-        const { scene, camera, draw: place } = built.get(name);
+    const draw = (name, t, playing = true) => {
+        const { scene, camera, draw: place, lens: how } = built.get(name);
         place(t);
-        renderer.render(scene, camera);
+        if (lens) lens.render(scene, camera, how, playing);
+        else renderer.render(scene, camera);
     };
     for (const shot of shots) {
         if (stopped()) break;
         const mine = Object.fromEntries(Object.entries(shot.pictures || {}).map(([name, index]) => [name, pictures(index)]));
-        built.set(shot.name, await SHOTS[shot.space]({ shot, pictures: mine }));
-        for (let i = 0; i <= 4; i++) draw(shot.name, shot.seconds * i / 4);
+        const made = await SHOTS[shot.space]({ shot, pictures: mine });
+        if (wide) {
+            made.camera.aspect = canvas.width / canvas.height;
+            // (one laid out for the old shape comes in a little, as its picture is less tall)
+            if (!made.lens) made.camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(made.camera.fov / 2)) * 0.84));
+            made.camera.updateProjectionMatrix();
+        }
+        built.set(shot.name, made);
+        for (let i = 0; i <= 4; i++) draw(shot.name, shot.seconds * i / 4, false);
         onShot();
         await new Promise(resolve => setTimeout(resolve));       // the page keeps answering
     }
@@ -461,6 +472,7 @@ export async function createSpace(canvas, { shots, pictures, onShot = () => {}, 
             // what is only this renderer's; the models themselves are shared (backdropModels)
             built.clear();
             clearHalls();
+            if (lens) lens.dispose();
             renderer.dispose();
             renderer.forceContextLoss();
         },

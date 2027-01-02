@@ -15,7 +15,7 @@ const FADE_IN = 0.6, FADE_OUT = 1;
 const MUSIC_OUT = 2.5;    // one of our own ends before its music does
 const SKIP_KEYS = ['Escape', ' ', 'Enter'];
 const DRIFT = 0.12;       // seconds the picture may be off the voices before it is put right
-const WIDTH = 1440, HEIGHT = 1080;
+const SIZE = [1440, 1080], WIDE = [1920, 804];       // (`wide` ones of our own: as a cinema's)
 let playing = false;
 
 async function find(folder, key) {
@@ -56,12 +56,13 @@ export async function playCutscene(key) {
 }
 
 async function show(folder, scene) {
+    const [width, height] = scene.wide ? WIDE : SIZE;
     const screen = document.createElement('div');
     screen.id = 'cutscene';
     screen.innerHTML = `
-        <div class="cutscene-picture">
-            <canvas class="cutscene-space" width="${WIDTH}" height="${HEIGHT}"></canvas>
-            <canvas class="cutscene-paint" width="${WIDTH}" height="${HEIGHT}"></canvas>
+        <div class="cutscene-picture" style="--shape: ${width / height}">
+            <canvas class="cutscene-space" width="${width}" height="${height}"></canvas>
+            <canvas class="cutscene-paint" width="${width}" height="${height}"></canvas>
         </div>
         <div class="cutscene-text"></div>
         <div class="cutscene-wait"><div class="cutscene-loading">LOADING</div><div class="cutscene-bar"><div></div></div>
@@ -141,12 +142,13 @@ async function load(folder, scene, canvas, progress, stopped) {
     const pictures = await Promise.all(scene.images.map(({ file }) => picture(`${folder}/${file}`).then(image => { step(1 / 40); return image; })));
     if (!shots.length || stopped()) return { pictures, space: null };
     const { createSpace } = await import('./spaceShots.js');
-    const space = await createSpace(canvas, { shots, stopped, pictures: index => ({ ...scene.images[index], image: pictures[index] }), onShot: () => step(1) });
+    const space = await createSpace(canvas, { shots, stopped, wide: scene.wide, pictures: index => ({ ...scene.images[index], image: pictures[index] }), onShot: () => step(1) });
     return { pictures, space };
 }
 
 function run(scene, { pictures, space }, { sounds, clock, music, cues, paint, under, text, stopWith }) {
     const ctx = paint.getContext('2d');
+    const { width: WIDTH, height: HEIGHT } = paint;
     const scaleX = WIDTH / scene.width, scaleY = HEIGHT / scene.height;
     ctx.imageSmoothingQuality = 'high';
     sounds.forEach(sound => sound.play().catch(() => {}));      // a browser may refuse: then in silence

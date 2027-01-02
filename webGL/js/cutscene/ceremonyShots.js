@@ -1,8 +1,8 @@
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
-import { Reflector } from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/examples/jsm/objects/Reflector.js';
 import { person, crowd } from '../campaignMenu/backdropModels.js';
 import { keyed, aim } from './spaceKit.js';
 import { space, several } from './shotKit.js';
+import { hangar } from './hangars.js';
 import { montross, wingsBadge } from './academyShots.js';
 
 // The graduation's ceremony (ownScenes.js), in Skystrike's hangar: Goran gives the
@@ -17,120 +17,44 @@ const WIDE = 17, TALL = 13, MOUTH = -17, BACK = 25;
 const BREAST = [0.085, 1.3555, 0.1502], CLOTH = [0.073, 0.395, 0.916];
 const TURNED = Math.PI;
 
-// the deck: plates, worn a little
-function plates() {
-    const size = 256, data = new Uint8Array(size * size * 3);
-    let seed = 7;
-    const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const tone = Array.from({ length: 16 }, () => 0.82 + random() * 0.3);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const inX = x % 64, inY = y % 64, seam = Math.min(inX, inY) < 1 ? 0.35 : 1;
-        const light = 150 * seam * tone[(y >> 6) * 4 + (x >> 6)] * (0.95 + random() * 0.1);
-        data.set([light, light * 1.02, light * 1.06].map(n => Math.min(255, n)), (y * size + x) * 3);
-    }
-    const map = new THREE.DataTexture(data, size, size, THREE.RGBFormat);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.magFilter = THREE.LinearFilter;
-    map.minFilter = THREE.LinearMipmapLinearFilter;
-    map.generateMipmaps = true;
-    map.anisotropy = 8;
-    map.needsUpdate = true;
-    return map;
-}
-
-// what the polished deck gives back, blurred the further up it stands from it
-const SHINE = {
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
-    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vAt;
-        void main() { vUv = textureMatrix * vec4(position, 1.0); vec4 at = modelViewMatrix * vec4(position, 1.0); vAt = at.xyz; gl_Position = projectionMatrix * at; }`,
-    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; varying vec4 vUv; varying vec3 vAt;
-        void main() {
-            vec2 at = vUv.xy / vUv.w; vec3 sum = vec3(0.0);
-            for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) sum += texture2D(tDiffuse, at + vec2(float(i) * 0.0012, float(j) * 0.0035)).rgb;
-            gl_FragColor = vec4(sum / 49.0 * color, 1.0);
-        }`,
-};
-
-function hangar(scene) {
+// Skystrike's hangar (hangars.js, its light baked), with what the bake can't have: the
+// Empire's wheel on the far wall, the field over the mouth, and everyone's shadows
+async function room(set) {
+    const { scene } = set;
+    await hangar(set, 'CEREMONY_HALL');
     // (colours as they should look: this renderer puts the gamma back)
     const looks = color => new THREE.Color(color).convertSRGBToLinear();
-    const metal = color => new THREE.MeshStandardMaterial({ color: looks(color), roughness: 0.7, metalness: 0.1 });
-    const wall = metal(0x3a4048), rib = metal(0x525a64), dark = metal(0x1e2227), lit = new THREE.MeshBasicMaterial({ color: looks(0xb4c4d8) }), edge = new THREE.MeshBasicMaterial({ color: looks(0x66b4ff) });
-    const slab = (w, h, d, x, y, z, material) => {
-        const mesh = new THREE.Mesh(new THREE.BoxBufferGeometry(w, h, d), material);
-        mesh.position.set(x, y, z);
-        mesh.receiveShadow = true;
-        scene.add(mesh);
-        return mesh;
-    };
-    const long = BACK - MOUTH, middle = (BACK + MOUTH) / 2;
-    const map = plates();
-    map.repeat.set(WIDE * 2 / 8, long / 8);
-    const deck = new THREE.Mesh(new THREE.PlaneBufferGeometry(WIDE * 2, long), new THREE.MeshStandardMaterial({ color: looks(0x31353c), map, roughness: 0.95, metalness: 0 }));
-    deck.rotation.x = -Math.PI / 2;
-    deck.position.z = middle;
-    deck.receiveShadow = true;
-    const shine = new Reflector(new THREE.PlaneBufferGeometry(WIDE * 2, long), { textureWidth: 1024, textureHeight: 768, shader: SHINE, color: 0x42464e });
-    Object.assign(shine.material, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-    shine.rotation.x = -Math.PI / 2;
-    shine.position.set(0, 0.004, middle);
-    scene.add(deck, shine);
-    // the way down the middle of the deck
-    [-1, 1].forEach(side => slab(0.09, 0.012, long - 8, side * 0.95, 0.004, middle + 4, new THREE.MeshBasicMaterial({ color: looks(0x6a7480) })));
-    // walls and roof, a bay every four metres, each with its lights
-    [-1, 1].forEach(side => {
-        slab(0.5, TALL, long, side * (WIDE + 0.25), TALL / 2, middle, wall);
-        slab(0.9, 1.1, long, side * (WIDE - 0.2), 0.55, middle, dark);
-        slab(1.6, 0.35, long, side * (WIDE - 0.6), 7.6, middle, rib);
-        for (let z = MOUTH + 1; z < BACK; z += 4) {
-            slab(1.3, TALL, 0.7, side * (WIDE - 0.3), TALL / 2, z, rib);
-            [-0.62, 0, 0.62].forEach(by => slab(0.08, 3.6, 0.26, side * (WIDE - 0.02), 4.1, z + 2 + by, lit));
-            slab(0.08, 0.5, 2.2, side * (WIDE - 0.02), 9.8, z + 2, lit);
-        }
-    });
-    slab(WIDE * 2, 0.5, long, 0, TALL + 0.25, middle, dark);
-    for (let z = MOUTH + 1; z < BACK; z += 4) {
-        slab(WIDE * 2, 0.8, 0.6, 0, TALL - 0.4, z, rib);
-        [-9, -3, 3, 9].forEach(x => slab(3.4, 0.08, 0.5, x, TALL - 0.06, z + 2, lit));
-    }
-    // the far end, its ribs and lights, its blast door and the Empire's wheel over it
-    slab(WIDE * 2, TALL, 0.5, 0, TALL / 2, BACK + 0.25, wall);
-    slab(7.4, 5.4, 0.4, 0, 2.7, BACK - 0.1, rib);
-    [-1, 1].forEach(side => [5.2, 9.2, 13.2].forEach((x, i) => {
-        slab(0.8, TALL, 0.7, side * x, TALL / 2, BACK - 0.2, rib);
-        [-0.62, 0, 0.62].forEach(by => i < 2 && slab(0.26, 3.6, 0.08, side * (x + 2) + by, 4.1, BACK - 0.02, lit));
-    }));
-    slab(WIDE * 2, 0.35, 1.2, 0, 6.4, BACK - 0.4, rib);
-    [-1, 1].forEach(side => slab(3, 4.8, 0.3, side * 1.55, 2.4, BACK - 0.25, dark));
     const wheel = new THREE.Group(), pale = new THREE.MeshBasicMaterial({ color: looks(0x9aa6b4), side: THREE.DoubleSide });
     const arc = (near, far, a, b) => wheel.add(new THREE.Mesh(new THREE.RingBufferGeometry(near, far, 40, 1, a, b), pale));
     arc(1.85, 2.1, 0, Math.PI * 2);
     arc(0, 0.42, 0, Math.PI * 2);
     for (let i = 0; i < 6; i++) { arc(1.08, 1.6, i * Math.PI / 3 + 0.13, Math.PI / 3 - 0.26); arc(0.84, 1.09, i * Math.PI / 3 + 0.27, Math.PI / 3 - 0.54); }
-    wheel.position.set(0, 9, BACK - 0.05);
+    wheel.position.set(0, 9.1, BACK - 0.46);
     wheel.rotation.y = Math.PI;
-    scene.add(wheel);
-    // the mouth, open on space behind its field
-    [-1, 1].forEach(side => { slab(3, TALL, 1, side * (WIDE - 1.5), TALL / 2, MOUTH, rib); slab(0.12, TALL - 1.6, 0.2, side * (WIDE - 3.05), TALL / 2, MOUTH + 0.5, edge); });
-    slab(WIDE * 2, 1.6, 1, 0, TALL - 0.8, MOUTH, rib);
-    slab(WIDE * 2 - 6, 0.1, 0.2, 0, TALL - 1.62, MOUTH + 0.5, edge);
-    slab(WIDE * 2 - 6, 0.06, 0.2, 0, 0.03, MOUTH + 0.5, edge);
     // (the field takes the glare off Montross)
     const field = new THREE.Mesh(new THREE.PlaneBufferGeometry(WIDE * 2, TALL), new THREE.MeshBasicMaterial({ color: looks(0x0a1422), transparent: true, opacity: 0.5, depthWrite: false }));
-    field.position.set(0, TALL / 2, MOUTH);
-    scene.add(field);
-    // the dais
-    slab(7.2, FLOOR, 4.6, 0, FLOOR / 2, -1.7, rib);
-    slab(7.3, 0.05, 4.7, 0, FLOOR * 0.45, -1.7, lit);
+    field.position.set(0, TALL / 2, MOUTH - 0.1);
+    scene.add(wheel, field);
+    // the floor doesn't feel the scene's lamps, so shadows are laid on it, under its shine
+    const fall = (w, d, y, z, opacity) => {
+        const shadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(w, d), new THREE.ShadowMaterial({ opacity, depthWrite: false }));
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.set(0, y, z);
+        shadow.receiveShadow = true;
+        shadow.renderOrder = -1;
+        scene.add(shadow);
+    };
+    fall(22, 22, 0.002, 2, 0.5);
+    fall(7.2, 4.6, FLOOR + 0.004, -1.7, 0.45);
 }
 
 // Who is there: Goran, the graduate, two pilots on guard, and the ranks
 const FILES = [1.75, 2.85, 3.95], ROWS = [3.1, 4.3, 5.5, 6.7];
 async function gathered(gold) {
-    const set = space({ sun: [0.3, 1, 0.5], light: 0.25, shade: 0x8fa2c4, shadeLight: 0.26, near: 0.08, starSeed: 41 });
+    const set = space({ sun: [0.3, 1, 0.5], light: 0.12, shade: 0x8fa2c4, shadeLight: 0.15, near: 0.08, starSeed: 41 });
     const { scene, camera } = set;
     montross(scene, [-1100, -1900, -5600], 2900);
-    hangar(scene);
+    await room(set);
     const lamp = (color, power, from, to = [0, 0, 2]) => {
         const light = new THREE.DirectionalLight(color, power);
         light.position.set(...from);
@@ -146,9 +70,11 @@ async function gathered(gold) {
     roof.shadow.bias = -0.0006;
     roof.shadow.normalBias = 0.02;
     roof.shadow.radius = 3;
-    lamp(0xdfe8f5, 0.52, [-2, 3, 12]);
-    lamp(0xffb07a, 0.5, [-5, 3.5, -14]);
-    lamp(0xeaf2ff, 0.3, [5, 7, -9]);
+    // (each shot sets how much of each it wants, `lit`: a face needs its own)
+    const lamps = { roof, wall: lamp(0xdfe8f5, 0.3, [-2, 3, 12]), planet: lamp(0xffb98a, 0.8, [-5, 3.5, -14]), edge: lamp(0xdfeaff, 0.45, [5, 7, -9]), key: lamp(0xfff0e2, 0, [3, 2.6, 2]) };
+    const usual = Object.fromEntries(Object.entries(lamps).map(([name, { intensity }]) => [name, intensity]));
+    const lit = (more = {}) => Object.entries(lamps).forEach(([name, light]) => { light.intensity = name in more ? more[name] : usual[name]; });
+    const keyFrom = (from, to) => { lamps.key.position.set(...from); lamps.key.target.position.set(...to); lamps.key.target.updateMatrixWorld(); };
 
     // the cadets' white is made for the model viewer's light: whiter here
     const white = new Map();
@@ -165,7 +91,7 @@ async function gathered(gold) {
     };
     const goran = stand(await person('officer'), 0, -APART, 0, FLOOR);
     const graduate = stand(await person('cadet'), 0, 0, TURNED, FLOOR);
-    const guards = await several(2, async i => stand(await person('pilot'), i ? 1.9 : -1.9, -2.6, 0, FLOOR));
+    const guards = await several(2, async i => stand(await person(i ? 'officer-b' : 'officer-a'), i ? 1.9 : -1.9, -2.6, 0, FLOOR));
     const cadets = crowd('cadet'), pilots = crowd('pilot'), ranks = [];
     for (const [row, z] of ROWS.entries()) for (const side of [-1, 1]) for (const [file, x] of FILES.entries()) {
         const kinds = row < 2 ? cadets : pilots, n = ranks.length;
@@ -212,7 +138,7 @@ async function gathered(gold) {
         const at = hands.reduce((sum, bone) => sum.add(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld)), new THREE.Vector3()).multiplyScalar(0.5);
         badge.position.lerp(graduate.worldToLocal(at), held);
     };
-    return { set, scene, camera, goran, graduate, guards, ranks, settle, wear };
+    return { set, scene, camera, goran, graduate, guards, ranks, settle, wear, lit, keyFrom };
 }
 
 // (one hangar for silver, one for gold, whichever shots are in it)
@@ -227,58 +153,76 @@ const ease = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))
 // the mouth of someone saying something from one time to another
 const words = (t, spoken) => spoken.reduce((open, [from, to]) => (t < from || t > to ? open
     : Math.min(1, (t - from) * 8, (to - t) * 8) * (0.16 + 0.62 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1)) + 0.14 * Math.sin(t * 23))), 0);
+// look(camera's path, what it looks at, lens in degrees, { focus: what on, open })
 const shotOf = play => async ({ shot }) => {
-    const all = await hall(shot), { set, scene, camera, settle } = all;
-    return { scene, camera, draw(t) {
+    const all = await hall(shot), { set, scene, camera, settle, lit } = all, lens = { focus: 5, open: 0, haze: 0.016, glow: 0.3 };
+    return { scene, camera, lens, draw(t) {
         settle(t);
-        play(t, all, (from, to, lens) => {
-            camera.fov = lens;
+        lit();
+        play(t, all, (from, to, wide, { on, open = 1, light } = {}) => {
+            camera.fov = wide;
             camera.updateProjectionMatrix();
             aim(camera, from, to, t);
+            lens.focus = camera.position.distanceTo(new THREE.Vector3(...keyed(on || to, t)));
+            lens.open = open;
+            if (light) lit(light);
         });
         set.done(t);
     } };
 };
 
-// Down over the ranks to the two of them, small before the open hangar
-const assembly = shotOf((t, { goran }, look) => {
-    look([[0, [-4.6, 6.6, 15.5]], [8, [-1.1, 2.9, 8.9]]], [[0, [0.6, 1.9, -4]], [8, [0, 1.35, -3]]], 46);
+// Low down the aisle between the ranks, to the two of them before the open hangar
+const assembly = shotOf((t, { goran, graduate }, look) => {
+    // (a little round from each other, so that both are seen)
+    graduate.position.set(0.3, FLOOR, -0.1);
+    goran.position.set(-0.35, FLOOR, -0.475);
+    goran.rotation.y = Math.PI / 3;
+    graduate.rotation.y = Math.PI / 3 + TURNED;
+    look([[0, [0.15, 0.5, 11.6]], [8, [0, 0.66, 7.9]]], [[0, [0, 2.5, -4]], [8, [0, 2.15, -4]]], 32, { on: [[0, [0, 1.5, -0.3]]], open: 0.55 });
     goran.speak(words(t, [[1.5, 4.6]]));
 });
 
 // Goran, over the graduate's shoulder
-const goran = shotOf((t, { goran }, look) => {
-    look([[0, [0.66, 1.95, 0.95]], [7, [0.56, 1.93, 0.72]]], [[0, [-0.07, 1.86, -0.75]], [7, [-0.04, 1.87, -0.75]]], 21);
-    goran.speak(words(t, [[0.5, 3], [4, 6.3]]));
+const goran = shotOf((t, { goran, keyFrom }, look) => {
+    keyFrom([2.2, 2.7, 2.6], [0, 1.8, -0.75]);
+    look([[0, [0.66, 1.74, 0.86]], [7, [0.57, 1.76, 0.62]]], [[0, [-0.02, 1.885, -0.75]], [7, [-0.02, 1.9, -0.75]]], 17, { on: [[0, [0, 1.93, -0.66]]], open: 1.1, light: { key: 0.42, wall: 0.16 } });
+    goran.speak(0.55 * words(t, [[0.5, 3], [4, 6.3]]));      // (close to: less of it)
     // to the ranks, then back
     goran.look(-0.02 + 0.34 * ease(3.3, 3.8, t), 0.03 * Math.sin(t * 2.3) * ease(0, 0.5, t));
 });
 
-// Along the front rank
+// Along the front rank, the focus going from the one beside us to those beyond
 const ranks = shotOf((t, all, look) => {
-    look([[0, [-4.1, 1.72, 0.7]], [5, [-2.5, 1.68, 0.9]]], [[0, [-2.5, 1.5, 3.6]], [5, [-1.2, 1.52, 3.8]]], 34);
+    look([[0, [-4.75, 1.36, 1.75]], [5, [-4.1, 1.38, 1.55]]], [[0, [-1.9, 1.66, 3.5]], [5, [-1.5, 1.66, 3.5]]], 21,
+        { on: [[0, [-3.95, 1.6, 3.05]], [1.5, [-3.95, 1.6, 3.05]], [3, [-2.85, 1.6, 3.05]]], open: 0.4, light: { wall: 0.12 } });
 });
 
-// The wings go on
-const PINNED = 3.1;
-const pinning = shotOf((t, { goran, graduate, wear }, look) => {
-    look([[0, [-1.75, 1.78, -0.95]], [3, [-1.15, 1.72, -0.85]], [7, [-0.95, 1.72, -0.9]]], [[0, [0, 1.6, -0.3]], [3, [-0.02, 1.6, -0.2]], [7, [0, 1.63, -0.14]]], 36);
+// The wings go on: the two of them; his hands, and what they leave; and a salute, returned
+const PINNED = 3.1, CLOSER = 2.5, BACK_OFF = 4.95;
+const pinning = shotOf((t, { goran, graduate, wear, keyFrom }, look) => {
+    keyFrom([-3, 2.8, -2.4], [0, 1.6, 0]);
+    if (t < CLOSER) look([[0, [-2.05, 1.5, -1.0]], [CLOSER, [-1.85, 1.52, -0.95]]], [[0, [0.02, 1.68, -0.34]]], 24, { on: [[0, [0, 1.8, -0.05]]], open: 0.9, light: { key: 0.3 } });
+    else if (t < BACK_OFF) look([[CLOSER, [-0.74, 1.77, -0.50]], [3.9, [-0.70, 1.76, -0.52]], [BACK_OFF, [-0.47, 1.72, -0.68]]], [[CLOSER, [-0.10, 1.625, -0.17]], [3.9, [-0.10, 1.625, -0.17]], [BACK_OFF, [-0.075, 1.612, -0.15]]], 19, { on: [[0, [-0.085, 1.6, -0.15]]], open: 1, light: { key: 0.22 } });
+    else look([[BACK_OFF, [-1.02, 1.36, -1.42]], [7.5, [-0.94, 1.37, -1.3]]], [[BACK_OFF, [0.02, 1.76, 0]]], 20, { on: [[0, [0, 1.85, -0.1]]], open: 0.95, light: { key: 0.25 } });
     goran.act('pin', t < PINNED + 0.9 ? 0.6 * ease(0, 1.1, t) + 0.4 * ease(1.5, 2.5, t) : 1 - ease(PINNED + 0.9, PINNED + 2.1, t));
     goran.look(0.05 * (1 - ease(4.2, 5, t)), 0.20 * ease(0.6, 1.4, t) * (1 - ease(PINNED + 0.9, PINNED + 1.6, t)));
     wear(1 - ease(2.1, 2.6, t));
-    // and a salute, returned
     if (t > 5.2) { goran.act('salute', ease(5.2, 5.75, t)); graduate.act('salute', ease(5.6, 6.1, t)); }
 });
 
-// The graduate turned to face them all, and all of Skystrike saluting
+// The two of them turned to face the ranks; all of Skystrike saluting; and the graduate, returning it
 export const SNAP = 3.1;
-const formation = shotOf((t, { goran, graduate, guards, ranks, wear }, look) => {
+const TURN = 2.85, LAST = 5.35;
+const formation = shotOf((t, { goran, graduate, guards, ranks, wear, keyFrom }, look) => {
     graduate.position.set(0.42, FLOOR, -0.5);
     goran.position.set(-0.48, FLOOR, -0.55);
     graduate.rotation.y = 0;
     wear(0);
-    look([[0, [1.5, 1.95, -3.1]], [8, [0.5, 3.4, -4.6]]], [[0, [-0.2, 1.55, 3]], [8, [0, 1.3, 4]]], 42);
-    goran.speak(words(t, [[0.3, 2.9]]));
+    keyFrom([2.5, 2.6, 3], [0, 1.6, -0.5]);
+    if (t < TURN) look([[0, [-1.35, 1.1, 2.3]], [TURN, [-1.2, 1.12, 2.0]]], [[0, [-0.1, 1.72, -0.5]]], 25, { on: [[0, [-0.45, 1.85, -0.45]]], open: 0.8, light: { key: 0.35 } });
+    else if (t < LAST) look([[TURN, [-0.03, 0.95, -3.0]], [LAST, [-0.03, 1.0, -2.75]]], [[TURN, [-0.03, 1.95, 3]]], 40, { on: [[0, [0, 1.5, 3.2]]], open: 0.3, light: { planet: 0.55 } });
+    else look([[LAST, [1.12, 1.2, 1.25]], [7.5, [1.02, 1.24, 1.05]]], [[LAST, [0.32, 1.78, -0.5]]], 23, { on: [[0, [0.42, 1.88, -0.4]]], open: 1, light: { key: 0.35 } });
+    goran.speak(words(t, [[0.3, 2.7]]));
     ranks.forEach((one, i) => one.act('salute', ease(SNAP, SNAP + 0.42, t - Math.abs(Math.sin(i * 12.9)) * 0.09)));
     guards.forEach(one => one.act('salute', ease(SNAP, SNAP + 0.42, t)));
     [graduate, goran].forEach((one, i) => one.act('salute', ease(SNAP + 1.2 + i * 0.2, SNAP + 1.75 + i * 0.2, t)));

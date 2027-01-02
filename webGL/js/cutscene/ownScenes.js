@@ -6,13 +6,14 @@ import { SNAP } from './ceremonyShots.js';
 // (`space`: academyShots.js), the music is the game's own, and the sounds are
 // played one by one: [seconds into the shot, sound, how loud]. They are in the
 // repo, so the live site has them. {pilot} and {rank} in a line are the player's;
+// `wide`: shot for a cinema's screen, through lens.js;
 // a shot with `honours` is only for a distinguished graduate.
 
 const EFFECTS = './assets/original-sounds', AUDIO = './assets/audio';
 const TIE = `${EFFECTS}/ti-lr-1.wav`, SHUTTLE = `${EFFECTS}/sh-nf-3.wav`, LASER = `${EFFECTS}/tl-sht-1.wav`;
 
 // shots one after another, their sounds on the scene's own time
-function scene({ music, shots }) {
+function scene({ music, shots, wide = false }) {
     let from = 0;
     const placed = shots.map(shot => {
         const made = { ...shot, name: shot.space, from };
@@ -20,7 +21,7 @@ function scene({ music, shots }) {
         return made;
     });
     const sounds = shots.flatMap((shot, i) => (shot.sounds || []).map(([at, file, volume = 1]) => ({ at: placed[i].from + at, file, volume }))).sort((a, b) => a.at - b.at);
-    return { fps: 10, width: 320, height: 240, images: [], seconds: from, music, sounds, shots: placed };
+    return { fps: 10, width: 320, height: 240, images: [], seconds: from, music, sounds, wide, shots: placed };
 }
 
 export const OWN = {
@@ -38,6 +39,7 @@ export const OWN = {
         ],
     }),
     graduation: scene({
+        wide: true,
         music: `${AUDIO}/imp-march.mp3`,
         shots: [
             { space: 'parade', seconds: 8, text: [[8, 60, 'Skystrike Academy. Six exercises later.']] },
@@ -63,6 +65,9 @@ export const OWN = {
         ],
     }),
 };
+// a walk round each of the hangars scenes can be set in (hangars.js), for the DEVELOPER panel
+OWN['landing-bay'] = scene({ music: `${AUDIO}/imp-march.mp3`, shots: [{ space: 'landingBay', seconds: 16, text: [] }] });
+OWN['tie-bay'] = scene({ music: `${AUDIO}/register.mp3`, shots: [{ space: 'tieBay', seconds: 16, text: [] }] });
 // the graduation as a distinguished graduate sees it, whoever is flying (the DEVELOPER panel's)
 OWN.distinguished = { ...OWN.graduation, distinguished: true };
 
@@ -72,7 +77,7 @@ OWN.distinguished = { ...OWN.graduation, distinguished: true };
 export function forPilot(made, { name = '', rank = '', distinguished = false } = {}) {
     const said = line => line.replace('{pilot}', name || 'CADET').replace('{rank}', rank).trim();
     const honoured = distinguished || !!made.distinguished;
-    return scene({ music: made.music, shots: made.shots.filter(({ honours }) => honoured || !honours).map(({ gold, ...shot }) => ({
+    return scene({ music: made.music, wide: made.wide, shots: made.shots.filter(({ honours }) => honoured || !honours).map(({ gold, ...shot }) => ({
         ...shot, gold: !!gold && honoured,
         text: (shot.text || []).map(([from, to, line], i, all) => [from, to, typeof gold === 'string' && honoured && i === all.length - 1 ? gold : said(line)]),
     })) });

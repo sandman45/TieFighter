@@ -70,7 +70,11 @@ function file(name) {
 
 // what isn't a craft, as its file has it (shared: clone it): the Emperor's
 // palace, for the opening cutscene
-const PLACES = { PALACE: 'models/palace/palace.glb' };
+const PLACES = {
+    PALACE: 'models/palace/palace.glb',
+    SHUTTLE_GEAR: 'models/shuttle/shuttle-gear.glb',      // landingGear
+    LANDING_BAY: 'models/hangars/landing-bay.glb', TIE_BAY: 'models/hangars/tie-bay.glb', CEREMONY_HALL: 'models/hangars/ceremony-hall.glb',      // hangars.js puts these together
+};
 export async function modelOf(name) {
     if (!files.has(name)) files.set(name, load(PLACES[name]));
     return (await files.get(name)).scene;
@@ -103,10 +107,11 @@ export function pose(model, animations, share) {
 // The academy's people (tools/imperial-people.py), made with a skeleton and clips
 // that each start from attention
 export const PEOPLE = ['OFFICER', 'CADET', 'TIE_PILOT'];
-// lighter ones, to fill the ranks behind
-const CROWD = ['cadet-a', 'cadet-b', 'cadet-c', 'pilot-a'];
+// lighter ones, to fill the ranks behind, and two officers to stand by
+const CROWD = ['officer-a', 'officer-b', 'cadet-a', 'cadet-b', 'cadet-c', 'pilot-a'];
 export const PERSONS = {
     officer: URLS.OFFICER, cadet: URLS.CADET, pilot: URLS.TIE_PILOT,
+    'officer-a': 'models/people/officer-a.glb', 'officer-b': 'models/people/officer-b.glb',
     'cadet-a': 'models/people/cadet-a.glb', 'cadet-b': 'models/people/cadet-b.glb', 'cadet-c': 'models/people/cadet-c.glb', 'pilot-a': 'models/people/pilot-a.glb',
 };
 // The menus draw colours as they come, with no gamma put back at the end: a
@@ -221,6 +226,45 @@ export async function craft(name, length, { open = false } = {}) {
     }
     if (set) ship.userData.wings = share => set(OPEN_POSE[name] * Math.min(1, Math.max(0, share)));
     return ship;
+}
+
+// The Lambda's landing legs and boarding ramp (tools/shuttle-gear.py), fitted to a
+// `craft` of it, in its own metal. legs(share) and ramp(share): 0 shut away, 1 down;
+// `up`: how much higher than its feet the ramp's end comes down.
+// `stands`: how far its feet, when down, are below the craft's origin.
+const GEAR = { BELLY: -0.487, GROUND: -0.79, DOORS: 1.75, RAMP: 0.52, LONG: 0.62, SHORT: 0.42 };     // (the tool's; radians; a leg drawn in)
+export async function landingGear(ship) {
+    const model = ship.children[0].children[0], gear = (await modelOf('SHUTTLE_GEAR')).clone();
+    const looks = { glow: new THREE.MeshBasicMaterial({ color: 0xdcebff }) };
+    model.traverse(({ material }) => {
+        if (!material) return;
+        if (/^ScratchedMetalDark/.test(material.name)) looks.dark = material;
+        else if (/^ScratchedMetal/.test(material.name)) looks.metal = material;
+    });
+    const parts = {};
+    gear.traverse(part => {
+        if (part.isMesh) part.material = looks[part.material.name] || part.material;
+        if (/^(leg|door|ramp)/.test(part.name) && !(part.parent.name in parts)) parts[part.name] = part;
+    });
+    model.add(gear);
+    const all = kind => Object.keys(parts).filter(name => name.startsWith(kind)).map(name => parts[name]);
+    const legsAt = all('leg'), doors = all('door'), within = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b);
+    const legs = share => {
+        // the doors, then the legs out between them, lengthening
+        const open = within(share, 0, 0.35), down = within(share, 0.25, 1), long = GEAR.SHORT + (1 - GEAR.SHORT) * down;
+        doors.forEach(door => { door.rotation.z = (door.name.endsWith('a') ? -1 : 1) * GEAR.DOORS * open; });
+        legsAt.forEach(leg => {
+            leg.visible = share > 0;
+            leg.scale.y = long;
+            leg.position.y = GEAR.BELLY + (1 - down) * (GEAR.BELLY - GEAR.GROUND) * GEAR.SHORT;
+        });
+    };
+    const ramp = (share, up = 0) => {
+        if (parts.ramp) parts.ramp.rotation.x = Math.asin(Math.sin(GEAR.RAMP) - up / (GEAR.LONG * model.scale.y)) * within(share, 0, 1);
+    };
+    legs(0);
+    ramp(0);
+    return { legs, ramp, stands: -(model.position.y + GEAR.GROUND * model.scale.y) };
 }
 
 // Engine nozzles on a craft's stern, as fractions of its hull's width (u,

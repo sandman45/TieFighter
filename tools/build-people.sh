@@ -12,7 +12,7 @@ BLENDER="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.0/blender.exe}
 ASSETS="$PWD/reference/people/makehuman-assets"
 OUT="$PWD/reference/people/out"
 install=; [ "${1:-}" = --install ] && { install=1; shift; }
-[ $# -gt 0 ] || { echo "who? officer cadet pilot cadet-a cadet-b cadet-c pilot-a"; exit 2; }
+[ $# -gt 0 ] || { echo "who? officer officer-a officer-b cadet pilot cadet-a cadet-b cadet-c pilot-a"; exit 2; }
 [ -x "$BLENDER" ] || { echo "no Blender at $BLENDER (set BLENDER)"; exit 2; }
 [ -d "$ASSETS" ] || { echo "no $ASSETS: see docs/people.md"; exit 2; }
 mkdir -p "$OUT"

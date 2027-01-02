@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threejs/r119/build/three.module.js';
 import battles from '../webGL/js/campaignMenu/battles.js';
-import { setModelLoader } from '../webGL/js/campaignMenu/backdropModels.js';
+import { setModelLoader, craft, landingGear } from '../webGL/js/campaignMenu/backdropModels.js';
 import { GUNFIRE } from '../webGL/js/cutscene/gunfireTimes.js';
 import { SHOTS } from '../webGL/js/cutscene/spaceShots.js';
 import { keyed, flyPath } from '../webGL/js/cutscene/spaceKit.js';
+import { TIE_RACKS } from '../webGL/js/cutscene/hangars.js';
 import { OWN, forPilot } from '../webGL/js/cutscene/ownScenes.js';
-import { CUTSCENES, INTROS, introDue, honoursEarned, cutsceneEarned, battleCutscene, cutsceneHere, cutsceneList } from '../webGL/js/cutscene/cutscenes.js';
+import { CUTSCENES, INTROS, introDue, honoursEarned, cutsceneEarned, battleCutscene, battleIntro, cutsceneHere, cutsceneList } from '../webGL/js/cutscene/cutscenes.js';
 import { pictureAt, textAt, lengthOf, shotAt } from '../webGL/js/cutscene/cutsceneFrames.js';
 
 const image = (x, y, w, h, more) => ({ x, y, w, h, cx: x + w / 2, cy: y + h / 2, area: w * h, ...more });
@@ -29,7 +30,7 @@ test('the DEVELOPER panel lists every cutscene, the opening first, then by battl
     CUTSCENES.B13 = { key: 'last', name: 'LAST' };
     CUTSCENES.B2 = { key: 'second', name: 'SECOND' };
     try {
-        assert.deepEqual(cutsceneList().map(({ key }) => key), ['opening', 'arrival', 'graduation', 'distinguished', 'harkov', 'second', 'last']);
+        assert.deepEqual(cutsceneList().map(({ key }) => key), ['opening', 'arrival', 'graduation', 'distinguished', 'harkov', 'second', 'last', 'landing-bay', 'tie-bay']);
         assert.equal(cutsceneList()[1].label, 'PROLOGUE · ARRIVAL AT SKYSTRIKE');
         assert.equal(cutsceneList()[4].label, "B1 · HARKOV'S OFFER");
     } finally {
@@ -69,6 +70,11 @@ test('the arrival comes before a pilot\'s first training mission, and only then'
     assert.equal(introDue(academy, { completedMissions: [key] }), null, 'a pilot already in training');
     assert.equal(introDue(next, {}), null);
     assert.equal(introDue(null, {}), null, 'a custom mission');
+    // and the mission list offers it from then on
+    assert.equal(battleIntro(academy, {}), null, 'not seen yet');
+    assert.equal(battleIntro(academy, { cutscenesSeen: ['arrival'] }), INTROS.P);
+    assert.equal(battleIntro(academy, { completedMissions: [key] }), INTROS.P);
+    assert.equal(battleIntro(next, { cutscenesSeen: ['arrival'] }), null, 'a battle with none');
 });
 
 test('our own cutscenes: shots end to end, words long enough to read, and every sound is here', () => {
@@ -95,6 +101,11 @@ test('the graduation names the pilot, and gives a distinguished graduate gold wi
     assert.equal(wings({ distinguished: true }).gold, true);
     assert.notEqual(wings({ distinguished: true }).text[1][2], wings({}).text[1][2]);
     assert.ok(!JSON.stringify(forPilot(OWN.graduation, {})).includes('{'.concat('pilot}')));
+});
+
+test('the graduation is shot wide, as every pilot sees it; the arrival is not', () => {
+    [OWN.graduation, forPilot(OWN.graduation, {}), forPilot(OWN.distinguished, {})].forEach(({ wide }) => assert.equal(wide, true));
+    assert.equal(forPilot(OWN.arrival, {}).wide, false);
 });
 
 test('a distinguished graduate alone has the guard of honour and the Executor', () => {
@@ -200,7 +211,7 @@ test('every 3D shot the opening names is there, and plays through', async () => 
     // (the crawl writes on a canvas, which there is none of here)
     own.forEach(({ space, seconds }) => { lasts[space] = seconds; });
     for (const name of Object.keys(lasts)) {
-        const { scene: built, camera, draw, fire } = await SHOTS[name]({ shot: {}, pictures: {} });
+        const { scene: built, camera, draw, fire, lens } = await SHOTS[name]({ shot: {}, pictures: {} });
         // every bolt a craft fires goes out ahead of it
         if (fire) fire.flying.forEach(({ shooter, at, off }) => assert.ok(off < 0.62, `${name}: ${shooter} at ${at} fires ${Math.round(off * 57.3)} degrees off its nose`));
         // (each craft's own length, from its box: 1 long, as made above, and scaled)
@@ -213,6 +224,7 @@ test('every 3D shot the opening names is there, and plays through', async () => 
             flying.forEach((a, i) => flying.slice(i + 1).forEach(b => assert.ok(a.ship.position.distanceTo(b.ship.position) > (a.size + b.size) * 0.45,
                 `${name} at ${t.toFixed(2)}: ${a.ship.name} and ${b.ship.name} are in each other`)));
             camera.updateMatrixWorld(true);
+            if (lens) assert.ok(lens.focus > 0.5 && lens.focus < 20 && lens.open >= 0, `${name} at ${t}: focus ${lens.focus}`);
             [camera, ...built.children].forEach(thing => assert.ok(thing.matrixWorld.elements.every(Number.isFinite), `${name} at ${t}: ${thing.name || thing.type}`));
         }
         // the same moment looks the same however it is reached
@@ -222,4 +234,42 @@ test('every 3D shot the opening names is there, and plays through', async () => 
         draw(9); draw(2);
         assert.deepEqual(places(), first, name);
     }
+});
+
+test('the hangars: TIEs hang clear of each other, and a crowd is a few draws', async () => {
+    TIE_RACKS.forEach((a, i) => TIE_RACKS.slice(i + 1).forEach(b => assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) > 8)));
+    const { scene } = await SHOTS.landingBay({ shot: {}, pictures: {} });
+    const crowds = scene.children.filter(({ isInstancedMesh }) => isInstancedMesh);
+    assert.ok(crowds.length && crowds.length < 60);
+});
+
+test("the shuttle's legs come down below its hull, and its ramp stops on higher ground", async () => {
+    const part = (name, y, size) => {
+        const mesh = new THREE.Mesh(new THREE.BoxBufferGeometry(...size).translate(0, -size[1] / 2, name === 'ramp' ? size[2] / 2 : 0), new THREE.MeshBasicMaterial({ name: 'metal' }));
+        mesh.name = name;
+        mesh.position.y = y;
+        return mesh;
+    };
+    setModelLoader(async url => ({ animations: [], scene: url.includes('gear')
+        ? new THREE.Group().add(part('leg_front', -0.487, [0.1, 0.303, 0.1]), part('door_front_a', -0.487, [0.1, 0.01, 0.1]), part('ramp', -0.475, [0.1, 0.001, 0.62]))
+        : new THREE.Group().add(new THREE.Mesh(new THREE.BoxBufferGeometry(1, 1, 2), new THREE.MeshBasicMaterial())) }));
+    const ship = await craft('SHUTTLE', 20), gear = await landingGear(ship), lowest = name => {
+        ship.updateMatrixWorld(true);
+        return new THREE.Box3().setFromObject(ship.getObjectByName(name)).min.y;
+    };
+    assert.equal(ship.getObjectByName('leg_front').visible, false);
+    gear.legs(1);
+    gear.ramp(1);
+    assert.ok(Math.abs(lowest('leg_front') + gear.stands) < 0.01);
+    const down = lowest('ramp');
+    assert.ok(Math.abs(down + gear.stands) < 0.3);
+    gear.ramp(1, 0.7);
+    assert.ok(Math.abs(lowest('ramp') - down - 0.7) < 0.03);
+    // the tool's own file has every part the code moves
+    const glb = fs.readFileSync(new URL('../webGL/models/shuttle/shuttle-gear.glb', import.meta.url));
+    const { nodes, materials } = JSON.parse(glb.slice(20, 20 + glb.readUInt32LE(12)));
+    const names = nodes.map(({ name }) => name);
+    ['front', 'left', 'right'].forEach(leg => [`leg_${leg}`, `door_${leg}_a`, `door_${leg}_b`].forEach(name => assert.ok(names.includes(name), name)));
+    assert.ok(names.includes('ramp'));
+    assert.deepEqual(materials.map(({ name }) => name).sort(), ['dark', 'glow', 'metal']);
 });

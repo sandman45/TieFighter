@@ -49,7 +49,7 @@ are free downloads (README), and the formats are in those notes' `tie-formats.md
    Again after any change to `SCENES` or `gunfireTimes.js` (it lays the sounds); not for changes to a
    3D shot's look.
 6. **List it** in `webGL/js/cutscene/cutscenes.js#CUTSCENES` under its battle's id. Everything else
-   follows: it plays when the battle is finished, its mission list gets WATCH CUTSCENE, and
+   follows: it plays when the battle is finished, it joins the battle's mission list, and
    Settings → DEVELOPER → CUTSCENE lists it.
 7. **Check it**: the sheets beside the original's, hulls overlapping, `npm run test:unit`, then watch it
    through from the DEVELOPER panel. Update `README.md` and `CLAUDE.md`.
@@ -97,6 +97,43 @@ graduation's ceremony (`ceremonyShots.js`) shows how they are used: `person(who)
 - a glowing material of a model (the station's force field) comes out near white too: `academyShots.js#academy` dims copies of it;
 - for a crowd, use the light copies, with several faces, and none of them the lead's;
 - check hands from in front, above and below: a salute is palm down.
+
+### Shot as a film is: `wide` and the lens
+
+`wide: true` on a scene in `OWN` (the graduation) shows it 2.39 to 1 (1920 x 804), through `lens.js`: focus, a glow
+round lamps, haze with distance, cool shadows and darker corners. The original's remastered ones stay 4:3.
+A shot says how by giving back `lens: { focus, open, haze, glow }` beside its `draw`, which may change it as it goes:
+`focus` in metres, `open` how little is sharp (0 all of it, 1 a close-up). One without (the ships in space) has no
+blur, and its camera comes in a little, as the picture is less tall. In `ceremonyShots.js`,
+`look(from, to, degrees, { on, open, light })` works the focus out from the place `on`, and `light` sets that angle's lamps.
+What it taught:
+- put the camera low and close with a narrow lens (17 to 25 degrees), something out of focus in front, and move it slowly;
+- cut within a shot (`pinning`: the two of them, his hands, the salute), and check every angle at several moments: an arm or a back gets in the way;
+- a face needs a lamp of its own (`keyFrom`), and a mouth seen that close opens about half as far;
+- with the lens on, the renderer's `outputEncoding` has to be linear. Otherwise a mirror deck and the picture want different shaders, and three.js makes every one again each frame (115 ms, where it is now about 30);
+- it is drawn at twice the size, and smaller by itself on a computer that can't keep up. `shots.js NAME sw` sheets it (`swg` gold), and `bench` in `_shots.html?big&wide` times it.
+
+## Sets: the hangars
+
+`hangars.js` has rooms to set a scene in, in metres with the deck at 0, and the DEVELOPER list a walk round
+the first two (SET · LANDING BAY, SET · TIE BAY):
+
+| | What | Size |
+|---|---|---|
+| `LANDING_BAY` | a Star Destroyer's main bay, after *Return of the Jedi*'s: mirror deck, wide mouth framed in light (at -Z), leaning ribs; a shuttle stands at `SHUTTLE_STAND` | 104 x 128 x 33 |
+| `TIE_BAY` | a closed hall for TIEs, hung at `TIE_RACKS`, over a hatch in the deck; cabins, platforms, walks | 62 x 84 x 21.5 |
+| `CEREMONY_HALL` | Skystrike's, in the graduation: the landing bay's look in a smaller room, its far wall (at +Z) with blast doors, a dais at z -1.7; brings no lights of its own | 34 x 42 x 13 |
+
+In a shot: `await hangar(set, 'TIE_BAY')` after `space({ light: 0, shadeLight: 0 })`; it brings the lights for who and
+what is in it. `ranks(scene, kinds, places)` stands a crowd in few draws (they can't move: use `person` for
+anyone who must). A parked TIE is 7.4 long, a shuttle with its wings up 22.
+
+A shuttle that stands on a deck needs `const gear = await landingGear(shuttle)` (`backdropModels.js`): `gear.legs(share)`
+and `gear.ramp(share)` bring its legs and boarding ramp down (0 shut, 1 down), and its origin goes `gear.stands` above the
+deck. `tools/shuttle-gear.py` makes them (a few seconds). Look at what is under each foot where the deck isn't flat: the
+ramp takes how much higher its end lands (`gear.ramp(share, up)`).
+
+How they are built, changed and added to: [`hangars.md`](hangars.md).
 
 ## What is left
 
