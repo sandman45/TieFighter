@@ -29,7 +29,7 @@ export const OWN = {
         wide: true,
         music: `${AUDIO}/register.mp3`,
         shots: [
-            { space: 'approach', seconds: 12, text: [[10, 54, 'Montross. High above its storms, Skystrike Academy.'], [60, 114, 'The Empire sends its best cadets here. Most are sent home again.']],
+            { space: 'approach', seconds: 12, text: [[10, 54, 'Montross. High above its storms, Skystrike Academy.'], [60, 114, 'The Empire sends its best cadets here. Most wash out.']],
                 sounds: [[0.2, SHUTTLE, 0.8], [0.9, TIE, 0.5]] },
             { space: 'trainees', seconds: 9, text: [[4, 32, 'INSTRUCTOR GORAN: "Look up, cadets."'], [44, 88, '"One in ten of you will fly one of those."']],
                 sounds: [[3.1, TIE, 1], [3.5, TIE, 0.8]] },
