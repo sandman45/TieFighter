@@ -146,7 +146,7 @@ city planet, where the original drew a blue ocean world, the Super Star Destroye
 twelve times a Star Destroyer's length, where the original had about five, and the full title comes sooner. Who fires at whom is listed in
 `webGL/js/cutscene/gunfireTimes.js`; run the tool again after changing it, as it lays the sounds.
 
-The graduation is shot as a film is, in widescreen, with focus and close-ups. It is in Skystrike's own hangar; two more Imperial ones are ready to set scenes in, a Star Destroyer's landing bay and a hall where TIEs hang, ours
+Both are shot as a film is, in widescreen, with focus and close-ups. In the arrival the shuttle sets down in a landing bay, where Instructor Goran meets the cadets at its ramp. The graduation is in Skystrike's own hangar; two more Imperial ones are ready to set scenes in, a Star Destroyer's landing bay and a hall where TIEs hang, ours
 from nothing (`tools/imperial-hangars.py`): Settings → DEVELOPER → CUTSCENE has a walk round each. The shuttle's landing legs and
 boarding ramp are ours too (`tools/shuttle-gear.py`).
 [`docs/hangars.md`](docs/hangars.md) is how they were built, and how to make more.

@@ -103,9 +103,10 @@ test('the graduation names the pilot, and gives a distinguished graduate gold wi
     assert.ok(!JSON.stringify(forPilot(OWN.graduation, {})).includes('{'.concat('pilot}')));
 });
 
-test('the graduation is shot wide, as every pilot sees it; the arrival is not', () => {
+test("the prologue's two are shot wide, as every pilot sees them; the hangar tours are not", () => {
     [OWN.graduation, forPilot(OWN.graduation, {}), forPilot(OWN.distinguished, {})].forEach(({ wide }) => assert.equal(wide, true));
-    assert.equal(forPilot(OWN.arrival, {}).wide, false);
+    assert.equal(forPilot(OWN.arrival, {}).wide, true);
+    assert.equal(OWN['tie-bay'].wide, false);
 });
 
 test('a distinguished graduate alone has the guard of honour and the Executor', () => {
@@ -224,7 +225,7 @@ test('every 3D shot the opening names is there, and plays through', async () => 
             flying.forEach((a, i) => flying.slice(i + 1).forEach(b => assert.ok(a.ship.position.distanceTo(b.ship.position) > (a.size + b.size) * 0.45,
                 `${name} at ${t.toFixed(2)}: ${a.ship.name} and ${b.ship.name} are in each other`)));
             camera.updateMatrixWorld(true);
-            if (lens) assert.ok(lens.focus > 0.5 && lens.focus < 20 && lens.open >= 0, `${name} at ${t}: focus ${lens.focus}`);
+            if (lens) assert.ok(lens.focus > 0.5 && lens.focus < 60 && lens.open >= 0, `${name} at ${t}: focus ${lens.focus}`);
             [camera, ...built.children].forEach(thing => assert.ok(thing.matrixWorld.elements.every(Number.isFinite), `${name} at ${t}: ${thing.name || thing.type}`));
         }
         // the same moment looks the same however it is reached

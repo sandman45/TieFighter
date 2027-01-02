@@ -26,14 +26,17 @@ function scene({ music, shots, wide = false }) {
 
 export const OWN = {
     arrival: scene({
+        wide: true,
         music: `${AUDIO}/register.mp3`,
         shots: [
             { space: 'approach', seconds: 12, text: [[10, 54, 'Montross. High above its storms, Skystrike Academy.'], [60, 114, 'The Empire sends its best cadets here. Most are sent home again.']],
                 sounds: [[0.2, SHUTTLE, 0.8], [0.9, TIE, 0.5]] },
             { space: 'trainees', seconds: 9, text: [[4, 32, 'INSTRUCTOR GORAN: "Look up, cadets."'], [44, 88, '"One in ten of you will fly one of those."']],
                 sounds: [[3.1, TIE, 1], [3.5, TIE, 0.8]] },
-            { space: 'landing', seconds: 13, text: [[12, 58, '"The Rebels do not fly drills. They shoot back."'], [70, 122, '"When I have finished with you, so will you."']],
-                sounds: [[0.6, SHUTTLE, 1], [4.6, `${EFFECTS}/door-1a.wav`, 0.5], [10.6, `${EFFECTS}/dr-cls-1.wav`, 0.6]] },
+            { space: 'landing', seconds: 5.5, text: [], sounds: [[0.3, SHUTTLE, 1], [2.6, `${EFFECTS}/door-1a.wav`, 0.5]] },
+            { space: 'docking', seconds: 6.5, text: [[12, 50, '"Welcome to Skystrike."']], sounds: [[4.9, `${EFFECTS}/dr-cls-1.wav`, 0.6]] },
+            { space: 'welcome', seconds: 11.5, text: [[6, 42, '"The Rebels do not fly drills. They shoot back."'], [46, 80, '"When I have finished with you, so will you."']],
+                sounds: [[0.3, `${EFFECTS}/door-1a.wav`, 0.6], [2.8, `${EFFECTS}/dr-cls-1.wav`, 0.4]] },
             { space: 'rings', seconds: 6.9, text: [[4, 30, '"Ten rings, cadet."'], [33, 66, '"Show me that you belong here."']],
                 sounds: [...[1.7, 3, 4.3, 5.5].map(at => [at, `${EFFECTS}/tgt-02.wav`, 0.5]), [5.6, TIE, 1]] },
         ],

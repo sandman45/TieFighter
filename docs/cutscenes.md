@@ -105,13 +105,16 @@ graduation's ceremony (`ceremonyShots.js`) shows how they are used: `person(who)
 
 ### Shot as a film is: `wide` and the lens
 
-`wide: true` on a scene in `OWN` (the graduation) shows it 2.39 to 1 (1920 x 804), through `lens.js`: focus, a glow
+`wide: true` on a scene in `OWN` (the prologue's two) shows it 2.39 to 1 (1920 x 804), through `lens.js`: focus, a glow
 round lamps, haze with distance, cool shadows and darker corners. The original's remastered ones stay 4:3.
 A shot says how by giving back `lens: { focus, open, haze, glow }` beside its `draw`, which may change it as it goes:
 `focus` in metres, `open` how little is sharp (0 all of it, 1 a close-up). One without (the ships in space) has no
 blur, and its camera comes in a little, as the picture is less tall. In `ceremonyShots.js`,
 `look(from, to, degrees, { on, open, light })` works the focus out from the place `on`, and `light` sets that angle's lamps.
+`welcomeShots.js` (the arrival's landing and the ramp) is the other example.
 What it taught:
+- people stand indoors: the academy's deck is open to space, so the shuttle sets down in `LANDING_BAY`. Nobody can walk yet (the clips are `salute` and `pin`), so the cadets are in line after a cut;
+- `shots.js`'s overlap check (`o`) can hide parts of a ship in a sheet made by the same run: sheet it on its own before believing it;
 - put the camera low and close with a narrow lens (17 to 25 degrees), something out of focus in front, and move it slowly;
 - cut within a shot (`pinning`: the two of them, his hands, the salute), and check every angle at several moments: an arm or a back gets in the way;
 - go easy on the blur: the user had it turned down twice, to half (`WIDEST` in `lens.js`), and most on the cadets (`ranks`, `open: 0.4`), as the people behind are meant to be seen;

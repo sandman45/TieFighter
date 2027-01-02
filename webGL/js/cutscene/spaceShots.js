@@ -8,6 +8,7 @@ import { ACADEMY_SHOTS } from './academyShots.js';
 import { CEREMONY_SHOTS, clearHalls } from './ceremonyShots.js';
 import { HANGAR_SHOTS } from './hangars.js';
 import { lensFor } from './lens.js';
+import { WELCOME_SHOTS, clearBay } from './welcomeShots.js';
 import { gunfire, flier, spot, emplacement } from './gunfire.js';
 import { GUNFIRE } from './gunfireTimes.js';
 
@@ -431,7 +432,7 @@ async function kill() {
     } };
 }
 
-export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo, ...ACADEMY_SHOTS, ...CEREMONY_SHOTS, ...HANGAR_SHOTS };
+export const SHOTS = { crawl, fleet, city, swarm, launch, platform, deck, escape, kill, logo, ...ACADEMY_SHOTS, ...CEREMONY_SHOTS, ...WELCOME_SHOTS, ...HANGAR_SHOTS };
 
 // The renderer for a cutscene's 3D shots, on a canvas of its own. build() makes
 // every shot named and draws each a few times over, so that nothing is left to
@@ -472,6 +473,7 @@ export async function createSpace(canvas, { shots, pictures, wide = false, onSho
             // what is only this renderer's; the models themselves are shared (backdropModels)
             built.clear();
             clearHalls();
+            clearBay();
             if (lens) lens.dispose();
             renderer.dispose();
             renderer.forceContextLoss();
