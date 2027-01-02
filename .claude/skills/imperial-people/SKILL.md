@@ -1,6 +1,6 @@
 ---
 name: imperial-people
-description: Make or change the game's people (Imperial officers, cadets, TIE pilots, or a new character in uniform) - faces, hair, height, uniforms, poses - and put them in the model viewer or a cutscene. Use whenever a human character is to be added or altered.
+description: Make or change the game's people (Imperial officers, cadets, TIE pilots, stormtroopers, or a new character in uniform) - faces, hair, height, uniforms, poses - and put them in the model viewer or a cutscene. Use whenever a human character is to be added or altered.
 ---
 
 Read `docs/people.md` first: setup, steps and what was learnt. In short:

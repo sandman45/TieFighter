@@ -94,6 +94,7 @@ const test = base.test.extend({
             body: 'export const OWN = {}; export const forPilot = scene => scene;' }));
         // nor the original's sounds: nothing here listens
         await page.route('**/original-sounds/**', route => route.fulfill({ status: 404 }));
+        await page.route('**/original-voices/**', route => route.fulfill({ status: 404 }));
         await page.addInitScript(drawNothing);
         await use(page);
     },

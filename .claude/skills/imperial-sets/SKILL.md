@@ -1,6 +1,6 @@
 ---
 name: imperial-sets
-description: Make or change the places cutscenes are set in (the Star Destroyer landing bay, the TIE bay, or a new interior such as a bridge or corridor) and moving parts fitted to ships (the shuttle's landing legs and ramp). Use whenever a room, set or ship part is to be built or altered in Blender by script.
+description: Make or change the places cutscenes are set in (the Star Destroyer landing bay, the TIE bay, the main menu's concourse, the pilot screen's registry, or a new interior such as a bridge or corridor) and moving parts fitted to ships (the shuttle's landing legs and ramp). Use whenever a room, set or ship part is to be built or altered in Blender by script.
 ---
 
 Read `docs/hangars.md` first: the steps, how the baked light works and what went wrong before. In short:

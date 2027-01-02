@@ -5,6 +5,7 @@ import { keyed, aim } from './spaceKit.js';
 import { space, several } from './shotKit.js';
 import { hangar, ranks, SHUTTLE_STAND } from './hangars.js';
 import { montross } from './academyShots.js';
+import { walk, wayThrough, goneBy, blinkAt } from './peopleMoves.js';
 
 // The end of the arrival (ownScenes.js): the cadets' shuttle sets down in Skystrike's
 // landing bay, and Instructor Goran meets them at its ramp. In metres, the bay's mouth
@@ -16,6 +17,12 @@ const ease = (from, to, t) => THREE.MathUtils.smoothstep(t, from, to);
 const words = (t, from, to) => (t < from || t > to ? 0 : Math.min(1, (t - from) * 8, (to - t) * 8) * (0.14 + 0.5 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1))));
 const GORAN = [0, 4.7], LINE = 2.1, CADETS = [-1.64, -0.82, 0, 0.82, 1.64];
 const PUFFS = 26;
+// The cadets come down the ramp two by two, in step, and go to their places in the line.
+// The ramp runs up into the hull, which hides them until they are far enough down it.
+const FILES = [-0.34, -0.34, 0, 0.34, 0.34], ROWS = [0, 1, 2, 1, 0], OUT = 2, PACE = 1.2, STEP = 0.52;       // (short steps: the ramp is steep)
+const WAYS = CADETS.map((x, i) => wayThrough([[FILES[i], -5.4], [FILES[i], -2.6], [FILES[i], -0.5], [FILES[i] + (x - FILES[i]) * 0.55, 0.85], [x, LINE]]));
+const rampAt = (x, z) => (z > -0.35 ? 0 : z > -0.7 ? 0.24 * (-0.35 - z) / 0.35 : 2.13 + (-4 - z) * 0.573);
+const comeDown = (one, i, t) => walk(one, WAYS[i], goneBy(t - OUT - ROWS[i] * STEP * 2 / PACE, WAYS[i].length, PACE), { ground: rampAt, turned: 0, step: STEP, slope: true });
 
 async function bay() {
     const set = space({ light: 0, shade: 0x8fa2c4, shadeLight: 0.12, near: 0.1, starSeed: 41 });
@@ -94,6 +101,7 @@ async function bay() {
     const settle = t => [goran, ...aides, ...cadets].forEach((one, i) => {
         one.act('salute', 0);
         one.look(Math.sin(t * 0.5 + i * 2.1) * 0.012, Math.sin(t * 1.1 + i * 1.7) * 0.01);
+        one.blink(blinkAt(t, i * 3 + 1));
         if (one === goran) one.speak(0);
     });
     const down = y => shuttle.position.set(SHUTTLE_STAND[0], SHUTTLE_STAND[1] + gear.stands + y, SHUTTLE_STAND[2]);
@@ -125,28 +133,39 @@ const docking = shotOf((t, { look, vent, keyed3, shuttle, gear, cadets, down }) 
     look(t, [[0, [10.5, 1.15, 12.5]], [6.5, [9.2, 1.3, 11.6]]], [[0, [-3, 6.4, -12]], [3.5, [-1, 5.0, -6]], [6.5, [-0.8, 4.4, -5]]], 42, { on: [[0, [0, 4, -6]]], open: 0.15 });
 });
 
-// The ramp comes down before him; he tells them why they are here; and they salute
-const FACE = 4.5, LINED = 8.3;
+// The ramp comes down before him, and they down it; he tells them why they are here; and they salute
+const WALK = 5.1, FACE = 10.7, LINED = 14.3;
 const welcome = shotOf((t, { look, vent, keyed3, shuttle, gear, goran, cadets, down }) => {
     down(0);
     shuttle.rotation.x = 0;
     gear.legs(1);
     gear.ramp(ease(0.3, 2.9, t));
-    cadets.forEach(one => { one.visible = t >= FACE; });
+    cadets.forEach((one, i) => {
+        one.visible = t > OUT;
+        if (t < LINED) comeDown(one, i, t);
+        else {
+            one.position.set(CADETS[i], 0, LINE);
+            one.rotation.set(0, 0, 0);
+        }
+    });
     vent(t - 0.3);
-    if (t < FACE) {
+    if (t < WALK) {
         keyed3(0.15, [5, 4, -2], [0, 1.5, 4]);
-        look(t, [[0, [1.25, 0.95, 9.9]], [FACE, [1.1, 1.02, 9.0]]], [[0, [0.15, 2.3, -3]]], 27, { on: [[0, [0, 1.6, 4.7]], [0.8, [0, 1.6, 4.7]], [2, [0, 1.6, 0]]], open: 0.3 });
+        look(t, [[0, [1.25, 0.95, 9.9]], [WALK, [1.1, 1.02, 9.0]]], [[0, [0.15, 2.3, -3]]], 27, { on: [[0, [0, 1.6, 4.7]], [0.8, [0, 1.6, 4.7]], [2, [0, 1.6, 0]]], open: 0.3 });
+    } else if (t < FACE) {
+        keyed3(0.5, [4, 4, 5], [0, 1.4, 0]);
+        look(t, [[WALK, [3.3, 1.0, 3.9]], [FACE, [3.7, 1.35, 4.3]]], [[WALK, [-0.2, 1.35, -2]], [FACE, [0, 1.2, 1.6]]], 34, { on: [[WALK, [0, 1.5, -1.5]], [FACE, [0.4, 1.5, 2.1]]], open: 0.25 });
     } else if (t < LINED) {
         keyed3(0.4, [-2.5, 3, 1], [0, 1.7, 4.7]);
         look(t, [[FACE, [0.41, 1.53, 0.55]], [LINED, [0.41, 1.54, 0.85]]], [[FACE, [0.06, 1.55, 4.7]]], 14, { on: [[0, [0, 1.6, 4.6]]], open: 0.6 });
     } else {
         keyed3(0.55, [-3, 3.2, 6], [0, 1.6, 2]);
-        look(t, [[LINED, [-2.95, 1.3, 4.75]], [12, [-2.7, 1.33, 4.65]]], [[LINED, [-0.62, 1.55, 1.9]]], 24, { on: [[0, [-0.82, 1.7, 2.15]]], open: 0.4 });
+        look(t, [[LINED, [-2.95, 1.3, 4.75]], [18, [-2.7, 1.33, 4.65]]], [[LINED, [-0.62, 1.55, 1.9]]], 24, { on: [[0, [-0.82, 1.7, 2.15]]], open: 0.4 });
     }
-    goran.speak(words(t, FACE + 0.3, LINED - 0.5));
-    cadets.forEach((one, i) => one.act('salute', ease(9.1, 9.55, t - (i % 3) * 0.05)));
-    goran.act('salute', ease(9.9, 10.4, t));
+    goran.speak(Math.max(words(t, 3.4, 7.2), words(t, FACE + 0.3, LINED - 0.4)));
+    // (not before: an act puts a walker's legs and arms back)
+    if (t >= LINED) cadets.forEach((one, i) => one.act('salute', ease(LINED + 0.8, LINED + 1.25, t - (i % 3) * 0.05)));
+    goran.act('salute', ease(LINED + 1.6, LINED + 2.1, t));
 });
 
 export const WELCOME_SHOTS = { docking, welcome };

@@ -499,3 +499,45 @@ test('cutscenes play again from the campaign: the opening from the galaxy, a fin
     await scenes.click();
     await expect(page.locator('#campaignWatchBtn')).toBeVisible();
 });
+
+test('the concourse: with its room, the main menu\'s items lie over the doors, and work', async ({ page }) => {
+    await page.route('**/models/hangars/concourse.glb', route => route.fulfill({ path: 'webGL/models/hangars/concourse.glb', contentType: 'model/gltf-binary' }));
+    await openMainMenu(page);
+    await expect(page.locator('#menu')).toHaveClass(/doors/);
+    const boxes = await page.locator('#menu .menu-item').evaluateAll(items => items.map(item => { const { left, right, top, bottom } = item.getBoundingClientRect(); return { left, right, top, bottom }; }));
+    const view = page.viewportSize();
+    boxes.forEach((box, i) => {
+        expect(box.left >= 0 && box.top >= 0 && box.right <= view.width && box.bottom <= view.height).toBe(true);
+        boxes.slice(i + 1).forEach(other => expect(other.left >= box.right || box.left >= other.right).toBe(true));
+    });
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#settings-screen')).toBeVisible();
+    await clickById(page, 'settingsBackBtn');
+    await page.locator('.menu-item[name="models"]').click();
+    await expect(page.locator('#model-viewer-screen')).toBeVisible();
+});
+
+test('the registry: with its room, the pilot screen lies on the desk, works there, and its door leads to the menu', async ({ page }) => {
+    await page.route('**/models/hangars/registry.glb', route => route.fulfill({ path: 'webGL/models/hangars/registry.glb', contentType: 'model/gltf-binary' }));
+    await page.goto('/');
+    const screen = page.locator('#pilot-screen');
+    await expect(screen).toHaveClass(/desk/, { timeout: 10000 });
+    await expect(screen).not.toHaveClass(/arriving/);
+    await page.locator('#pilotNewBtn').click();
+    await page.locator('#pilot-name-input').fill('DESK TEST');
+    await expect(page.locator('.pilot-list-item.active')).toHaveText('DESK TEST');
+    const inside = await page.evaluate(() => {
+        const box = element => document.querySelector(element).getBoundingClientRect(), list = box('.pilot-list-panel'), stats = box('.pilot-stats'), photo = box('#pilotPortraitBox'), name = box('#pilot-name-input'), rank = box('.pilot-stats .stat-row');
+        return [name.bottom <= list.bottom, list.right <= stats.left, photo.top >= stats.top, photo.bottom <= rank.top, box('#pilotBackBtn').right <= window.innerWidth];
+    });
+    expect(inside).toEqual([true, true, true, true, true]);
+    await page.locator('#pilotDeleteBtn').click();
+    await expect(page.locator('#pilot-delete-confirm')).toBeVisible();
+    await page.locator('#pilotDeleteCancelBtn').click();
+    await page.locator('#pilot-gate').click({ position: { x: 20, y: 20 } });
+    await expect(screen).toBeHidden();
+    await expect(page.locator('#menu')).toBeVisible();
+    await expect(page.locator('#menu')).not.toHaveClass(/arriving/);
+    await page.locator('.menu-item[name="settings"]').click();
+    await expect(page.locator('#settings-screen')).toBeVisible();
+});

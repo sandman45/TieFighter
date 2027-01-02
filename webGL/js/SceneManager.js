@@ -3,7 +3,7 @@ import * as THREE from 'https://threejsfundamentals.org/threejs/resources/threej
 import Manager from './utils/Manager.js';
 import sceneConfiguration from '../sceneConfig.js';
 import { parseConfiguration } from './utils/SceneConfigUtils.js';
-import MainMenu from "./scenes/menu/MainMenu.js";
+import MainMenu, { leaveMenu } from "./scenes/menu/MainMenu.js";
 import MissionOne from "./scenes/campaign/MissionOne.js";
 import MultiPlayer from "./scenes/multiplayer/MultiPlayer.js";
 import ShipSelect from "./scenes/multiplayer/ShipSelect.js";
@@ -80,6 +80,7 @@ export default (views, screen, { showMenu = true, watch = false } = {}) => {
         renderer = null;
         camera = null;
     }
+    if(screen !== "menu") leaveMenu();
     if(screen === "menu") {
         showLoading();
         Manager(sceneConstants.menu, (message, models) => {

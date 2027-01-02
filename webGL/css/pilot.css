@@ -365,3 +365,90 @@
 }
 .service-record-body::-webkit-scrollbar { width: 4px; }
 .service-record-body::-webkit-scrollbar-thumb { background: var(--green-dim); }
+
+/* ── AT THE REGISTRY'S DESK (scenes/menu/registry.js#layDesk) ──
+   the lists lie on the desk's two screens, the buttons on the shelves under them,
+   and CONTINUE before the door, which can be pressed too; --letter goes by the
+   screens' size */
+#menu, #pilot-screen .pilot-screen-row { transition: opacity 0.35s; }
+#menu.arriving, #pilot-screen.arriving .pilot-screen-row { opacity: 0; transition: none; }
+#menu.arriving, #menu.arriving * { pointer-events: none; }
+.pilot-gate { display: none; }
+#pilot-screen.desk {
+    background-image: none;
+    font-size: var(--letter);
+}
+#pilot-screen.desk::before, #pilot-screen.desk::after,
+#pilot-screen.desk .menu-title,
+#pilot-screen.desk .pilot-dossier-flank { display: none; }
+#pilot-screen.desk .pilot-screen-row { position: absolute; inset: 0; display: block; }
+#pilot-screen.desk .menu,
+#pilot-screen.desk .pilot-panels,
+#pilot-screen.desk .pilot-actions { display: contents; }
+
+#pilot-screen.desk .pilot-list-panel,
+#pilot-screen.desk .pilot-stats {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 1em 1.1em;
+    border: none;
+    clip-path: none;
+    background:
+        repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.22) 2px, rgba(0,0,0,0.22) 4px),
+        radial-gradient(ellipse at 50% 42%, rgba(0,70,32,0.5) 0%, rgba(0,26,12,0.55) 60%, rgba(0,8,4,0.8) 100%);
+    box-shadow: inset 0 0 2.4em rgba(0,0,0,0.85), 0 0 1.6em rgba(0,204,90,0.10);
+}
+#pilot-screen.desk .pilot-list-panel { left: var(--left-left); top: var(--left-top); width: var(--left-width); height: var(--left-height); }
+#pilot-screen.desk .pilot-stats {
+    left: var(--right-left); top: var(--right-top); width: var(--right-width); height: var(--right-height);
+    display: flex; flex-direction: column;
+}
+#pilot-screen.desk .panel-title { color: #5fae72; font-size: 1em; letter-spacing: 0.16em; margin: 0 0 0.7em; padding: 0 0 0.45em; }
+#pilot-screen.desk .pilot-list { min-height: 0; max-height: none; gap: 0.25em; margin-bottom: 0.6em; scrollbar-width: thin; scrollbar-color: var(--green-dim) transparent; }
+#pilot-screen.desk .pilot-list-item { flex: 0 0 auto; padding: 0.32em 0.6em; font-size: 1.05em; letter-spacing: 0.1em; border-color: transparent; color: #5fae72; }
+#pilot-screen.desk .pilot-list-item:hover { border-color: var(--green); color: var(--green); }
+#pilot-screen.desk .pilot-list-item.active { background: rgba(0,204,68,0.16); border-color: var(--green-dim); color: #6bff9c; }
+#pilot-screen.desk #pilot-name-input { font-size: 1.25em; letter-spacing: 0.1em; padding: 0.25em 0.1em; color: #6bff9c; }
+#pilot-screen.desk #pilot-name-input::placeholder { font-size: 0.8em; letter-spacing: 0.08em; }
+#pilot-screen.desk .pilot-name-input-wrap .cursor { font-size: 1.25em; }
+
+#pilot-screen.desk .pilot-portrait-row {
+    position: absolute; z-index: 1;
+    left: var(--right-left); width: var(--right-width);
+    top: calc(var(--right-top) + 3.5em);
+    justify-content: center; gap: 0.9em;
+}
+#pilot-screen.desk .pilot-portrait-box { width: 11em; height: 11em; clip-path: none; border-color: var(--green-dim); }
+#pilot-screen.desk .pilot-portrait-box svg { width: 7.5em; height: 7.5em; }
+#pilot-screen.desk .pilot-portrait-arrow { font-size: 1em; padding: 0.6em 0.7em; }
+#pilot-screen.desk .pilot-stats .panel-title { margin-bottom: auto; }
+#pilot-screen.desk .pilot-stats .stat-row { padding: 0.42em 0; font-size: 1.05em; letter-spacing: 0.04em; }
+#pilot-screen.desk .pilot-stats .stat-label { color: #5fae72; letter-spacing: 0.08em; }
+#pilot-screen.desk .pilot-stats .stat-value { color: #6bff9c; }
+
+#pilot-screen.desk .pilot-actions > button {
+    position: absolute;
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 1em;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    white-space: nowrap;
+    text-align: center;
+}
+#pilot-screen.desk .pilot-actions > button::before { display: none; }
+#pilot-screen.desk #pilotNewBtn, #pilot-screen.desk #pilotRecordBtn { color: #5fd084; }
+#pilot-screen.desk #pilotDeleteBtn { color: #ff5a3c; }
+#pilot-screen.desk #pilotNewBtn { left: var(--left-keys-left); top: var(--left-keys-top); width: calc(var(--left-keys-width) * 0.485); height: var(--left-keys-height); }
+#pilot-screen.desk #pilotDeleteBtn { left: calc(var(--left-keys-left) + var(--left-keys-width) * 0.515); top: var(--left-keys-top); width: calc(var(--left-keys-width) * 0.485); height: var(--left-keys-height); }
+#pilot-screen.desk #pilotRecordBtn { left: var(--right-keys-left); top: var(--right-keys-top); width: var(--right-keys-width); height: var(--right-keys-height); }
+#pilot-screen.desk #pilotBackBtn { left: calc(var(--gate-left) + var(--gate-width) / 2 - 7em); top: var(--right-keys-top); width: 14em; height: var(--right-keys-height); font-size: 1.15em; }
+#pilot-screen.desk .pilot-gate {
+    display: block;
+    position: absolute;
+    left: var(--gate-left); top: var(--gate-top); width: var(--gate-width); height: var(--gate-height);
+    cursor: pointer;
+}

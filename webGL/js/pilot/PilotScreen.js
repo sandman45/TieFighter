@@ -68,6 +68,7 @@ export function buildScreen() {
             <div class="pilot-dossier-flank pilot-dossier-flank-right">
                 <img src="./images/impirials/admiral-piett.png" alt="Imperial officer" />
             </div>
+            <div class="pilot-gate" id="pilot-gate"></div>
         </div>
 
         ${serviceRecordMarkup()}
@@ -94,6 +95,8 @@ export function buildScreen() {
     document.getElementById('pilotPortraitPrev').addEventListener('click', () => cyclePortrait(-1));
     document.getElementById('pilotPortraitNext').addEventListener('click', () => cyclePortrait(1));
 
+    // (the registry's door, behind the screen: scenes/menu/registry.js)
+    document.getElementById('pilot-gate').addEventListener('click', () => document.getElementById('pilotBackBtn').click());
     document.getElementById('pilotRecordBtn').addEventListener('click', openServiceRecord);
     document.getElementById('serviceRecordCloseBtn').addEventListener('click', closeServiceRecord);
     document.getElementById('pilotDeleteBtn').addEventListener('click', showDeleteConfirm);
@@ -163,6 +166,12 @@ function renderPilotList() {
             ${p.name ? escapeHtml(p.name) : '<span class="pilot-list-item-unnamed">UNNAMED</span>'}
         </div>
     `).join('');
+    // (in a long list, the chosen one in sight)
+    const chosen = listEl.querySelector('.pilot-list-item.active');
+    if (chosen) {
+        const list = listEl.getBoundingClientRect(), its = chosen.getBoundingClientRect();
+        listEl.scrollTop += Math.max(0, its.bottom - list.bottom) + Math.min(0, its.top - list.top);
+    }
 
     listEl.querySelectorAll('.pilot-list-item').forEach(el => {
         el.addEventListener('click', () => selectPilot(el.getAttribute('data-pilot-id')));
